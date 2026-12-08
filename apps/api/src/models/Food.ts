@@ -1,0 +1,47 @@
+import { Schema, model } from 'mongoose';
+import type { Allergen, DietType, FoodCategory } from '@eat2goal/shared';
+
+export interface FoodDocument {
+  name: string;
+  localNames: string[];
+  category: FoodCategory;
+  per100g: {
+    kcal: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    fibre: number;
+  };
+  dietType: DietType;
+  jainSafe: boolean;
+  allergens: Allergen[];
+  source: string;
+  verified: boolean;
+}
+
+const foodSchema = new Schema<FoodDocument>(
+  {
+    name: { type: String, required: true, trim: true },
+    localNames: { type: [String], default: [] },
+    category: { type: String, required: true },
+    per100g: {
+      kcal: { type: Number, required: true },
+      protein: { type: Number, required: true },
+      carbs: { type: Number, required: true },
+      fat: { type: Number, required: true },
+      fibre: { type: Number, required: true },
+    },
+    dietType: { type: String, required: true },
+    jainSafe: { type: Boolean, default: false },
+    allergens: { type: [String], default: [] },
+    source: { type: String, required: true, default: 'ICMR-NIN IFCT 2017' },
+    verified: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
+
+foodSchema.index({ name: 'text' });
+foodSchema.index({ category: 1 });
+foodSchema.index({ dietType: 1 });
+
+export const FoodModel = model<FoodDocument>('Food', foodSchema);

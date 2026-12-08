@@ -1,0 +1,8 @@
+[
+  { "name": "1 katori", "grams": 150, "measured": true },
+  { "name": "1 roti", "grams": 40, "measured": true },
+  { "name": "1 bowl", "grams": 200, "measured": true },
+  { "name": "1 cup", "ml": 240, "measured": true },
+  { "name": "1 tbsp", "ml": 15, "measured": true },
+  { "name": "1 plate", "grams": 300, "measured": false }
+]

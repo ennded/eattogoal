@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Dal Tadka",
+    "ingredients": [
+      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 20 },
+      { "foodName": "Ghee", "rawGrams": 5 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["dal"],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Aloo Sabzi",
+    "ingredients": [
+      { "foodName": "Potato", "rawGrams": 150 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": ["sabzi"],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Palak Paneer",
+    "ingredients": [
+      { "foodName": "Spinach", "rawGrams": 150 },
+      { "foodName": "Paneer", "rawGrams": 100 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 20 },
+      { "foodName": "Ghee", "rawGrams": 10 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home", "mixed"],
+    "tags": ["paneer"],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Chicken Curry",
+    "ingredients": [
+      { "foodName": "Chicken Breast", "rawGrams": 150 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["pan_indian"],
+    "styles": ["home", "mixed"],
+    "tags": ["chicken"],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Chana Masala",
+    "ingredients": [
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 150 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": ["chana"],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  }
+]

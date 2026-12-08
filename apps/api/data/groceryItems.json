@@ -1,0 +1,23 @@
+[
+  {
+    "name": "Toor Dal 1kg Pack",
+    "foodIds": ["Toor Dal"],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }],
+    "shelfLifeDays": 365,
+    "pricePer100g": 12
+  },
+  {
+    "name": "Paneer 200g Pack",
+    "foodIds": ["Paneer"],
+    "packSizes": [{ "label": "200g", "grams": 200 }],
+    "shelfLifeDays": 5,
+    "pricePer100g": 40
+  },
+  {
+    "name": "Rice 5kg Pack",
+    "foodIds": ["Rice"],
+    "packSizes": [{ "label": "5kg", "grams": 5000 }],
+    "shelfLifeDays": 365,
+    "pricePer100g": 6
+  }
+]

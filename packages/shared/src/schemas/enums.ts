@@ -1,0 +1,63 @@
+import { z } from 'zod';
+
+export const dietTypeSchema = z.enum(['vegan', 'veg', 'egg', 'nonveg']);
+export type DietType = z.infer<typeof dietTypeSchema>;
+
+/** Order of restrictiveness, least to most inclusive of animal-derived ingredients. */
+export const DIET_TYPE_RANK: Record<DietType, number> = {
+  vegan: 0,
+  veg: 1,
+  egg: 2,
+  nonveg: 3,
+};
+
+export const foodCategorySchema = z.enum([
+  'grain',
+  'pulse',
+  'vegetable',
+  'fruit',
+  'dairy',
+  'meat',
+  'egg',
+  'nuts_seeds',
+  'spice_condiment',
+  'fat_oil',
+  'sweetener',
+  'beverage',
+  'other',
+]);
+export type FoodCategory = z.infer<typeof foodCategorySchema>;
+
+export const allergenSchema = z.enum([
+  'milk',
+  'egg',
+  'peanut',
+  'tree_nut',
+  'soy',
+  'gluten',
+  'sesame',
+  'fish',
+  'shellfish',
+  'mustard',
+]);
+export type Allergen = z.infer<typeof allergenSchema>;
+
+export const mealTypeSchema = z.enum(['breakfast', 'lunch', 'snack', 'dinner']);
+export type MealType = z.infer<typeof mealTypeSchema>;
+
+export const regionSchema = z.enum([
+  'pan_indian',
+  'north_indian',
+  'south_indian',
+  'maharashtrian',
+  'gujarati',
+  'bengali',
+  'punjabi',
+]);
+export type Region = z.infer<typeof regionSchema>;
+
+export const recipeStyleSchema = z.enum(['home', 'mixed', 'modern']);
+export type RecipeStyle = z.infer<typeof recipeStyleSchema>;
+
+export const recipeStatusSchema = z.enum(['draft', 'approved', 'retired']);
+export type RecipeStatus = z.infer<typeof recipeStatusSchema>;

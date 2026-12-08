@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>body{margin:0;background:#E9EEE8;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#14201A}*{box-sizing:border-box}a{color:#17734B}a:hover{color:#0F5A39}</style>
+</helmet>
+<section id="ds" style="display:flex;flex-direction:column;gap:32px">
+  <div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:18px;font-weight:700;color:#17734B">Reference</div><h2 style="margin:0;font-size:44px;font-weight:800;letter-spacing:-1px">Design system</h2></div>
+  <div style="width:2400px;background:#fff;border:1px solid #D5DED7;border-radius:24px;padding:48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px">
+
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <h3 style="margin:0;font-size:20px;font-weight:700">Colours</h3>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
+        <div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:12px;background:#17734B"></div><span style="font-size:13px;font-weight:700">Main green</span><span style="font-size:12px;color:#55635B">#17734B</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:12px;background:#E4F2EA;border:1px solid #D5DED7"></div><span style="font-size:13px;font-weight:700">Green tint</span><span style="font-size:12px;color:#55635B">#E4F2EA</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:12px;background:#F08A24"></div><span style="font-size:13px;font-weight:700">Saffron</span><span style="font-size:12px;color:#55635B">#F08A24 / text #9A4D0A</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:12px;background:#F4F7F3;border:1px solid #D5DED7"></div><span style="font-size:13px;font-weight:700">Page</span><span style="font-size:12px;color:#55635B">#F4F7F3</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:12px;background:#fff;border:1px solid #D5DED7"></div><span style="font-size:13px;font-weight:700">Card + border</span><span style="font-size:12px;color:#55635B">#FFFFFF / #D5DED7</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:12px;background:#14201A"></div><span style="font-size:13px;font-weight:700">Main text</span><span style="font-size:12px;color:#55635B">#14201A</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:12px;background:#55635B"></div><span style="font-size:13px;font-weight:700">Secondary text</span><span style="font-size:12px;color:#55635B">#55635B</span></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><div style="height:64px;border-radius:12px;display:grid;grid-template-columns:1fr 1fr 1fr;overflow:hidden"><span style="background:#2E9E5B"></span><span style="background:#E0A100"></span><span style="background:#C0392B"></span></div><span style="font-size:13px;font-weight:700">Status</span><span style="font-size:12px;color:#55635B">Success, warning, error</span></div>
+      </div>
+      <span style="font-size:14px;font-weight:700">Macros, fixed everywhere</span>
+      <div style="display:flex;gap:12px">
+        <span style="display:flex;gap:8px;align-items:center;font-size:14px"><span style="width:20px;height:20px;border-radius:6px;background:#3BAF7A"></span>Protein #3BAF7A</span>
+        <span style="display:flex;gap:8px;align-items:center;font-size:14px"><span style="width:20px;height:20px;border-radius:6px;background:#F2C94C"></span>Carbs #F2C94C</span>
+        <span style="display:flex;gap:8px;align-items:center;font-size:14px"><span style="width:20px;height:20px;border-radius:6px;background:#F2994A"></span>Fat #F2994A</span>
+      </div>
+      <span style="font-size:14px;font-weight:700">Goal tints</span>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+        <span style="padding:12px;border-radius:12px;background:#E3F4E8;color:#1E6B3A;font-size:13px;font-weight:700">Lose weight</span>
+        <span style="padding:12px;border-radius:12px;background:#FDEBD8;color:#9A4D0A;font-size:13px;font-weight:700">Gain weight</span>
+        <span style="padding:12px;border-radius:12px;background:#E3EEFB;color:#1F5A99;font-size:13px;font-weight:700">Build muscle</span>
+        <span style="padding:12px;border-radius:12px;background:#DDF3F1;color:#0F635C;font-size:13px;font-weight:700">Eat healthy</span>
+        <span style="padding:12px;border-radius:12px;background:#EEE7FA;color:#5B3A9E;font-size:13px;font-weight:700">More protein</span>
+        <span style="padding:12px;border-radius:12px;background:#FBF2CC;color:#7A5A00;font-size:13px;font-weight:700">On a budget</span>
+        <span style="padding:12px;border-radius:12px;background:#FBE4EE;color:#9B2C5E;font-size:13px;font-weight:700">Quick meals</span>
+        <span style="padding:12px;border-radius:12px;background:#FBE3E0;color:#9C2F22;font-size:13px;font-weight:700">Home-style</span>
+      </div>
+      <span style="font-size:14px;font-weight:700">Food marks (the only red or green dots)</span>
+      <div style="display:flex;gap:20px;font-size:14px">
+        <span style="display:flex;gap:8px;align-items:center"><span style="width:16px;height:16px;border:1.5px solid #2E9E5B;display:flex;align-items:center;justify-content:center"><span style="width:7px;height:7px;border-radius:50%;background:#2E9E5B"></span></span>Veg</span>
+        <span style="display:flex;gap:8px;align-items:center"><span style="width:16px;height:16px;border:1.5px solid #8B3A1E;display:flex;align-items:center;justify-content:center"><span style="width:7px;height:7px;border-radius:50%;background:#8B3A1E"></span></span>Non-veg</span>
+        <span style="display:flex;gap:8px;align-items:center"><i class="ti ti-egg" style="font-size:18px;color:#9A4D0A"></i>Contains egg</span>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <h3 style="margin:0;font-size:20px;font-weight:700">Type, Plus Jakarta Sans</h3>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #E6ECE7;padding-bottom:12px"><span style="font-size:36px;font-weight:800">2,820</span><span style="font-size:12px;color:#55635B">Big number 32–36 / 800</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #E6ECE7;padding-bottom:12px"><span style="font-size:26px;font-weight:800">Your daily targets</span><span style="font-size:12px;color:#55635B">Page title 26–28 / 800</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #E6ECE7;padding-bottom:12px"><span style="font-size:20px;font-weight:700">Swap dinner</span><span style="font-size:12px;color:#55635B">Section 18–20 / 700</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #E6ECE7;padding-bottom:12px"><span style="font-size:15px;font-weight:700">Paneer bhurji with 2 rotis</span><span style="font-size:12px;color:#55635B">Card title 14–15 / 700</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #E6ECE7;padding-bottom:12px"><span style="font-size:15px;font-weight:400">1 katori dal and 2 rotis.</span><span style="font-size:12px;color:#55635B">Body 14–16 / 400–500</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:13px;color:#55635B">Used only to calculate your plan.</span><span style="font-size:12px;color:#55635B">Hint 12–13 / 400</span></div>
+      </div>
+      <h3 style="margin:12px 0 0;font-size:20px;font-weight:700">Spacing and shape</h3>
+      <div style="display:flex;gap:12px;align-items:flex-end">
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span style="width:4px;height:4px;background:#17734B"></span><span style="font-size:12px;color:#55635B">4</span></div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span style="width:8px;height:8px;background:#17734B"></span><span style="font-size:12px;color:#55635B">8</span></div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span style="width:12px;height:12px;background:#17734B"></span><span style="font-size:12px;color:#55635B">12</span></div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span style="width:16px;height:16px;background:#17734B"></span><span style="font-size:12px;color:#55635B">16</span></div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span style="width:20px;height:20px;background:#17734B"></span><span style="font-size:12px;color:#55635B">20</span></div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span style="width:24px;height:24px;background:#17734B"></span><span style="font-size:12px;color:#55635B">24</span></div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center"><span style="width:32px;height:32px;background:#17734B"></span><span style="font-size:12px;color:#55635B">32</span></div>
+        <span style="flex:1"></span>
+        <span style="font-size:13px;color:#55635B">Inputs 12 · cards 16–20 · buttons pill</span>
+      </div>
+      <h3 style="margin:12px 0 0;font-size:20px;font-weight:700">Icons, outline 2 px</h3>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:#55635B">
+        <span style="display:flex;flex-direction:column;align-items:center;gap:4px"><i class="ti ti-arrows-exchange" style="font-size:24px;color:#14201A"></i>Swap</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:4px"><i class="ti ti-basket" style="font-size:24px;color:#14201A"></i>Grocery</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:4px"><i class="ti ti-shield-check" style="font-size:24px;color:#14201A"></i>Trust</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:4px"><i class="ti ti-lock" style="font-size:24px;color:#14201A"></i>Private</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:4px"><i class="ti ti-scale" style="font-size:24px;color:#14201A"></i>Weight</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:4px"><i class="ti ti-flame" style="font-size:24px;color:#F08A24"></i>Streak</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:4px"><i class="ti ti-info-circle" style="font-size:24px;color:#14201A"></i>Explain</span>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <h3 style="margin:0;font-size:20px;font-weight:700">Buttons</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;max-width:390px">
+        <span style="height:52px;border-radius:999px;background:#17734B;color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center">Build my plan</span>
+        <span style="height:52px;border-radius:999px;background:#fff;border:1px solid #D5DED7;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center">Swap meal</span>
+        <div style="display:flex;gap:16px;align-items:center">
+          <span style="font-size:15px;font-weight:700;color:#17734B">Why these numbers?</span>
+          <span aria-label="Back" style="width:44px;height:44px;border-radius:50%;border:1px solid #D5DED7;display:flex;align-items:center;justify-content:center"><i class="ti ti-arrow-left" style="font-size:22px"></i></span>
+          <span aria-label="Close" style="width:44px;height:44px;border-radius:50%;border:1px solid #D5DED7;display:flex;align-items:center;justify-content:center"><i class="ti ti-x" style="font-size:20px"></i></span>
+          <span aria-label="More" style="width:44px;height:44px;border-radius:50%;border:1px solid #D5DED7;display:flex;align-items:center;justify-content:center"><i class="ti ti-dots" style="font-size:20px"></i></span>
+        </div>
+      </div>
+      <h3 style="margin:8px 0 0;font-size:20px;font-weight:700">Chips and inputs</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span style="height:36px;padding:0 14px;border-radius:999px;background:#17734B;color:#fff;font-size:14px;font-weight:600;display:flex;align-items:center;gap:4px"><i class="ti ti-check" style="font-size:16px"></i>High protein</span>
+        <span style="height:36px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid #D5DED7;font-size:14px;font-weight:600;display:flex;align-items:center">Quick</span>
+        <span style="display:flex;gap:6px;align-items:center;font-size:12px;font-weight:700;background:#E4F2EA;color:#17734B;padding:4px 10px;border-radius:999px"><i class="ti ti-shield-check" style="font-size:15px"></i>Dietitian-checked rules</span>
+        <span style="display:flex;gap:6px;align-items:center;background:#FDEBD8;color:#9A4D0A;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px"><i class="ti ti-flame" style="font-size:16px;color:#F08A24"></i>6-day streak</span>
+      </div>
+      <div style="display:flex;height:56px;max-width:390px;background:#fff;border:2px solid #17734B;border-radius:12px;overflow:hidden">
+        <div style="padding:0 14px;display:flex;align-items:center;border-right:1px solid #D5DED7;font-size:16px;font-weight:700">+91</div>
+        <div style="flex:1;display:flex;align-items:center;padding:0 14px;font-size:17px;font-weight:600">98765 43210</div>
+      </div>
+      <h3 style="margin:8px 0 0;font-size:20px;font-weight:700">Card</h3>
+      <div style="max-width:390px;background:#fff;border:1px solid #D5DED7;border-radius:16px;padding:10px;display:flex;gap:12px;align-items:center">
+        <div style="width:64px;height:64px;border-radius:12px;flex:none;background:repeating-linear-gradient(135deg,#EFE6D8 0 6px,#E7DCCB 6px 12px)"></div>
+        <div style="flex:1"><div style="font-size:12px;color:#55635B">Dinner</div><div style="font-size:15px;font-weight:700">Paneer bhurji with 2 rotis</div><div style="font-size:13px;font-weight:600">760 kcal  <span style="color:#1E6B3A">36 g protein</span></div></div>
+        <span aria-label="Swap meal" style="width:44px;height:44px;border-radius:50%;border:1px solid #D5DED7;display:flex;align-items:center;justify-content:center;color:#17734B"><i class="ti ti-arrows-exchange" style="font-size:20px"></i></span>
+      </div>
+      <h3 style="margin:8px 0 0;font-size:20px;font-weight:700">Tab bar</h3>
+      <nav style="max-width:390px;display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border:1px solid #D5DED7;border-radius:16px;padding:8px 4px">
+        <span style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:800;color:#17734B;min-height:48px;justify-content:center"><i class="ti ti-home" style="font-size:24px"></i>Home</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:#55635B;min-height:48px;justify-content:center"><i class="ti ti-calendar-event" style="font-size:24px"></i>Plan</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:#55635B;min-height:48px;justify-content:center"><i class="ti ti-basket" style="font-size:24px"></i>Grocery</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:#55635B;min-height:48px;justify-content:center"><i class="ti ti-chart-line" style="font-size:24px"></i>Progress</span>
+        <span style="display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:#55635B;min-height:48px;justify-content:center"><i class="ti ti-user" style="font-size:24px"></i>Profile</span>
+      </nav>
+    </div>
+
+  </div>
+</section>
+</x-dc>
+</body>
+</html>

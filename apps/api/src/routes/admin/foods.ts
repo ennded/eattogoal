@@ -1,0 +1,121 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import type { HydratedDocument } from 'mongoose';
+import {
+  foodInputSchema,
+  foodUpdateSchema,
+  objectIdString,
+  dietTypeSchema,
+  foodCategorySchema,
+  type Food,
+} from '@eat2goal/shared';
+import { FoodModel, type FoodDocument } from '../../models/Food.js';
+import { ApiError } from '../../middleware/errorHandler.js';
+import { paginationQuerySchema, parseQuery } from './pagination.js';
+import { parseBody } from './validateBody.js';
+
+export const adminFoodsRouter = Router();
+
+const listQuerySchema = paginationQuerySchema.extend({
+  category: foodCategorySchema.optional(),
+  dietType: dietTypeSchema.optional(),
+  verified: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+});
+
+function toFoodDto(doc: HydratedDocument<FoodDocument>): Food {
+  return {
+    id: doc._id.toString(),
+    name: doc.name,
+    localNames: doc.localNames,
+    category: doc.category,
+    per100g: doc.per100g,
+    dietType: doc.dietType,
+    jainSafe: doc.jainSafe,
+    allergens: doc.allergens,
+    source: doc.source,
+    verified: doc.verified,
+  };
+}
+
+async function findFoodOrFail(id: string): Promise<HydratedDocument<FoodDocument>> {
+  if (!objectIdString.safeParse(id).success) {
+    throw new ApiError(400, 'INVALID_ID', 'Must be a valid id');
+  }
+
+  const doc = await FoodModel.findById(id);
+  if (!doc) {
+    throw new ApiError(404, 'NOT_FOUND', `Food "${id}" was not found`);
+  }
+
+  return doc;
+}
+
+adminFoodsRouter.get('/foods', async (req, res, next) => {
+  try {
+    const { page, pageSize, q, category, dietType, verified } = parseQuery(
+      listQuerySchema,
+      req.query,
+    );
+    const filter: Record<string, unknown> = {};
+    if (q) filter.$text = { $search: q };
+    if (category) filter.category = category;
+    if (dietType) filter.dietType = dietType;
+    if (verified !== undefined) filter.verified = verified;
+
+    const [docs, total] = await Promise.all([
+      FoodModel.find(filter)
+        .sort({ name: 1 })
+        .skip((page - 1) * pageSize)
+        .limit(pageSize),
+      FoodModel.countDocuments(filter),
+    ]);
+
+    res.json({ items: docs.map(toFoodDto), page, pageSize, total });
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminFoodsRouter.post('/foods', async (req, res, next) => {
+  try {
+    const input = parseBody(foodInputSchema, req.body);
+    const doc = await FoodModel.create(input);
+    res.status(201).json(toFoodDto(doc));
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminFoodsRouter.get('/foods/:id', async (req, res, next) => {
+  try {
+    const doc = await findFoodOrFail(req.params.id);
+    res.json(toFoodDto(doc));
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminFoodsRouter.patch('/foods/:id', async (req, res, next) => {
+  try {
+    const update = parseBody(foodUpdateSchema, req.body);
+    const doc = await findFoodOrFail(req.params.id);
+    doc.set(update);
+    await doc.save();
+    res.json(toFoodDto(doc));
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminFoodsRouter.delete('/foods/:id', async (req, res, next) => {
+  try {
+    const doc = await findFoodOrFail(req.params.id);
+    await doc.deleteOne();
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+});

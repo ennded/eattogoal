@@ -1,0 +1,342 @@
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import mongoose, { Types } from 'mongoose';
+import pino from 'pino';
+import dotenv from 'dotenv';
+import type { ZodError } from 'zod';
+import {
+  foodInputSchema,
+  portionMeasureInputSchema,
+  groceryItemInputSchema,
+  recipeInputSchema,
+  computeRecipeNutrition,
+  type FoodNutritionSource,
+} from '@eat2goal/shared';
+import { loadEnv } from './config/env.js';
+import { FoodModel } from './models/Food.js';
+import { PortionMeasureModel } from './models/PortionMeasure.js';
+import { GroceryItemModel } from './models/GroceryItem.js';
+import { RecipeModel } from './models/Recipe.js';
+
+const SAMPLE_SOURCE = 'Sample data';
+const SAMPLE_TAG = 'sample';
+
+export interface SkippedRow {
+  collection: 'foods' | 'portionMeasures' | 'groceryItems' | 'recipes';
+  index: number;
+  name?: string;
+  reason: string;
+}
+
+export interface ImportSummary {
+  inserted: Record<'foods' | 'portionMeasures' | 'groceryItems' | 'recipes', number>;
+  skipped: SkippedRow[];
+}
+
+interface RawGroceryItem {
+  name?: string;
+  foodIds?: string[];
+  packSizes?: { label: string; grams: number }[];
+  shelfLifeDays?: number;
+  pricePer100g?: number;
+}
+
+interface RawRecipe {
+  name?: string;
+  ingredients?: { foodName: string; rawGrams: number }[];
+  mealTypes?: string[];
+  regions?: string[];
+  styles?: string[];
+  tags?: string[];
+  servingMeasure?: { portionMeasureName: string; quantity: number };
+}
+
+export interface SampleDataInput {
+  foods: unknown[];
+  portionMeasures: unknown[];
+  groceryItems: unknown[];
+  recipes: unknown[];
+}
+
+function summarizeIssues(error: ZodError): string {
+  return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+}
+
+function rowName(row: unknown): string | undefined {
+  return typeof row === 'object' && row !== null && 'name' in row && typeof row.name === 'string'
+    ? row.name
+    : undefined;
+}
+
+/**
+ * Validates and upserts the given sample-data rows. Foods and portion measures are matched
+ * by name first so grocery items / recipes (which reference them by name in the JSON files,
+ * since real ObjectIds don't exist until insert time) can be resolved before validation.
+ */
+export async function importSampleData(data: SampleDataInput): Promise<ImportSummary> {
+  const inserted = { foods: 0, portionMeasures: 0, groceryItems: 0, recipes: 0 };
+  const skipped: SkippedRow[] = [];
+
+  const foodIdByName = new Map<string, Types.ObjectId>();
+  for (let index = 0; index < data.foods.length; index++) {
+    const row = data.foods[index];
+    const result = foodInputSchema.safeParse(row);
+    if (!result.success) {
+      skipped.push({
+        collection: 'foods',
+        index,
+        name: rowName(row),
+        reason: summarizeIssues(result.error),
+      });
+      continue;
+    }
+
+    const value = { ...result.data, source: SAMPLE_SOURCE };
+    const doc = await FoodModel.findOneAndUpdate(
+      { name: value.name },
+      { $set: value },
+      { upsert: true, new: true },
+    );
+    if (!doc) {
+      throw new Error(`Failed to upsert food "${value.name}"`);
+    }
+    foodIdByName.set(value.name, doc._id);
+    inserted.foods++;
+  }
+
+  const portionMeasureIdByName = new Map<string, Types.ObjectId>();
+  for (let index = 0; index < data.portionMeasures.length; index++) {
+    const row = data.portionMeasures[index];
+    const result = portionMeasureInputSchema.safeParse(row);
+    if (!result.success) {
+      skipped.push({
+        collection: 'portionMeasures',
+        index,
+        name: rowName(row),
+        reason: summarizeIssues(result.error),
+      });
+      continue;
+    }
+
+    const value = result.data;
+    const doc = await PortionMeasureModel.findOneAndUpdate(
+      { name: value.name },
+      { $set: value },
+      { upsert: true, new: true },
+    );
+    if (!doc) {
+      throw new Error(`Failed to upsert portion measure "${value.name}"`);
+    }
+    portionMeasureIdByName.set(value.name, doc._id);
+    inserted.portionMeasures++;
+  }
+
+  for (let index = 0; index < data.groceryItems.length; index++) {
+    const row = data.groceryItems[index] as RawGroceryItem;
+    const resolvedFoodIds: string[] = [];
+    const unresolvedName = (row.foodIds ?? []).find((foodName) => {
+      const id = foodIdByName.get(foodName);
+      if (id) {
+        resolvedFoodIds.push(id.toString());
+      }
+      return !id;
+    });
+    if (unresolvedName) {
+      skipped.push({
+        collection: 'groceryItems',
+        index,
+        name: row.name,
+        reason: `unknown food name "${unresolvedName}"`,
+      });
+      continue;
+    }
+
+    const result = groceryItemInputSchema.safeParse({ ...row, foodIds: resolvedFoodIds });
+    if (!result.success) {
+      skipped.push({
+        collection: 'groceryItems',
+        index,
+        name: row.name,
+        reason: summarizeIssues(result.error),
+      });
+      continue;
+    }
+
+    await GroceryItemModel.findOneAndUpdate(
+      { name: result.data.name },
+      { $set: result.data },
+      { upsert: true, new: true },
+    );
+    inserted.groceryItems++;
+  }
+
+  for (let index = 0; index < data.recipes.length; index++) {
+    const row = data.recipes[index] as RawRecipe;
+
+    const ingredients: { foodId: string; rawGrams: number }[] = [];
+    const unresolvedFoodName = (row.ingredients ?? []).find((ingredient) => {
+      const id = foodIdByName.get(ingredient.foodName);
+      if (id) {
+        ingredients.push({ foodId: id.toString(), rawGrams: ingredient.rawGrams });
+      }
+      return !id;
+    });
+    if (unresolvedFoodName) {
+      skipped.push({
+        collection: 'recipes',
+        index,
+        name: row.name,
+        reason: `unknown food name "${unresolvedFoodName.foodName}"`,
+      });
+      continue;
+    }
+
+    const portionMeasureId = row.servingMeasure
+      ? portionMeasureIdByName.get(row.servingMeasure.portionMeasureName)
+      : undefined;
+    if (!portionMeasureId) {
+      skipped.push({
+        collection: 'recipes',
+        index,
+        name: row.name,
+        reason: `unknown portion measure name "${row.servingMeasure?.portionMeasureName}"`,
+      });
+      continue;
+    }
+
+    const candidate = {
+      name: row.name,
+      ingredients,
+      mealTypes: row.mealTypes,
+      regions: row.regions,
+      styles: row.styles,
+      tags: Array.from(new Set([...(row.tags ?? []), SAMPLE_TAG])),
+      servingMeasure: {
+        portionMeasureId: portionMeasureId.toString(),
+        quantity: row.servingMeasure?.quantity,
+      },
+      status: 'draft',
+    };
+
+    const result = recipeInputSchema.safeParse(candidate);
+    if (!result.success) {
+      skipped.push({
+        collection: 'recipes',
+        index,
+        name: row.name,
+        reason: summarizeIssues(result.error),
+      });
+      continue;
+    }
+
+    const foodDocs = await FoodModel.find({
+      _id: { $in: result.data.ingredients.map((ingredient) => ingredient.foodId) },
+    });
+    const foodsById: Record<string, FoodNutritionSource> = {};
+    for (const doc of foodDocs) {
+      foodsById[doc._id.toString()] = {
+        per100g: doc.per100g,
+        dietType: doc.dietType,
+        jainSafe: doc.jainSafe,
+        allergens: doc.allergens,
+      };
+    }
+    const nutrition = computeRecipeNutrition({ ingredients: result.data.ingredients }, foodsById);
+
+    await RecipeModel.findOneAndUpdate(
+      { name: result.data.name },
+      {
+        $set: {
+          ...result.data,
+          status: 'draft',
+          computed: {
+            nutrition: {
+              kcal: nutrition.kcal,
+              protein: nutrition.protein,
+              carbs: nutrition.carbs,
+              fat: nutrition.fat,
+              fibre: nutrition.fibre,
+            },
+            dietType: nutrition.dietType,
+            jainSafe: nutrition.jainSafe,
+            allergens: nutrition.allergens,
+            costPerServing: 0,
+          },
+        },
+      },
+      { upsert: true, new: true },
+    );
+    inserted.recipes++;
+  }
+
+  return { inserted, skipped };
+}
+
+async function readJsonFile(relativePath: string): Promise<unknown[]> {
+  const apiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const fullPath = path.join(apiRoot, relativePath);
+  const raw = await fs.readFile(fullPath, 'utf-8');
+  return JSON.parse(raw) as unknown[];
+}
+
+async function main(): Promise<void> {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+  dotenv.config({ path: path.join(repoRoot, '.env') });
+
+  const env = loadEnv();
+  const logger = pino({ level: env.LOG_LEVEL });
+
+  if (env.NODE_ENV === 'production') {
+    logger.error('Refusing to run the sample-data import with NODE_ENV=production');
+    process.exit(1);
+  }
+
+  const [foods, portionMeasures, groceryItems, recipes] = await Promise.all([
+    readJsonFile('data/foods.json'),
+    readJsonFile('data/portionMeasures.json'),
+    readJsonFile('data/groceryItems.json'),
+    readJsonFile('data/recipes.json'),
+  ]);
+
+  await mongoose.connect(env.MONGODB_URI);
+  logger.info('Connected to MongoDB for sample-data import');
+
+  try {
+    // Only the collections this script seeds - never touches anything else in the database.
+    await Promise.all([
+      FoodModel.deleteMany({}),
+      PortionMeasureModel.deleteMany({}),
+      GroceryItemModel.deleteMany({}),
+      RecipeModel.deleteMany({}),
+    ]);
+    logger.info('Cleared foods, portionMeasures, groceryItems and recipes collections');
+
+    const summary = await importSampleData({ foods, portionMeasures, groceryItems, recipes });
+
+    logger.info(summary.inserted, 'Sample data import finished');
+    if (summary.skipped.length > 0) {
+      logger.warn(
+        { skipped: summary.skipped },
+        `Skipped ${summary.skipped.length} row(s) — see details above`,
+      );
+      for (const row of summary.skipped) {
+        logger.warn(
+          `  [${row.collection}][${row.index}] ${row.name ?? '(unnamed)'}: ${row.reason}`,
+        );
+      }
+    }
+  } finally {
+    await mongoose.disconnect();
+  }
+}
+
+const isMainModule =
+  process.argv[1] !== undefined && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
+
+if (isMainModule) {
+  main().catch((error: unknown) => {
+    console.error('Sample-data import failed:', error);
+    process.exit(1);
+  });
+}
