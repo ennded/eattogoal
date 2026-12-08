@@ -88,3 +88,83 @@ export type {
   FoodNutritionSource,
   RecipeIngredientInput,
 } from './nutrition/computeRecipeNutrition.js';
+
+export {
+  CALC_VERSION,
+  BMR_SEX_CONSTANT,
+  BMR_INDIAN_ADJUSTMENT_FACTOR,
+  ACTIVITY_MULTIPLIER,
+  GOAL_ADJUSTMENT_PERCENT,
+  GOAL_ADJUSTMENT_CAP_KCAL,
+  GOAL_CALORIE_ROUNDING,
+  CALORIE_FLOOR,
+  PROTEIN_G_PER_KG,
+  PROTEIN_ADD_ON_G_PER_KG,
+  PROTEIN_G_PER_KG_CAP,
+  PROTEIN_G_PER_KG_FLOOR,
+  PROTEIN_BMI_CAP,
+  FAT_PERCENT_OF_CALORIES,
+  KCAL_PER_GRAM,
+  MEAL_SPLIT_PERCENT,
+  WORKOUT_DAY_CARB_BUMP_PERCENT,
+  WEEKLY_PACE_KG,
+  OFF_PACE_FRACTION,
+  WEEKLY_ADJUSTMENT_KCAL,
+  LARGE_WEEKLY_CHANGE_KG,
+  CHECK_PLAN_CALORIE_TOLERANCE_PERCENT,
+  CHECK_PLAN_PROTEIN_MIN_PERCENT,
+  CHECK_PLAN_FAT_PERCENT_RANGE,
+  CHECK_PLAN_MAX_WEEKLY_REPEATS,
+} from './nutrition/constants.js';
+
+export {
+  sexSchema,
+  activityLevelSchema,
+  mainGoalSchema,
+  proteinAddOnSchema,
+  profileInputSchema,
+  weighInSchema,
+  macroTargetsSchema,
+  calorieTargetSchema,
+  nutritionTargetsSchema,
+  dayTargetSchema,
+  plannedDishSchema,
+  plannedMealSchema,
+  plannedDaySchema,
+  weekPlanSchema,
+  checkPlanTargetsSchema,
+  checkPlanPrefsSchema,
+  checkPlanResultSchema,
+} from './nutrition/schema.js';
+export type {
+  Sex,
+  ActivityLevel,
+  MainGoal,
+  ProteinAddOn,
+  ProfileInput,
+  WeighIn,
+  MacroTargets,
+  CalorieTarget,
+  NutritionTargets,
+  DayTarget,
+  PlannedDish,
+  PlannedMeal,
+  PlannedDay,
+  WeekPlan,
+  CheckPlanTargets,
+  CheckPlanPrefs,
+  CheckPlanResult,
+} from './nutrition/schema.js';
+
+export { bmr } from './nutrition/bmr.js';
+export { tdee } from './nutrition/tdee.js';
+export { goalCalories } from './nutrition/goalCalories.js';
+export { proteinTarget } from './nutrition/proteinTarget.js';
+export { macroTargets } from './nutrition/macroTargets.js';
+export { mealSplit } from './nutrition/mealSplit.js';
+export type { MealShare, MealSplit } from './nutrition/mealSplit.js';
+export { workoutDayAdjust } from './nutrition/workoutDayAdjust.js';
+export { weeklyAdjustment } from './nutrition/weeklyAdjustment.js';
+export type { WeeklyAdjustmentResult } from './nutrition/weeklyAdjustment.js';
+export { checkPlan } from './nutrition/checkPlan.js';
+export { calculateTargets } from './nutrition/calculateTargets.js';
