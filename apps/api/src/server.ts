@@ -5,11 +5,32 @@ import pino from 'pino';
 import { loadEnv } from './config/env.js';
 import { createApp } from './app.js';
 import { connectWithRetry, disconnect } from './db/connect.js';
+import { ConsoleSmsProvider } from './services/sms/SmsProvider.js';
+import { MockGoalParser } from './services/goal/GoalParser.js';
+import { MockGoogleVerifier, RealGoogleVerifier } from './services/google/GoogleVerifier.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 dotenv.config({ path: path.join(repoRoot, '.env') });
 
 const env = loadEnv();
+
+const smsProvider = new ConsoleSmsProvider();
+const goalParser = new MockGoalParser();
+const googleVerifier = env.GOOGLE_CLIENT_ID
+  ? new RealGoogleVerifier(env.GOOGLE_CLIENT_ID)
+  : new MockGoogleVerifier();
+
+if (env.NODE_ENV === 'production') {
+  if (smsProvider instanceof ConsoleSmsProvider) {
+    throw new Error('ConsoleSmsProvider cannot be used in production. Set a real SMS provider.');
+  }
+  if (goalParser instanceof MockGoalParser) {
+    throw new Error('MockGoalParser cannot be used in production. Set a real GoalParser.');
+  }
+  if (googleVerifier instanceof MockGoogleVerifier) {
+    throw new Error('MockGoogleVerifier cannot be used in production. Set GOOGLE_CLIENT_ID.');
+  }
+}
 
 const logger = pino({ level: env.LOG_LEVEL });
 
@@ -17,7 +38,12 @@ const app = createApp({
   webOrigin: env.WEB_ORIGIN,
   logger,
   isProduction: env.NODE_ENV === 'production',
-  adminApiKey: env.ADMIN_API_KEY,
+  jwtSecret: env.JWT_SECRET,
+  jwtRefreshSecret: env.JWT_REFRESH_SECRET,
+  otpSecret: env.OTP_SECRET,
+  smsProvider,
+  goalParser,
+  googleVerifier,
 });
 
 connectWithRetry(env.MONGODB_URI, logger);

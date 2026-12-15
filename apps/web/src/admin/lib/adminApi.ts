@@ -17,33 +17,7 @@ import {
   type Recipe,
   type RecipeInput,
 } from '@eat2goal/shared';
-
-const ADMIN_KEY_STORAGE_KEY = 'eat2goal.adminApiKey';
-
-export function getAdminKey(): string {
-  try {
-    return sessionStorage.getItem(ADMIN_KEY_STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function setAdminKey(key: string): void {
-  try {
-    sessionStorage.setItem(ADMIN_KEY_STORAGE_KEY, key);
-  } catch {
-    // sessionStorage unavailable (e.g. privacy mode) - admin key just won't persist across reloads
-  }
-}
-
-/** TODO Feature 4: remove this stand-in once real admin login replaces the pasted-in key. */
-export function clearAdminKey(): void {
-  try {
-    sessionStorage.removeItem(ADMIN_KEY_STORAGE_KEY);
-  } catch {
-    // sessionStorage unavailable - nothing to clear
-  }
-}
+import { apiFetch } from '../../lib/api';
 
 const foodsListResponseSchema = z.object({
   items: z.array(foodSchema),
@@ -73,101 +47,77 @@ const groceryItemsListResponseSchema = z.object({
   total: z.number(),
 });
 
-async function adminFetch(path: string, adminKey: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(`/api/v1/admin${path}`, {
-    ...init,
-    headers: {
-      ...init?.headers,
-      'x-admin-api-key': adminKey,
-    },
-  });
-
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as {
-      error?: { message?: string };
-    } | null;
-    throw new Error(
-      body?.error?.message ?? `Admin request to ${path} failed with status ${response.status}`,
-    );
-  }
-
-  if (response.status === 204) {
-    return undefined;
-  }
-
-  return response.json();
+async function adminFetch(path: string, init?: RequestInit): Promise<unknown> {
+  return apiFetch(`/admin${path}`, init);
 }
 
-async function adminFetchJson(path: string, adminKey: string, init: RequestInit): Promise<unknown> {
-  return adminFetch(path, adminKey, {
+async function adminFetchJson(path: string, init: RequestInit): Promise<unknown> {
+  return adminFetch(path, {
     ...init,
-    headers: { ...init.headers, 'Content-Type': 'application/json' },
+    headers: { ...(init.headers ?? {}), 'Content-Type': 'application/json' },
   });
 }
 
-export async function fetchAdminFoods(adminKey: string): Promise<Food[]> {
-  const body = await adminFetch('/foods?pageSize=100', adminKey);
+export async function fetchAdminFoods(): Promise<Food[]> {
+  const body = await adminFetch('/foods?pageSize=100');
   return foodsListResponseSchema.parse(body).items;
 }
 
-export async function createFood(adminKey: string, input: FoodInput): Promise<Food> {
-  const body = await adminFetchJson('/foods', adminKey, {
+export async function createFood(input: FoodInput): Promise<Food> {
+  const body = await adminFetchJson('/foods', {
     method: 'POST',
     body: JSON.stringify(foodInputSchema.parse(input)),
   });
   return foodSchema.parse(body);
 }
 
-export async function updateFood(adminKey: string, id: string, update: FoodUpdate): Promise<Food> {
-  const body = await adminFetchJson(`/foods/${id}`, adminKey, {
+export async function updateFood(id: string, update: FoodUpdate): Promise<Food> {
+  const body = await adminFetchJson(`/foods/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(foodUpdateSchema.parse(update)),
   });
   return foodSchema.parse(body);
 }
 
-export async function deleteFood(adminKey: string, id: string): Promise<void> {
-  await adminFetch(`/foods/${id}`, adminKey, { method: 'DELETE' });
+export async function deleteFood(id: string): Promise<void> {
+  await adminFetch(`/foods/${id}`, { method: 'DELETE' });
 }
 
-export async function fetchAdminRecipes(adminKey: string): Promise<Recipe[]> {
-  const body = await adminFetch('/recipes?pageSize=100', adminKey);
+export async function fetchAdminRecipes(): Promise<Recipe[]> {
+  const body = await adminFetch('/recipes?pageSize=100');
   return recipesListResponseSchema.parse(body).items;
 }
 
-export async function createRecipe(adminKey: string, input: RecipeInput): Promise<Recipe> {
-  const body = await adminFetchJson('/recipes', adminKey, {
+export async function createRecipe(input: RecipeInput): Promise<Recipe> {
+  const body = await adminFetchJson('/recipes', {
     method: 'POST',
     body: JSON.stringify(recipeInputSchema.parse(input)),
   });
   return recipeSchema.parse(body);
 }
 
-export async function approveRecipe(adminKey: string, id: string): Promise<Recipe> {
-  const body = await adminFetch(`/recipes/${id}/approve`, adminKey, { method: 'POST' });
+export async function approveRecipe(id: string): Promise<Recipe> {
+  const body = await adminFetch(`/recipes/${id}/approve`, { method: 'POST' });
   return recipeSchema.parse(body);
 }
 
-export async function retireRecipe(adminKey: string, id: string): Promise<Recipe> {
-  const body = await adminFetch(`/recipes/${id}/retire`, adminKey, { method: 'POST' });
+export async function retireRecipe(id: string): Promise<Recipe> {
+  const body = await adminFetch(`/recipes/${id}/retire`, { method: 'POST' });
   return recipeSchema.parse(body);
 }
 
-export async function fetchAdminPortionMeasures(adminKey: string): Promise<PortionMeasure[]> {
-  const body = await adminFetch('/portion-measures?pageSize=100', adminKey);
+export async function fetchAdminPortionMeasures(): Promise<PortionMeasure[]> {
+  const body = await adminFetch('/portion-measures?pageSize=100');
   return portionMeasuresListResponseSchema.parse(body).items;
 }
 
-export async function fetchAdminGroceryItems(adminKey: string): Promise<GroceryItem[]> {
-  const body = await adminFetch('/grocery-items?pageSize=100', adminKey);
+export async function fetchAdminGroceryItems(): Promise<GroceryItem[]> {
+  const body = await adminFetch('/grocery-items?pageSize=100');
   return groceryItemsListResponseSchema.parse(body).items;
 }
 
-export async function createGroceryItem(
-  adminKey: string,
-  input: GroceryItemInput,
-): Promise<GroceryItem> {
-  const body = await adminFetchJson('/grocery-items', adminKey, {
+export async function createGroceryItem(input: GroceryItemInput): Promise<GroceryItem> {
+  const body = await adminFetchJson('/grocery-items', {
     method: 'POST',
     body: JSON.stringify(groceryItemInputSchema.parse(input)),
   });

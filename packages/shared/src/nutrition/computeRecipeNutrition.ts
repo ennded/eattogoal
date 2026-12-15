@@ -74,6 +74,7 @@ export function computeRecipeNutrition(
     carbs: round1(carbs),
     fat: round1(fat),
     fibre: round1(fibre),
+    /* v8 ignore next -- DIET_TYPE_BY_RANK always has an entry for valid dietRank values */
     dietType: DIET_TYPE_BY_RANK[dietRank] ?? 'vegan',
     jainSafe,
     allergens: Array.from(allergens).sort(),

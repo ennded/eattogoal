@@ -1,35 +1,27 @@
 import { useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FoodInput } from '@eat2goal/shared';
 import { createFood, deleteFood, fetchAdminFoods } from '../lib/adminApi';
 import { FoodForm } from '../components/FoodForm';
-import type { AdminOutletContext } from '../AdminLayout';
 
 export function AdminFoodsPage() {
-  const { adminKey } = useOutletContext<AdminOutletContext>();
   const [search, setSearch] = useState('');
   const queryClient = useQueryClient();
 
   const foodsQuery = useQuery({
-    queryKey: ['admin', 'foods', adminKey],
-    queryFn: () => fetchAdminFoods(adminKey),
-    enabled: Boolean(adminKey),
+    queryKey: ['admin', 'foods'],
+    queryFn: () => fetchAdminFoods(),
   });
 
   const createMutation = useMutation({
-    mutationFn: (input: FoodInput) => createFood(adminKey, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'foods', adminKey] }),
+    mutationFn: (input: FoodInput) => createFood(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'foods'] }),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => deleteFood(adminKey, id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'foods', adminKey] }),
+    mutationFn: (id: string) => deleteFood(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'foods'] }),
   });
-
-  if (!adminKey) {
-    return <p className="text-sm text-ink-soft">Paste the admin key in the sidebar to continue.</p>;
-  }
 
   const foods = (foodsQuery.data ?? []).filter((food) =>
     food.name.toLowerCase().includes(search.toLowerCase()),
@@ -56,7 +48,7 @@ export function AdminFoodsPage() {
         />
 
         {foodsQuery.isError ? (
-          <p className="text-sm text-danger">Could not load foods. Check the admin key.</p>
+          <p className="text-sm text-danger">Could not load foods.</p>
         ) : null}
 
         <table className="w-full border-collapse text-left text-sm">
