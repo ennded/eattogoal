@@ -4,17 +4,18 @@ import type { HydratedDocument } from 'mongoose';
 import {
   foodInputSchema,
   foodUpdateSchema,
-  objectIdString,
   dietTypeSchema,
   foodCategorySchema,
   type Food,
 } from '@eat2goal/shared';
 import { FoodModel, type FoodDocument } from '../../models/Food.js';
 import { ApiError } from '../../middleware/errorHandler.js';
+import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { paginationQuerySchema, parseQuery } from './pagination.js';
 import { parseBody } from './validateBody.js';
 
 export const adminFoodsRouter = Router();
+adminFoodsRouter.param('id', validateObjectIdParam);
 
 const listQuerySchema = paginationQuerySchema.extend({
   category: foodCategorySchema.optional(),
@@ -41,10 +42,6 @@ function toFoodDto(doc: HydratedDocument<FoodDocument>): Food {
 }
 
 async function findFoodOrFail(id: string): Promise<HydratedDocument<FoodDocument>> {
-  if (!objectIdString.safeParse(id).success) {
-    throw new ApiError(400, 'INVALID_ID', 'Must be a valid id');
-  }
-
   const doc = await FoodModel.findById(id);
   if (!doc) {
     throw new ApiError(404, 'NOT_FOUND', `Food "${id}" was not found`);

@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Build · Lint · Type-check · Test · Audit
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      JWT_SECRET: test-only-not-a-real-secret-32chars!!
+      JWT_REFRESH_SECRET: test-only-not-a-real-refresh-32chars!
+      OTP_SECRET: test-only-16-chars
+      MONGODB_URI: mongodb://127.0.0.1:27017/test
+      WEB_ORIGIN: http://localhost:5173
+      VITE_API_BASE_URL: /api/v1
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared
+        run: npm run build:shared
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Coverage – packages/shared/src/nutrition at 100%
+        run: npm run test:coverage
+
+      - name: Build apps
+        run: npm run build --workspace=@eat2goal/api --workspace=@eat2goal/web
+
+      - name: Audit (high severity, production deps only)
+        run: npm audit --omit=dev --audit-level=high
+
+  secrets:
+    name: Scan for leaked secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Gitleaks
+        run: |
+          curl -sSfL \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz \
+            | tar -xz gitleaks
+          sudo mv gitleaks /usr/local/bin/gitleaks
+
+      - name: Detect secrets
+        run: gitleaks detect --log-opts="--all" -v

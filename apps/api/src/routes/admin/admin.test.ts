@@ -5,21 +5,36 @@ import { createApp } from '../../app.js';
 import { FoodModel } from '../../models/Food.js';
 import { PortionMeasureModel } from '../../models/PortionMeasure.js';
 import { RecipeModel } from '../../models/Recipe.js';
+import { UserModel } from '../../models/User.js';
 import {
   clearMongoCollections,
   startMongoMemory,
   stopMongoMemory,
 } from '../../test/mongoMemory.js';
+import { ConsoleSmsProvider } from '../../services/sms/SmsProvider.js';
+import { MockGoalParser } from '../../services/goal/GoalParser.js';
+import { MockGoogleVerifier } from '../../services/google/GoogleVerifier.js';
+import { signAccessToken } from '../auth/jwtUtils.js';
 
-const ADMIN_API_KEY = 'test-admin-key';
+const JWT_SECRET = 'test-jwt-secret-32-characters-long!!';
 
 function buildTestApp() {
   return createApp({
     webOrigin: 'http://localhost:5173',
     logger: pino({ level: 'silent' }),
     isProduction: false,
-    adminApiKey: ADMIN_API_KEY,
+    jwtSecret: JWT_SECRET,
+    jwtRefreshSecret: 'test-refresh-secret-32-chars-long!!',
+    otpSecret: 'test-otp-secret-16c',
+    smsProvider: new ConsoleSmsProvider(),
+    goalParser: new MockGoalParser(),
+    googleVerifier: new MockGoogleVerifier(),
   });
+}
+
+async function adminToken() {
+  const user = await UserModel.create({ phone: `+91660000${Date.now() % 10000}`, role: 'admin', tokenVersion: 0 });
+  return signAccessToken(user._id.toString(), 'admin', JWT_SECRET);
 }
 
 async function seedOneDraftRecipe() {
@@ -58,26 +73,30 @@ afterEach(clearMongoCollections);
 afterAll(stopMongoMemory);
 
 describe('admin routes auth', () => {
-  it('returns 401 on /admin/foods without an admin key', async () => {
+  it('returns 401 on /admin/foods without a token', async () => {
     const app = buildTestApp();
     const response = await request(app).get('/api/v1/admin/foods');
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe('UNAUTHORIZED');
   });
 
-  it('returns 401 on /admin/recipes with the wrong admin key', async () => {
+  it('returns 403 on /admin/foods with a user (non-admin) JWT', async () => {
     const app = buildTestApp();
-    const response = await request(app)
-      .get('/api/v1/admin/recipes')
-      .set('x-admin-api-key', 'wrong-key');
-    expect(response.status).toBe(401);
-  });
-
-  it('returns 200 on /admin/foods with the correct admin key', async () => {
-    const app = buildTestApp();
+    const user = await UserModel.create({ phone: '+916600000099', role: 'user', tokenVersion: 0 });
+    const token = signAccessToken(user._id.toString(), 'user', JWT_SECRET);
     const response = await request(app)
       .get('/api/v1/admin/foods')
-      .set('x-admin-api-key', ADMIN_API_KEY);
+      .set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+  });
+
+  it('returns 200 on /admin/foods with an admin JWT', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const response = await request(app)
+      .get('/api/v1/admin/foods')
+      .set('Authorization', `Bearer ${token}`);
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ items: [], page: 1, pageSize: 20, total: 0 });
   });
@@ -87,10 +106,11 @@ describe('POST /admin/recipes/:id/approve', () => {
   it('changes a draft recipe to approved', async () => {
     const recipe = await seedOneDraftRecipe();
     const app = buildTestApp();
+    const token = await adminToken();
 
     const response = await request(app)
       .post(`/api/v1/admin/recipes/${recipe._id.toString()}/approve`)
-      .set('x-admin-api-key', ADMIN_API_KEY);
+      .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
     expect(response.body.status).toBe('approved');
@@ -101,9 +121,10 @@ describe('POST /admin/recipes/:id/approve', () => {
 
   it('returns 404 for an unknown recipe id', async () => {
     const app = buildTestApp();
+    const token = await adminToken();
     const response = await request(app)
       .post('/api/v1/admin/recipes/64b64b64b64b64b64b64b64b/approve')
-      .set('x-admin-api-key', ADMIN_API_KEY);
+      .set('Authorization', `Bearer ${token}`);
     expect(response.status).toBe(404);
   });
 });
@@ -114,10 +135,11 @@ describe('POST /admin/recipes/:id/retire', () => {
     recipe.status = 'approved';
     await recipe.save();
     const app = buildTestApp();
+    const token = await adminToken();
 
     const response = await request(app)
       .post(`/api/v1/admin/recipes/${recipe._id.toString()}/retire`)
-      .set('x-admin-api-key', ADMIN_API_KEY);
+      .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(200);
     expect(response.body.status).toBe('retired');
@@ -127,10 +149,11 @@ describe('POST /admin/recipes/:id/retire', () => {
 describe('POST /admin/foods', () => {
   it('creates a food and returns it', async () => {
     const app = buildTestApp();
+    const token = await adminToken();
 
     const response = await request(app)
       .post('/api/v1/admin/foods')
-      .set('x-admin-api-key', ADMIN_API_KEY)
+      .set('Authorization', `Bearer ${token}`)
       .send({
         name: 'Toor Dal',
         category: 'pulse',
@@ -148,10 +171,11 @@ describe('POST /admin/foods', () => {
 
   it('returns 400 for an invalid body', async () => {
     const app = buildTestApp();
+    const token = await adminToken();
 
     const response = await request(app)
       .post('/api/v1/admin/foods')
-      .set('x-admin-api-key', ADMIN_API_KEY)
+      .set('Authorization', `Bearer ${token}`)
       .send({ name: 'Missing Fields' });
 
     expect(response.status).toBe(400);
@@ -175,10 +199,11 @@ describe('POST /admin/recipes', () => {
       measured: true,
     });
     const app = buildTestApp();
+    const token = await adminToken();
 
     const response = await request(app)
       .post('/api/v1/admin/recipes')
-      .set('x-admin-api-key', ADMIN_API_KEY)
+      .set('Authorization', `Bearer ${token}`)
       .send({
         name: 'Paneer Snack',
         ingredients: [{ foodId: food._id.toString(), rawGrams: 200 }],
@@ -189,7 +214,7 @@ describe('POST /admin/recipes', () => {
       });
 
     expect(response.status).toBe(201);
-    expect(response.body.computed.nutrition.kcal).toBe(530); // 265 * 2
+    expect(response.body.computed.nutrition.kcal).toBe(530);
     expect(response.body.computed.dietType).toBe('veg');
     expect(response.body.computed.allergens).toEqual(['milk']);
     expect(response.body.status).toBe('draft');
@@ -202,10 +227,11 @@ describe('POST /admin/recipes', () => {
       measured: true,
     });
     const app = buildTestApp();
+    const token = await adminToken();
 
     const response = await request(app)
       .post('/api/v1/admin/recipes')
-      .set('x-admin-api-key', ADMIN_API_KEY)
+      .set('Authorization', `Bearer ${token}`)
       .send({
         name: 'Ghost Recipe',
         ingredients: [{ foodId: '64b64b64b64b64b64b64b64b', rawGrams: 100 }],
@@ -221,10 +247,11 @@ describe('POST /admin/recipes', () => {
 
   it('returns 400 for an invalid body (empty ingredients list)', async () => {
     const app = buildTestApp();
+    const token = await adminToken();
 
     const response = await request(app)
       .post('/api/v1/admin/recipes')
-      .set('x-admin-api-key', ADMIN_API_KEY)
+      .set('Authorization', `Bearer ${token}`)
       .send({
         name: 'Empty Recipe',
         ingredients: [],
@@ -239,19 +266,101 @@ describe('POST /admin/recipes', () => {
   });
 });
 
+describe(':id param validation', () => {
+  const INVALID_ID = 'not-an-id';
+  const UNKNOWN_ID = '64b64b64b64b64b64b64b64b';
+
+  it('returns 400 for a non-ObjectId :id on foods', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const res = await request(app)
+      .get(`/api/v1/admin/foods/${INVALID_ID}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_ID');
+  });
+
+  it('returns 400 for a non-ObjectId :id on recipes', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const res = await request(app)
+      .get(`/api/v1/admin/recipes/${INVALID_ID}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_ID');
+  });
+
+  it('returns 400 for a non-ObjectId :id on portion-measures', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const res = await request(app)
+      .get(`/api/v1/admin/portion-measures/${INVALID_ID}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_ID');
+  });
+
+  it('returns 400 for a non-ObjectId :id on grocery-items', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const res = await request(app)
+      .get(`/api/v1/admin/grocery-items/${INVALID_ID}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_ID');
+  });
+
+  it('returns 404 for a valid but unknown food id', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const res = await request(app)
+      .get(`/api/v1/admin/foods/${UNKNOWN_ID}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 404 for a valid but unknown recipe id', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const res = await request(app)
+      .get(`/api/v1/admin/recipes/${UNKNOWN_ID}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 404 for a valid but unknown portion-measure id', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const res = await request(app)
+      .get(`/api/v1/admin/portion-measures/${UNKNOWN_ID}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 404 for a valid but unknown grocery-item id', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const res = await request(app)
+      .get(`/api/v1/admin/grocery-items/${UNKNOWN_ID}`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(404);
+  });
+});
+
 describe('admin CRUD for portion measures and grocery items', () => {
   it('creates and lists a portion measure', async () => {
     const app = buildTestApp();
+    const token = await adminToken();
 
     const createResponse = await request(app)
       .post('/api/v1/admin/portion-measures')
-      .set('x-admin-api-key', ADMIN_API_KEY)
+      .set('Authorization', `Bearer ${token}`)
       .send({ name: '1 roti', grams: 40 });
     expect(createResponse.status).toBe(201);
 
     const listResponse = await request(app)
       .get('/api/v1/admin/portion-measures')
-      .set('x-admin-api-key', ADMIN_API_KEY);
+      .set('Authorization', `Bearer ${token}`);
     expect(listResponse.status).toBe(200);
     expect(listResponse.body.total).toBe(1);
   });
@@ -264,10 +373,11 @@ describe('admin CRUD for portion measures and grocery items', () => {
       dietType: 'vegan',
     });
     const app = buildTestApp();
+    const token = await adminToken();
 
     const createResponse = await request(app)
       .post('/api/v1/admin/grocery-items')
-      .set('x-admin-api-key', ADMIN_API_KEY)
+      .set('Authorization', `Bearer ${token}`)
       .send({
         name: 'Rice 5kg Pack',
         foodIds: [food._id.toString()],
@@ -279,7 +389,7 @@ describe('admin CRUD for portion measures and grocery items', () => {
 
     const listResponse = await request(app)
       .get('/api/v1/admin/grocery-items')
-      .set('x-admin-api-key', ADMIN_API_KEY);
+      .set('Authorization', `Bearer ${token}`);
     expect(listResponse.status).toBe(200);
     expect(listResponse.body.total).toBe(1);
   });

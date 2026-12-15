@@ -1,11 +1,15 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { BottomTabBar } from './components/BottomTabBar';
+import { ProtectedRoute } from './components/ProtectedRoute';
 import { Home } from './pages/Home';
 import { Plan } from './pages/Plan';
 import { Grocery } from './pages/Grocery';
 import { Progress } from './pages/Progress';
 import { Profile } from './pages/Profile';
 import { NotFound } from './pages/NotFound';
+import { GoalsPage } from './pages/GoalsPage';
+import { LoginPage } from './pages/LoginPage';
+import { OtpVerifyPage } from './pages/OtpVerifyPage';
 import { AdminLayout } from './admin/AdminLayout';
 import { AdminFoodsPage } from './admin/pages/AdminFoodsPage';
 import { AdminRecipesPage } from './admin/pages/AdminRecipesPage';
@@ -14,12 +18,24 @@ import { AdminGroceryItemsPage } from './admin/pages/AdminGroceryItemsPage';
 export default function App() {
   return (
     <Routes>
-      <Route path="/admin" element={<AdminLayout />}>
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute requireAdmin>
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Navigate to="/admin/foods" replace />} />
         <Route path="foods" element={<AdminFoodsPage />} />
         <Route path="recipes" element={<AdminRecipesPage />} />
         <Route path="grocery-items" element={<AdminGroceryItemsPage />} />
       </Route>
+
+      <Route path="/goals" element={<GoalsPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login/otp" element={<OtpVerifyPage />} />
+
       <Route
         path="*"
         element={

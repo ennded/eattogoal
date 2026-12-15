@@ -1,17 +1,18 @@
 import { Router } from 'express';
 import type { HydratedDocument } from 'mongoose';
 import {
-  objectIdString,
   portionMeasureInputSchema,
   portionMeasureUpdateSchema,
   type PortionMeasure,
 } from '@eat2goal/shared';
 import { PortionMeasureModel, type PortionMeasureDocument } from '../../models/PortionMeasure.js';
 import { ApiError } from '../../middleware/errorHandler.js';
+import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { paginationQuerySchema, parseQuery } from './pagination.js';
 import { parseBody } from './validateBody.js';
 
 export const adminPortionMeasuresRouter = Router();
+adminPortionMeasuresRouter.param('id', validateObjectIdParam);
 
 function toPortionMeasureDto(doc: HydratedDocument<PortionMeasureDocument>): PortionMeasure {
   return {
@@ -26,10 +27,6 @@ function toPortionMeasureDto(doc: HydratedDocument<PortionMeasureDocument>): Por
 async function findPortionMeasureOrFail(
   id: string,
 ): Promise<HydratedDocument<PortionMeasureDocument>> {
-  if (!objectIdString.safeParse(id).success) {
-    throw new ApiError(400, 'INVALID_ID', 'Must be a valid id');
-  }
-
   const doc = await PortionMeasureModel.findById(id);
   if (!doc) {
     throw new ApiError(404, 'NOT_FOUND', `Portion measure "${id}" was not found`);

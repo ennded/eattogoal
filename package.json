@@ -25,7 +25,8 @@
     "pretypecheck": "npm run build:shared",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "pretest": "npm run build:shared",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "test:coverage": "npm run test --workspace=@eat2goal/shared -- --coverage"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

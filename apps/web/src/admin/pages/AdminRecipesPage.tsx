@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Recipe, RecipeInput, RecipeStatus } from '@eat2goal/shared';
 import { Button } from '../../components/Button';
@@ -12,7 +11,6 @@ import {
   retireRecipe,
 } from '../lib/adminApi';
 import { RecipeBuilder } from '../components/RecipeBuilder';
-import type { AdminOutletContext } from '../AdminLayout';
 
 const STATUS_BADGE_CLASSES: Record<RecipeStatus, string> = {
   draft: 'bg-warning/10 text-warning',
@@ -31,26 +29,22 @@ function StatusBadge({ status }: { status: RecipeStatus }) {
 }
 
 export function AdminRecipesPage() {
-  const { adminKey } = useOutletContext<AdminOutletContext>();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const recipesQuery = useQuery({
-    queryKey: ['admin', 'recipes', adminKey],
-    queryFn: () => fetchAdminRecipes(adminKey),
-    enabled: Boolean(adminKey),
+    queryKey: ['admin', 'recipes'],
+    queryFn: () => fetchAdminRecipes(),
   });
 
   const foodsQuery = useQuery({
-    queryKey: ['admin', 'foods', adminKey],
-    queryFn: () => fetchAdminFoods(adminKey),
-    enabled: Boolean(adminKey),
+    queryKey: ['admin', 'foods'],
+    queryFn: () => fetchAdminFoods(),
   });
 
   const portionMeasuresQuery = useQuery({
-    queryKey: ['admin', 'portionMeasures', adminKey],
-    queryFn: () => fetchAdminPortionMeasures(adminKey),
-    enabled: Boolean(adminKey),
+    queryKey: ['admin', 'portionMeasures'],
+    queryFn: () => fetchAdminPortionMeasures(),
   });
 
   const foodNameById = useMemo(() => {
@@ -62,23 +56,19 @@ export function AdminRecipesPage() {
   }, [foodsQuery.data]);
 
   const createMutation = useMutation({
-    mutationFn: (input: RecipeInput) => createRecipe(adminKey, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'recipes', adminKey] }),
+    mutationFn: (input: RecipeInput) => createRecipe(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'recipes'] }),
   });
 
   const approveMutation = useMutation({
-    mutationFn: (id: string) => approveRecipe(adminKey, id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'recipes', adminKey] }),
+    mutationFn: (id: string) => approveRecipe(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'recipes'] }),
   });
 
   const retireMutation = useMutation({
-    mutationFn: (id: string) => retireRecipe(adminKey, id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'recipes', adminKey] }),
+    mutationFn: (id: string) => retireRecipe(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'recipes'] }),
   });
-
-  if (!adminKey) {
-    return <p className="text-sm text-ink-soft">Paste the admin key in the sidebar to continue.</p>;
-  }
 
   const recipes = recipesQuery.data ?? [];
   const selectedRecipe: Recipe | undefined = recipes.find((recipe) => recipe.id === selectedId);
@@ -98,7 +88,7 @@ export function AdminRecipesPage() {
       />
 
       {recipesQuery.isError ? (
-        <p className="text-sm text-danger">Could not load recipes. Check the admin key.</p>
+        <p className="text-sm text-danger">Could not load recipes.</p>
       ) : null}
 
       <div className="rounded-card border border-line bg-card p-5">

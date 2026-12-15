@@ -1,6 +1,40 @@
 export { healthResponseSchema } from './health/schema.js';
 export type { HealthResponse } from './health/schema.js';
 
+export {
+  mainGoalCardSchema,
+  addOnCardSchema,
+  goalSafetySchema,
+  goalSelectionSchema,
+  customGoalResultSchema,
+  saveGoalsRequestSchema,
+} from './goals/schema.js';
+export type {
+  MainGoalCard,
+  AddOnCard,
+  GoalSafety,
+  GoalSelection,
+  CustomGoalResult,
+  SaveGoalsRequest,
+} from './goals/schema.js';
+
+export {
+  userRoleSchema,
+  userSchema,
+  otpSendRequestSchema,
+  otpVerifyRequestSchema,
+  googleAuthRequestSchema,
+  authResponseSchema,
+} from './auth/schema.js';
+export type {
+  UserRole,
+  User,
+  OtpSendRequest,
+  OtpVerifyRequest,
+  GoogleAuthRequest,
+  AuthResponse,
+} from './auth/schema.js';
+
 export { objectIdString } from './schemas/ids.js';
 
 export {

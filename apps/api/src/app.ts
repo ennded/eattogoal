@@ -3,31 +3,45 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { rateLimit } from 'express-rate-limit';
 import { pinoHttp } from 'pino-http';
+import cookieParser from 'cookie-parser';
 import type { Logger } from 'pino';
 import { healthRouter } from './routes/health.js';
 import { adminRouter } from './routes/admin/index.js';
+import { createAuthRouter } from './routes/auth/index.js';
+import { createProfileRouter } from './routes/profile/index.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
+import { requireAuth } from './middleware/requireAuth.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
 import {
   JSON_BODY_LIMIT,
   RATE_LIMIT_MAX_REQUESTS,
   RATE_LIMIT_WINDOW_MS,
 } from './config/constants.js';
+import type { SmsProvider } from './services/sms/SmsProvider.js';
+import type { GoalParser } from './services/goal/GoalParser.js';
+import type { GoogleVerifier } from './services/google/GoogleVerifier.js';
 
 export interface AppOptions {
   webOrigin: string;
   logger: Logger;
   isProduction: boolean;
-  adminApiKey: string;
+  jwtSecret: string;
+  jwtRefreshSecret: string;
+  otpSecret: string;
+  smsProvider: SmsProvider;
+  goalParser: GoalParser;
+  googleVerifier: GoogleVerifier;
 }
 
-export function createApp({ webOrigin, logger, isProduction, adminApiKey }: AppOptions): Express {
+export function createApp(opts: AppOptions): Express {
+  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier } = opts;
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: webOrigin }));
+  app.use(cors({ origin: webOrigin, credentials: true }));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
+  app.use(cookieParser());
   app.use(pinoHttp({ logger }));
 
   const apiLimiter = rateLimit({
@@ -39,7 +53,20 @@ export function createApp({ webOrigin, logger, isProduction, adminApiKey }: AppO
   app.use('/api', apiLimiter);
 
   app.use('/api/v1', healthRouter);
-  app.use('/api/v1/admin', requireAdmin(adminApiKey), adminRouter);
+  app.use(
+    '/api/v1/admin',
+    requireAuth(jwtSecret),
+    requireAdmin(),
+    adminRouter,
+  );
+  app.use(
+    '/api/v1/auth',
+    createAuthRouter({ jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction }),
+  );
+  app.use(
+    '/api/v1/profile',
+    createProfileRouter({ jwtSecret, goalParser }),
+  );
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger, isProduction));

@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import type { HydratedDocument } from 'mongoose';
 import {
-  objectIdString,
   recipeInputSchema,
   recipeStatusSchema,
   recipeUpdateSchema,
@@ -9,11 +8,13 @@ import {
 } from '@eat2goal/shared';
 import { RecipeModel, type RecipeDocument } from '../../models/Recipe.js';
 import { ApiError } from '../../middleware/errorHandler.js';
+import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { paginationQuerySchema, parseQuery } from './pagination.js';
 import { parseBody } from './validateBody.js';
 import { computeRecipeComputedFields } from './recipeComputation.js';
 
 export const adminRecipesRouter = Router();
+adminRecipesRouter.param('id', validateObjectIdParam);
 
 const listQuerySchema = paginationQuerySchema.extend({
   status: recipeStatusSchema.optional(),
@@ -41,10 +42,6 @@ function toRecipeDto(doc: HydratedDocument<RecipeDocument>): Recipe {
 }
 
 async function findRecipeOrFail(id: string): Promise<HydratedDocument<RecipeDocument>> {
-  if (!objectIdString.safeParse(id).success) {
-    throw new ApiError(400, 'INVALID_ID', 'Must be a valid id');
-  }
-
   const doc = await RecipeModel.findById(id);
   if (!doc) {
     throw new ApiError(404, 'NOT_FOUND', `Recipe "${id}" was not found`);

@@ -3,13 +3,21 @@ import request from 'supertest';
 import pino from 'pino';
 import { healthResponseSchema } from '@eat2goal/shared';
 import { createApp } from './app.js';
+import { ConsoleSmsProvider } from './services/sms/SmsProvider.js';
+import { MockGoalParser } from './services/goal/GoalParser.js';
+import { MockGoogleVerifier } from './services/google/GoogleVerifier.js';
 
 function buildTestApp() {
   return createApp({
     webOrigin: 'http://localhost:5173',
     logger: pino({ level: 'silent' }),
     isProduction: false,
-    adminApiKey: 'test-admin-key',
+    jwtSecret: 'test-jwt-secret-32-characters-long!!',
+    jwtRefreshSecret: 'test-refresh-secret-32-chars-long!!',
+    otpSecret: 'test-otp-secret-16c',
+    smsProvider: new ConsoleSmsProvider(),
+    goalParser: new MockGoalParser(),
+    googleVerifier: new MockGoogleVerifier(),
   });
 }
 

@@ -96,7 +96,7 @@ export async function importSampleData(data: SampleDataInput): Promise<ImportSum
     const doc = await FoodModel.findOneAndUpdate(
       { name: value.name },
       { $set: value },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     );
     if (!doc) {
       throw new Error(`Failed to upsert food "${value.name}"`);
@@ -123,7 +123,7 @@ export async function importSampleData(data: SampleDataInput): Promise<ImportSum
     const doc = await PortionMeasureModel.findOneAndUpdate(
       { name: value.name },
       { $set: value },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: 'after' },
     );
     if (!doc) {
       throw new Error(`Failed to upsert portion measure "${value.name}"`);
@@ -166,7 +166,7 @@ export async function importSampleData(data: SampleDataInput): Promise<ImportSum
     await GroceryItemModel.findOneAndUpdate(
       { name: result.data.name },
       { $set: result.data },
-      { upsert: true, new: true },
+      { upsert: true },
     );
     inserted.groceryItems++;
   }
@@ -265,7 +265,7 @@ export async function importSampleData(data: SampleDataInput): Promise<ImportSum
           },
         },
       },
-      { upsert: true, new: true },
+      { upsert: true },
     );
     inserted.recipes++;
   }

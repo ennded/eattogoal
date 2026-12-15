@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form';
+﻿import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   allergenSchema,
@@ -34,7 +34,7 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { errors },
@@ -43,7 +43,7 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
     defaultValues: DEFAULT_VALUES,
   });
 
-  const selectedAllergens = watch('allergens');
+  const selectedAllergens = useWatch({ control, name: 'allergens' });
 
   function toggleAllergen(allergen: (typeof ALLERGENS)[number]) {
     const next = selectedAllergens.includes(allergen)
@@ -159,8 +159,10 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
       </div>
 
       <Button type="submit" variant="primary" disabled={isSubmitting}>
-        {isSubmitting ? 'Saving…' : 'Add food'}
+        {isSubmitting ? 'Savingâ€¦' : 'Add food'}
       </Button>
     </form>
   );
 }
+
+

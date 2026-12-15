@@ -6,8 +6,10 @@ const envSchema = z.object({
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
   WEB_ORIGIN: z.string().url('WEB_ORIGIN must be a valid URL'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  // TODO Feature 4: replace with real admin auth (JWT + role check); this is a stand-in.
-  ADMIN_API_KEY: z.string().min(1, 'ADMIN_API_KEY is required'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+  JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
+  OTP_SECRET: z.string().min(16, 'OTP_SECRET must be at least 16 characters'),
+  GOOGLE_CLIENT_ID: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

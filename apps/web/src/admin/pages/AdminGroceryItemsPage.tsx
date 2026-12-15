@@ -1,12 +1,9 @@
 import { useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createGroceryItem, fetchAdminFoods, fetchAdminGroceryItems } from '../lib/adminApi';
 import { Button } from '../../components/Button';
-import type { AdminOutletContext } from '../AdminLayout';
 
 export function AdminGroceryItemsPage() {
-  const { adminKey } = useOutletContext<AdminOutletContext>();
   const queryClient = useQueryClient();
 
   const [name, setName] = useState('');
@@ -17,20 +14,18 @@ export function AdminGroceryItemsPage() {
   const [pricePer100g, setPricePer100g] = useState(0);
 
   const groceryItemsQuery = useQuery({
-    queryKey: ['admin', 'groceryItems', adminKey],
-    queryFn: () => fetchAdminGroceryItems(adminKey),
-    enabled: Boolean(adminKey),
+    queryKey: ['admin', 'groceryItems'],
+    queryFn: () => fetchAdminGroceryItems(),
   });
 
   const foodsQuery = useQuery({
-    queryKey: ['admin', 'foods', adminKey],
-    queryFn: () => fetchAdminFoods(adminKey),
-    enabled: Boolean(adminKey),
+    queryKey: ['admin', 'foods'],
+    queryFn: () => fetchAdminFoods(),
   });
 
   const createMutation = useMutation({
     mutationFn: () =>
-      createGroceryItem(adminKey, {
+      createGroceryItem({
         name,
         foodIds: foodId ? [foodId] : [],
         packSizes: [{ label: packLabel, grams: packGrams }],
@@ -38,16 +33,12 @@ export function AdminGroceryItemsPage() {
         pricePer100g,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['admin', 'groceryItems', adminKey] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'groceryItems'] });
       setName('');
       setPackLabel('');
       setPackGrams(0);
     },
   });
-
-  if (!adminKey) {
-    return <p className="text-sm text-ink-soft">Paste the admin key in the sidebar to continue.</p>;
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -139,7 +130,7 @@ export function AdminGroceryItemsPage() {
 
       <div className="rounded-card border border-line bg-card p-5">
         {groceryItemsQuery.isError ? (
-          <p className="text-sm text-danger">Could not load grocery items. Check the admin key.</p>
+          <p className="text-sm text-danger">Could not load grocery items.</p>
         ) : null}
         <table className="w-full border-collapse text-left text-sm">
           <thead>

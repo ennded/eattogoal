@@ -3,15 +3,16 @@ import type { HydratedDocument } from 'mongoose';
 import {
   groceryItemInputSchema,
   groceryItemUpdateSchema,
-  objectIdString,
   type GroceryItem,
 } from '@eat2goal/shared';
 import { GroceryItemModel, type GroceryItemDocument } from '../../models/GroceryItem.js';
 import { ApiError } from '../../middleware/errorHandler.js';
+import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { paginationQuerySchema, parseQuery } from './pagination.js';
 import { parseBody } from './validateBody.js';
 
 export const adminGroceryItemsRouter = Router();
+adminGroceryItemsRouter.param('id', validateObjectIdParam);
 
 function toGroceryItemDto(doc: HydratedDocument<GroceryItemDocument>): GroceryItem {
   return {
@@ -25,10 +26,6 @@ function toGroceryItemDto(doc: HydratedDocument<GroceryItemDocument>): GroceryIt
 }
 
 async function findGroceryItemOrFail(id: string): Promise<HydratedDocument<GroceryItemDocument>> {
-  if (!objectIdString.safeParse(id).success) {
-    throw new ApiError(400, 'INVALID_ID', 'Must be a valid id');
-  }
-
   const doc = await GroceryItemModel.findById(id);
   if (!doc) {
     throw new ApiError(404, 'NOT_FOUND', `Grocery item "${id}" was not found`);
