@@ -1,16 +1,29 @@
 ﻿import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { goalSelectionSchema } from '@eat2goal/shared';
+import {
+  goalSelectionSchema,
+  bodySchema,
+  activitySchema,
+  foodHabitsSchema,
+  budgetSchema,
+  consentsSchema,
+  healthCheckSchema,
+  isEligible,
+  calculateTargets,
+  mealSplit,
+} from '@eat2goal/shared';
 import { ProfileModel } from '../../models/Profile.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import type { GoalParser } from '../../services/goal/GoalParser.js';
 import { parseBody } from '../admin/validateBody.js';
+import { encrypt } from '../../services/encryption.js';
 import { z } from 'zod';
 
 export interface ProfileRouterOptions {
   jwtSecret: string;
   goalParser: GoalParser;
+  healthEncryptionKey: string;
 }
 
 const customGoalRequestSchema = z.object({
@@ -18,11 +31,16 @@ const customGoalRequestSchema = z.object({
   currentWeightKg: z.number().positive().optional(),
 });
 
-export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOptions): Router {
+const weighInRequestSchema = z.object({
+  date: z.string().datetime(),
+  weightKg: z.number().positive(),
+});
+
+export function createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey }: ProfileRouterOptions): Router {
   const router = Router();
   const auth = requireAuth(jwtSecret);
 
-  // POST /profile/custom-goal â€” parse a free-text goal
+  // POST /profile/custom-goal
   router.post('/custom-goal', auth, (req: Request, res: Response, next) => {
     try {
       const { text, currentWeightKg } = parseBody(customGoalRequestSchema, req.body);
@@ -33,7 +51,7 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
     }
   });
 
-  // PUT /profile/goals â€” save selected goals to profile
+  // PUT /profile/goals
   router.put('/goals', auth, async (req: Request, res: Response, next) => {
     try {
       const userId = req.user!.sub;
@@ -55,15 +73,234 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
     }
   });
 
+  // PUT /profile/body — step 1
+  router.put('/body', auth, async (req: Request, res: Response, next) => {
+    try {
+      const userId = req.user!.sub;
+      const data = parseBody(bodySchema, req.body);
+
+      const profile = await ProfileModel.findOneAndUpdate(
+        { userId },
+        { $set: { age: data.age, sex: data.sex, heightCm: data.heightCm, weightKg: data.weightKg } },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+      );
+
+      res.json(toProfileDto(profile));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /profile/activity — step 2
+  router.put('/activity', auth, async (req: Request, res: Response, next) => {
+    try {
+      const userId = req.user!.sub;
+      const data = parseBody(activitySchema, req.body);
+
+      const profile = await ProfileModel.findOneAndUpdate(
+        { userId },
+        { $set: { activityLevel: data.activityLevel, workoutDaysPerWeek: data.workoutDaysPerWeek } },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+      );
+
+      res.json(toProfileDto(profile));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /profile/food-habits — step 3
+  router.put('/food-habits', auth, async (req: Request, res: Response, next) => {
+    try {
+      const userId = req.user!.sub;
+      const data = parseBody(foodHabitsSchema, req.body);
+
+      const profile = await ProfileModel.findOneAndUpdate(
+        { userId },
+        {
+          $set: {
+            dietType: data.dietType,
+            allergens: data.allergens,
+            dislikes: data.dislikes,
+            foodStyle: data.foodStyle,
+            region: data.region,
+          },
+        },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+      );
+
+      res.json(toProfileDto(profile));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /profile/budget — step 4
+  router.put('/budget', auth, async (req: Request, res: Response, next) => {
+    try {
+      const userId = req.user!.sub;
+      const data = parseBody(budgetSchema, req.body);
+
+      const profile = await ProfileModel.findOneAndUpdate(
+        { userId },
+        {
+          $set: {
+            weeklyBudgetInr: data.weeklyBudgetInr,
+            householdSize: data.householdSize,
+            treatMealsPerWeek: data.treatMealsPerWeek,
+          },
+        },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+      );
+
+      res.json(toProfileDto(profile));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // POST /profile/health-check — step 5 (answers never stored in plain text)
+  router.post('/health-check', auth, async (req: Request, res: Response, next) => {
+    try {
+      const userId = req.user!.sub;
+      const answers = parseBody(healthCheckSchema, req.body);
+      const eligible = isEligible(answers);
+
+      const encrypted = encrypt(JSON.stringify(answers), healthEncryptionKey);
+
+      await ProfileModel.findOneAndUpdate(
+        { userId },
+        {
+          $set: {
+            healthEligible: eligible,
+            healthAnswersEncrypted: encrypted,
+          },
+        },
+        { upsert: true, setDefaultsOnInsert: true },
+      );
+
+      if (!eligible) {
+        res.json({ eligible: false, doctorMessage: true });
+        return;
+      }
+
+      res.json({ eligible: true, doctorMessage: false });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /profile/consents — step 6 (final step; computes and stores targets)
+  router.put('/consents', auth, async (req: Request, res: Response, next) => {
+    try {
+      const userId = req.user!.sub;
+      parseBody(consentsSchema, req.body);
+
+      const profile = await ProfileModel.findOne({ userId });
+      if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found. Complete earlier steps first.');
+
+      if (profile.healthEligible === false) {
+        throw new ApiError(403, 'NOT_ELIGIBLE', 'User is not eligible for a meal plan. Please consult a doctor.');
+      }
+
+      const update: Record<string, unknown> = {
+        dataProcessingConsent: true,
+        consentedAt: new Date(),
+        aboutYouComplete: true,
+      };
+
+      // Compute targets if we have all required fields
+      if (
+        profile.age != null &&
+        profile.sex != null &&
+        profile.heightCm != null &&
+        profile.weightKg != null &&
+        profile.activityLevel != null &&
+        profile.mainGoal != null
+      ) {
+        const targets = calculateTargets({
+          age: profile.age,
+          sex: profile.sex as 'male' | 'female' | 'prefer_not_to_say',
+          heightCm: profile.heightCm,
+          weightKg: profile.weightKg,
+          activity: profile.activityLevel as 'sitting' | 'light' | 'active' | 'very_active',
+          mainGoal: profile.mainGoal as 'lose' | 'gain' | 'build_muscle' | 'eat_healthy',
+          addOns: (profile.addOns ?? []) as ('more_protein')[],
+          indianAdjustment: false,
+        });
+        update.targets = targets;
+      }
+
+      const updated = await ProfileModel.findOneAndUpdate(
+        { userId },
+        { $set: update },
+        { returnDocument: 'after' },
+      );
+
+      res.json(toProfileDto(updated!));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // GET /profile/targets
+  router.get('/targets', auth, async (req: Request, res: Response, next) => {
+    try {
+      const userId = req.user!.sub;
+      const profile = await ProfileModel.findOne({ userId });
+
+      if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
+
+      if (profile.healthEligible === false) {
+        throw new ApiError(403, 'NOT_ELIGIBLE', 'Not eligible for a meal plan. Please consult a doctor.');
+      }
+
+      if (!profile.aboutYouComplete) {
+        throw new ApiError(400, 'ABOUT_YOU_INCOMPLETE', 'Complete the About you flow first.');
+      }
+
+      if (!profile.targets) {
+        throw new ApiError(400, 'TARGETS_NOT_COMPUTED', 'Targets not yet computed. Complete all steps.');
+      }
+
+      const split = mealSplit({
+        calories: profile.targets.calories,
+        protein: profile.targets.protein,
+        fat: profile.targets.fat,
+        carbs: profile.targets.carbs,
+      });
+
+      res.json({ targets: profile.targets, mealSplit: split });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // POST /profile/weights
+  router.post('/weights', auth, async (req: Request, res: Response, next) => {
+    try {
+      const userId = req.user!.sub;
+      const data = parseBody(weighInRequestSchema, req.body);
+
+      const profile = await ProfileModel.findOneAndUpdate(
+        { userId },
+        { $push: { weightsHistory: { date: new Date(data.date), weightKg: data.weightKg } } },
+        { new: true, upsert: true, setDefaultsOnInsert: true },
+      );
+
+      res.json({ weightsHistory: profile.weightsHistory });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // GET /profile
   router.get('/', auth, async (req: Request, res: Response, next) => {
     try {
       const userId = req.user!.sub;
       const profile = await ProfileModel.findOne({ userId });
 
-      if (!profile) {
-        throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
-      }
+      if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
 
       res.json(toProfileDto(profile));
     } catch (err) {
@@ -80,6 +317,32 @@ function toProfileDto(p: {
   addOns: string[];
   targetWeightKg?: number;
   targetDate?: Date;
+  age?: number;
+  sex?: string;
+  heightCm?: number;
+  weightKg?: number;
+  activityLevel?: string;
+  workoutDaysPerWeek?: number;
+  dietType?: string;
+  allergens?: string[];
+  dislikes?: string[];
+  foodStyle?: string;
+  region?: string;
+  weeklyBudgetInr?: number;
+  householdSize?: number;
+  treatMealsPerWeek?: number;
+  healthEligible?: boolean;
+  dataProcessingConsent?: boolean;
+  aboutYouComplete?: boolean;
+  targets?: {
+    calcVersion: string;
+    calories: number;
+    protein: number;
+    fat: number;
+    carbs: number;
+    bmr: number;
+    tdee: number;
+  };
 }) {
   return {
     userId: p.userId.toString(),
@@ -87,6 +350,23 @@ function toProfileDto(p: {
     addOns: p.addOns,
     targetWeightKg: p.targetWeightKg,
     targetDate: p.targetDate?.toISOString(),
+    age: p.age,
+    sex: p.sex,
+    heightCm: p.heightCm,
+    weightKg: p.weightKg,
+    activityLevel: p.activityLevel,
+    workoutDaysPerWeek: p.workoutDaysPerWeek,
+    dietType: p.dietType,
+    allergens: p.allergens,
+    dislikes: p.dislikes,
+    foodStyle: p.foodStyle,
+    region: p.region,
+    weeklyBudgetInr: p.weeklyBudgetInr,
+    householdSize: p.householdSize,
+    treatMealsPerWeek: p.treatMealsPerWeek,
+    healthEligible: p.healthEligible,
+    dataProcessingConsent: p.dataProcessingConsent,
+    aboutYouComplete: p.aboutYouComplete,
+    targets: p.targets,
   };
 }
-

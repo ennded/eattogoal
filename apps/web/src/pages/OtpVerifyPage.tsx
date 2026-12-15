@@ -3,10 +3,15 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { useAuthStore } from '../stores/authStore';
 import { useGoalStore } from '../stores/goalStore';
-import { apiPut } from '../lib/api';
+import { apiPut, apiGet } from '../lib/api';
 
 interface LocationState {
   phone?: string;
+}
+
+interface ProfileResponse {
+  aboutYouComplete?: boolean;
+  healthEligible?: boolean;
 }
 
 export function OtpVerifyPage() {
@@ -67,11 +72,29 @@ export function OtpVerifyPage() {
         await apiPut('/profile/goals', { mainGoal, addOns }).catch(() => null);
       }
 
-      navigate('/');
+      // Decide where to send the user
+      const destination = await resolvePostLoginDestination();
+      navigate(destination);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function resolvePostLoginDestination(): Promise<string> {
+    try {
+      const profile = await apiGet('/profile') as ProfileResponse;
+      if (!profile.aboutYouComplete) {
+        return '/about-you';
+      }
+      if (profile.healthEligible === false) {
+        return '/about-you/doctor';
+      }
+      return '/';
+    } catch {
+      // 404 means no profile yet — start the About You flow
+      return '/about-you';
     }
   }
 

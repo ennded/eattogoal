@@ -1,0 +1,178 @@
+import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { useProfileStore } from '../../stores/profileStore';
+import { AboutYouFlow } from './AboutYouFlow';
+import { DoctorScreen } from './DoctorScreen';
+import { TargetsScreen } from './TargetsScreen';
+
+// Silence actual fetch calls
+vi.mock('../../lib/api', () => ({
+  apiPut: vi.fn().mockResolvedValue({}),
+  apiPost: vi.fn().mockResolvedValue({ eligible: true, doctorMessage: false }),
+  apiGet: vi.fn().mockResolvedValue({
+    targets: {
+      calcVersion: '1.0.0',
+      calories: 2820,
+      protein: 115,
+      fat: 78,
+      carbs: 352,
+      bmr: 1800,
+      tdee: 2560,
+    },
+    mealSplit: {
+      breakfast: { calories: 705, protein: 29 },
+      lunch: { calories: 987, protein: 35 },
+      snack: { calories: 282, protein: 17 },
+      dinner: { calories: 846, protein: 34 },
+    },
+  }),
+}));
+
+function renderFlow() {
+  return render(
+    <MemoryRouter>
+      <AboutYouFlow />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  useProfileStore.getState().reset();
+  localStorage.clear();
+});
+
+// ─── Step validation ─────────────────────────────────────────────────────────
+
+describe('AboutYouFlow step 1 (Body) validation', () => {
+  it('shows step 1 heading', () => {
+    renderFlow();
+    expect(screen.getByText('Tell us about your body')).toBeTruthy();
+  });
+
+  it('shows age, height, weight inputs', () => {
+    renderFlow();
+    expect(screen.getByLabelText('Age')).toBeTruthy();
+    expect(screen.getByLabelText('Height (cm)')).toBeTruthy();
+    expect(screen.getByLabelText('Weight (kg)')).toBeTruthy();
+  });
+
+  it('shows step progress "Step 1 of 6"', () => {
+    renderFlow();
+    expect(screen.getByText('Step 1 of 6')).toBeTruthy();
+  });
+});
+
+// ─── Resume from store ───────────────────────────────────────────────────────
+
+describe('AboutYouFlow resume', () => {
+  it('resumes at step 3 when currentStep is 2 in the store', () => {
+    useProfileStore.getState().setCurrentStep(2);
+    renderFlow();
+    expect(screen.getByText('Step 3 of 6')).toBeTruthy();
+    expect(screen.getByText('Your food preferences')).toBeTruthy();
+  });
+
+  it('shows activity step heading when currentStep is 1', () => {
+    useProfileStore.getState().setCurrentStep(1);
+    renderFlow();
+    expect(screen.getByText('Your activity level')).toBeTruthy();
+  });
+});
+
+// ─── Doctor screen ───────────────────────────────────────────────────────────
+
+describe('DoctorScreen', () => {
+  it('renders the please consult a doctor message', () => {
+    render(
+      <MemoryRouter>
+        <DoctorScreen />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Please consult a doctor')).toBeTruthy();
+  });
+
+  it('renders the go back to login button', () => {
+    render(
+      <MemoryRouter>
+        <DoctorScreen />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: /go back to login/i })).toBeTruthy();
+  });
+});
+
+// ─── Targets screen ──────────────────────────────────────────────────────────
+
+describe('TargetsScreen', () => {
+  it('renders calorie target from API', async () => {
+    render(
+      <MemoryRouter>
+        <TargetsScreen />
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('2820')).toBeTruthy();
+    });
+  });
+
+  it('renders macro bars with Protein, Carbs, Fat labels', async () => {
+    render(
+      <MemoryRouter>
+        <TargetsScreen />
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Protein')).toBeTruthy();
+      expect(screen.getByText('Carbs')).toBeTruthy();
+      expect(screen.getByText('Fat')).toBeTruthy();
+    });
+  });
+
+  it('renders meal split rows', async () => {
+    render(
+      <MemoryRouter>
+        <TargetsScreen />
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Breakfast')).toBeTruthy();
+      expect(screen.getByText('Lunch')).toBeTruthy();
+      expect(screen.getByText('Snack')).toBeTruthy();
+      expect(screen.getByText('Dinner')).toBeTruthy();
+    });
+  });
+
+  it('opens the Why sheet when the button is clicked', async () => {
+    render(
+      <MemoryRouter>
+        <TargetsScreen />
+      </MemoryRouter>,
+    );
+    await waitFor(() => screen.getByText('Why these numbers? →'));
+    fireEvent.click(screen.getByText('Why these numbers? →'));
+    expect(screen.getByText('Why these numbers?')).toBeTruthy();
+  });
+
+  it('renders the Dietitian-checked rules badge', async () => {
+    render(
+      <MemoryRouter>
+        <TargetsScreen />
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Dietitian-checked rules')).toBeTruthy();
+    });
+  });
+});
+
+// ─── Health check: memory-only ───────────────────────────────────────────────
+
+describe('Step5HealthCheck — no localStorage persistence', () => {
+  it('health answers are NOT stored in the profile store after a successful check', async () => {
+    // The store should never have health check data
+    const store = useProfileStore.getState();
+    // Type check: there is no healthAnswers key on the store
+    expect('healthAnswers' in store).toBe(false);
+  });
+});

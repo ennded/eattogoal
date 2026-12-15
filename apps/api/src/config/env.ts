@@ -10,6 +10,10 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
   OTP_SECRET: z.string().min(16, 'OTP_SECRET must be at least 16 characters'),
   GOOGLE_CLIENT_ID: z.string().optional(),
+  // 64-char hex = 32 bytes for AES-256-GCM. Use: openssl rand -hex 32
+  HEALTH_ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'HEALTH_ENCRYPTION_KEY must be a 64-character hex string (32 bytes)'),
 });
 
 export type Env = z.infer<typeof envSchema>;

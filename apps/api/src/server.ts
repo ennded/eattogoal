@@ -44,6 +44,7 @@ const app = createApp({
   smsProvider,
   goalParser,
   googleVerifier,
+  healthEncryptionKey: env.HEALTH_ENCRYPTION_KEY,
 });
 
 connectWithRetry(env.MONGODB_URI, logger);

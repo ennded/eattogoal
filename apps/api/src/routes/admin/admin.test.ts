@@ -29,6 +29,7 @@ function buildTestApp() {
     smsProvider: new ConsoleSmsProvider(),
     goalParser: new MockGoalParser(),
     googleVerifier: new MockGoogleVerifier(),
+    healthEncryptionKey: 'a'.repeat(64),
   });
 }
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+/** Diet classification for foods and recipes — does NOT include 'jain' (use userDietTypeSchema for user prefs). */
 export const dietTypeSchema = z.enum(['vegan', 'veg', 'egg', 'nonveg']);
 export type DietType = z.infer<typeof dietTypeSchema>;
 
@@ -10,6 +11,10 @@ export const DIET_TYPE_RANK: Record<DietType, number> = {
   egg: 2,
   nonveg: 3,
 };
+
+/** Diet preference for users — includes 'jain' (served Jain-safe veg/vegan recipes). */
+export const userDietTypeSchema = z.enum(['vegan', 'jain', 'veg', 'egg', 'nonveg']);
+export type UserDietType = z.infer<typeof userDietTypeSchema>;
 
 export const foodCategorySchema = z.enum([
   'grain',
