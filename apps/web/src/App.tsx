@@ -14,6 +14,9 @@ import { AdminLayout } from './admin/AdminLayout';
 import { AdminFoodsPage } from './admin/pages/AdminFoodsPage';
 import { AdminRecipesPage } from './admin/pages/AdminRecipesPage';
 import { AdminGroceryItemsPage } from './admin/pages/AdminGroceryItemsPage';
+import { AboutYouFlow } from './pages/about-you/AboutYouFlow';
+import { DoctorScreen } from './pages/about-you/DoctorScreen';
+import { TargetsScreen } from './pages/about-you/TargetsScreen';
 
 export default function App() {
   return (
@@ -35,6 +38,11 @@ export default function App() {
       <Route path="/goals" element={<GoalsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/login/otp" element={<OtpVerifyPage />} />
+
+      {/* About You flow — no bottom tab bar */}
+      <Route path="/about-you" element={<AboutYouFlow />} />
+      <Route path="/about-you/doctor" element={<DoctorScreen />} />
+      <Route path="/about-you/targets" element={<TargetsScreen />} />
 
       <Route
         path="*"

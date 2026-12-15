@@ -32,10 +32,11 @@ export interface AppOptions {
   smsProvider: SmsProvider;
   goalParser: GoalParser;
   googleVerifier: GoogleVerifier;
+  healthEncryptionKey: string;
 }
 
 export function createApp(opts: AppOptions): Express {
-  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier } = opts;
+  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, healthEncryptionKey } = opts;
   const app = express();
 
   app.use(helmet());
@@ -65,7 +66,7 @@ export function createApp(opts: AppOptions): Express {
   );
   app.use(
     '/api/v1/profile',
-    createProfileRouter({ jwtSecret, goalParser }),
+    createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey }),
   );
 
   app.use(notFoundHandler);

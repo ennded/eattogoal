@@ -39,6 +39,7 @@ export { objectIdString } from './schemas/ids.js';
 
 export {
   dietTypeSchema,
+  userDietTypeSchema,
   DIET_TYPE_RANK,
   foodCategorySchema,
   allergenSchema,
@@ -49,6 +50,7 @@ export {
 } from './schemas/enums.js';
 export type {
   DietType,
+  UserDietType,
   FoodCategory,
   Allergen,
   MealType,
@@ -202,3 +204,23 @@ export { weeklyAdjustment } from './nutrition/weeklyAdjustment.js';
 export type { WeeklyAdjustmentResult } from './nutrition/weeklyAdjustment.js';
 export { checkPlan } from './nutrition/checkPlan.js';
 export { calculateTargets } from './nutrition/calculateTargets.js';
+
+export {
+  bodySchema,
+  activitySchema,
+  foodHabitsSchema,
+  budgetSchema,
+  consentsSchema,
+  aboutYouSchema,
+} from './profile/schema.js';
+export type {
+  Body,
+  Activity,
+  FoodHabits,
+  Budget,
+  Consents,
+  AboutYou,
+} from './profile/schema.js';
+
+export { healthCheckSchema, isEligible } from './profile/healthCheck.js';
+export type { HealthCheck } from './profile/healthCheck.js';
