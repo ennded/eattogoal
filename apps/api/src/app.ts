@@ -15,6 +15,8 @@ import { requireAuth } from './middleware/requireAuth.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
 import {
   JSON_BODY_LIMIT,
+  LOG_REDACT_CENSOR,
+  LOG_REDACT_PATHS,
   RATE_LIMIT_MAX_REQUESTS,
   RATE_LIMIT_WINDOW_MS,
 } from './config/constants.js';
@@ -43,7 +45,13 @@ export function createApp(opts: AppOptions): Express {
   app.use(cors({ origin: webOrigin, credentials: true }));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(cookieParser());
-  app.use(pinoHttp({ logger }));
+  // Access tokens (Authorization) and refresh tokens (Cookie / Set-Cookie) must never reach the logs,
+  // whatever logger is passed in.
+  app.use(
+    pinoHttp({
+      logger: logger.child({}, { redact: { paths: LOG_REDACT_PATHS, censor: LOG_REDACT_CENSOR } }),
+    }),
+  );
 
   const apiLimiter = rateLimit({
     windowMs: RATE_LIMIT_WINDOW_MS,
@@ -62,7 +70,7 @@ export function createApp(opts: AppOptions): Express {
   );
   app.use(
     '/api/v1/auth',
-    createAuthRouter({ jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction }),
+    createAuthRouter({ jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction, logger }),
   );
   app.use(
     '/api/v1/profile',

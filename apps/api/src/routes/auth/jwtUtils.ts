@@ -13,6 +13,8 @@ export interface AccessPayload {
 export interface RefreshPayload {
   sub: string;
   ver: number;
+  /** Session id. Only mobile refresh tokens have one; web (cookie) tokens never do. */
+  jti?: string;
 }
 
 export function signAccessToken(userId: string, role: 'user' | 'admin', secret: string): string {
@@ -21,10 +23,14 @@ export function signAccessToken(userId: string, role: 'user' | 'admin', secret: 
   });
 }
 
-export function signRefreshToken(userId: string, tokenVersion: number, secret: string): string {
-  return jwt.sign({ sub: userId, ver: tokenVersion } satisfies RefreshPayload, secret, {
-    expiresIn: REFRESH_TOKEN_TTL,
-  });
+export function signRefreshToken(
+  userId: string,
+  tokenVersion: number,
+  secret: string,
+  jti?: string,
+): string {
+  const payload: RefreshPayload = { sub: userId, ver: tokenVersion, ...(jti ? { jti } : {}) };
+  return jwt.sign(payload, secret, { expiresIn: REFRESH_TOKEN_TTL });
 }
 
 export function verifyAccessToken(token: string, secret: string): AccessPayload {

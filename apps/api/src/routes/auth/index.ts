@@ -1,8 +1,10 @@
 import { Router, type Response } from 'express';
 import type { Request } from 'express';
+import type { Logger } from 'pino';
 import { otpSendRequestSchema, otpVerifyRequestSchema, googleAuthRequestSchema } from '@eat2goal/shared';
 import { OtpModel } from '../../models/Otp.js';
 import { UserModel } from '../../models/User.js';
+import { RefreshSessionModel } from '../../models/RefreshSession.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import type { SmsProvider } from '../../services/sms/SmsProvider.js';
@@ -14,6 +16,7 @@ import {
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
+  type RefreshPayload,
 } from './jwtUtils.js';
 import {
   OTP_TTL_MS,
@@ -22,6 +25,7 @@ import {
   generateOtp,
   hashOtp,
 } from './otpUtils.js';
+import { isMobileClient, issueMobileRefreshToken, mobileRefreshBodySchema } from './mobileSession.js';
 
 export interface AuthRouterOptions {
   jwtSecret: string;
@@ -30,6 +34,7 @@ export interface AuthRouterOptions {
   smsProvider: SmsProvider;
   googleVerifier: GoogleVerifier;
   isProduction: boolean;
+  logger?: Logger;
 }
 
 function cookieOptions(isProduction: boolean) {
@@ -54,7 +59,38 @@ function toUserDto(user: { _id: { toString(): string }; phone?: string; googleId
 
 export function createAuthRouter(opts: AuthRouterOptions): Router {
   const router = Router();
-  const { jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction } = opts;
+  const { jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction, logger } = opts;
+
+  type SessionUser = Parameters<typeof toUserDto>[0] & { role: string; tokenVersion: number };
+
+  /**
+   * Sends the login result.
+   * - Web: refresh token goes into the httpOnly cookie only (never in the body).
+   * - Mobile (X-Client: mobile): refresh token goes into the JSON body only, backed by a session row.
+   */
+  async function sendSession(req: Request, res: Response, user: SessionUser): Promise<void> {
+    const userId = user._id.toString();
+    const role = user.role as 'user' | 'admin';
+    const accessToken = signAccessToken(userId, role, jwtSecret);
+
+    if (isMobileClient(req)) {
+      const refreshToken = await issueMobileRefreshToken(userId, user.tokenVersion, jwtRefreshSecret);
+      res.json({ accessToken, refreshToken, user: toUserDto(user) });
+      return;
+    }
+
+    const refreshToken = signRefreshToken(userId, user.tokenVersion, jwtRefreshSecret);
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, cookieOptions(isProduction));
+    res.json({ accessToken, user: toUserDto(user) });
+  }
+
+  function verifyRefreshOrThrow(token: string): RefreshPayload {
+    try {
+      return verifyRefreshToken(token, jwtRefreshSecret);
+    } catch {
+      throw new ApiError(401, 'UNAUTHORIZED', 'Invalid or expired refresh token');
+    }
+  }
 
   // POST /auth/otp/send
   router.post('/otp/send', async (req: Request, res: Response, next) => {
@@ -114,11 +150,7 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
         user = await UserModel.create({ phone, role: 'user', tokenVersion: 0 });
       }
 
-      const accessToken = signAccessToken(user._id.toString(), user.role, jwtSecret);
-      const refreshToken = signRefreshToken(user._id.toString(), user.tokenVersion, jwtRefreshSecret);
-
-      res.cookie(REFRESH_COOKIE_NAME, refreshToken, cookieOptions(isProduction));
-      res.json({ accessToken, user: toUserDto(user) });
+      await sendSession(req, res, user);
     } catch (err) {
       next(err);
     }
@@ -128,35 +160,70 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
   router.post('/google', async (req: Request, res: Response, next) => {
     try {
       const { idToken } = parseBody(googleAuthRequestSchema, req.body);
-      const payload = await googleVerifier.verify(idToken);
+
+      let payload;
+      try {
+        payload = await googleVerifier.verify(idToken);
+      } catch {
+        // Wrong audience, expired, bad signature... Never echo the token or the library error.
+        throw new ApiError(401, 'INVALID_GOOGLE_TOKEN', 'Google sign-in could not be verified');
+      }
 
       let user = await UserModel.findOne({ googleId: payload.sub });
       if (!user) {
         user = await UserModel.create({ googleId: payload.sub, role: 'user', tokenVersion: 0 });
       }
 
-      const accessToken = signAccessToken(user._id.toString(), user.role, jwtSecret);
-      const refreshToken = signRefreshToken(user._id.toString(), user.tokenVersion, jwtRefreshSecret);
-
-      res.cookie(REFRESH_COOKIE_NAME, refreshToken, cookieOptions(isProduction));
-      res.json({ accessToken, user: toUserDto(user) });
+      await sendSession(req, res, user);
     } catch (err) {
       next(err);
     }
   });
 
   // POST /auth/refresh
+  // Web: refresh token comes from the cookie (stateless).
+  // Mobile (X-Client: mobile): refresh token comes from the JSON body (single-use, session-backed).
+  // Mobile clients must call this ONE AT A TIME: see issueMobileRefreshToken().
   router.post('/refresh', async (req: Request, res: Response, next) => {
     try {
+      if (isMobileClient(req)) {
+        const { refreshToken } = parseBody(mobileRefreshBodySchema, req.body);
+        const payload = verifyRefreshOrThrow(refreshToken);
+        if (!payload.jti) {
+          throw new ApiError(401, 'UNAUTHORIZED', 'Invalid or expired refresh token');
+        }
+
+        const user = await UserModel.findById(payload.sub);
+        if (!user || user.tokenVersion !== payload.ver) {
+          throw new ApiError(401, 'UNAUTHORIZED', 'Session revoked');
+        }
+
+        // Spend the token. If its session row is gone, it was already used or revoked: reuse.
+        const spent = await RefreshSessionModel.findOneAndDelete({ jti: payload.jti, userId: user._id });
+        if (!spent) {
+          await RefreshSessionModel.deleteMany({ userId: user._id });
+          logger?.warn(
+            { userId: user._id.toString() },
+            'Mobile refresh token reuse detected; all mobile sessions of this user were revoked',
+          );
+          throw new ApiError(401, 'UNAUTHORIZED', 'Refresh token was already used. Please log in again.');
+        }
+
+        const accessToken = signAccessToken(user._id.toString(), user.role, jwtSecret);
+        const newRefreshToken = await issueMobileRefreshToken(user._id.toString(), user.tokenVersion, jwtRefreshSecret);
+        res.json({ accessToken, refreshToken: newRefreshToken, user: toUserDto(user) });
+        return;
+      }
+
       const token: string | undefined = req.cookies?.[REFRESH_COOKIE_NAME];
       if (!token) {
         throw new ApiError(401, 'UNAUTHORIZED', 'No refresh token');
       }
 
-      let payload: { sub: string; ver: number };
-      try {
-        payload = verifyRefreshToken(token, jwtRefreshSecret);
-      } catch {
+      const payload = verifyRefreshOrThrow(token);
+      // Mobile tokens (with a session id) must not work on the stateless web path:
+      // that would skip the single-use check.
+      if (payload.jti) {
         throw new ApiError(401, 'UNAUTHORIZED', 'Invalid or expired refresh token');
       }
 
@@ -176,8 +243,21 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
   });
 
   // POST /auth/logout  (requires auth)
+  // Web: bumps tokenVersion (signs out every web session).
+  // Mobile: revokes only the session of the refresh token in the body (other devices stay signed in).
   router.post('/logout', requireAuth(jwtSecret), async (req: Request, res: Response, next) => {
     try {
+      if (isMobileClient(req)) {
+        const { refreshToken } = parseBody(mobileRefreshBodySchema, req.body);
+        const payload = verifyRefreshOrThrow(refreshToken);
+        if (!payload.jti || payload.sub !== req.user!.sub) {
+          throw new ApiError(401, 'UNAUTHORIZED', 'Invalid or expired refresh token');
+        }
+        await RefreshSessionModel.deleteOne({ jti: payload.jti, userId: payload.sub });
+        res.status(204).send();
+        return;
+      }
+
       await UserModel.updateOne({ _id: req.user!.sub }, { $inc: { tokenVersion: 1 } });
       res.clearCookie(REFRESH_COOKIE_NAME, { ...cookieOptions(isProduction), maxAge: 0 });
       res.status(204).send();
