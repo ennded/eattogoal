@@ -5,6 +5,7 @@ import { useProfileStore } from '../../stores/profileStore';
 import { AboutYouFlow } from './AboutYouFlow';
 import { DoctorScreen } from './DoctorScreen';
 import { TargetsScreen } from './TargetsScreen';
+import { Step6Consents } from './Step6Consents';
 
 // Silence actual fetch calls
 vi.mock('../../lib/api', () => ({
@@ -47,19 +48,59 @@ beforeEach(() => {
 describe('AboutYouFlow step 1 (Body) validation', () => {
   it('shows step 1 heading', () => {
     renderFlow();
-    expect(screen.getByText('Tell us about your body')).toBeTruthy();
+    expect(screen.getByText('Tell us a little about you')).toBeTruthy();
   });
 
-  it('shows age, height, weight inputs', () => {
+  it('shows age on the first body screen, then height and weight', async () => {
+    // Gender and age are saved in the store so Continue can move to the next screen.
+    useProfileStore.getState().setBody({ age: 27, sex: 'male' });
     renderFlow();
     expect(screen.getByLabelText('Age')).toBeTruthy();
-    expect(screen.getByLabelText('Height (cm)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Height (cm)')).toBeTruthy();
+    });
     expect(screen.getByLabelText('Weight (kg)')).toBeTruthy();
   });
 
-  it('shows step progress "Step 1 of 6"', () => {
+  it('shows step progress "Step 2 of 3"', () => {
     renderFlow();
-    expect(screen.getByText('Step 1 of 6')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 3')).toBeTruthy();
+  });
+});
+
+// ─── Failed validation shows messages and does not throw ─────────────────────
+
+describe('Form validation errors (zodResolver + Zod 4)', () => {
+  it('body screen: shows the age error and stays on the screen', async () => {
+    useProfileStore.getState().setBody({ age: 15, sex: 'male' });
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+    expect(await screen.findByText('Must be at least 18')).toBeTruthy();
+    // Still on the first body screen, height and weight not shown
+    expect(screen.queryByLabelText('Height (cm)')).toBeNull();
+  });
+
+  it('body screen: shows an error when gender is not chosen', async () => {
+    useProfileStore.getState().setBody({ age: 27 });
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+    await waitFor(() => {
+      expect(document.querySelector('p.text-danger')).not.toBeNull();
+    });
+    expect(screen.queryByLabelText('Height (cm)')).toBeNull();
+  });
+
+  it('consent step: shows the error when the box is not ticked', async () => {
+    render(
+      <MemoryRouter>
+        <Step6Consents onNext={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /see my targets/i }));
+    expect(
+      await screen.findByText('You must accept data processing to continue'),
+    ).toBeTruthy();
   });
 });
 
@@ -69,14 +110,14 @@ describe('AboutYouFlow resume', () => {
   it('resumes at step 3 when currentStep is 2 in the store', () => {
     useProfileStore.getState().setCurrentStep(2);
     renderFlow();
-    expect(screen.getByText('Step 3 of 6')).toBeTruthy();
-    expect(screen.getByText('Your food preferences')).toBeTruthy();
+    expect(screen.getByText('Step 3 of 3')).toBeTruthy();
+    expect(screen.getByText('What do you eat?')).toBeTruthy();
   });
 
   it('shows activity step heading when currentStep is 1', () => {
     useProfileStore.getState().setCurrentStep(1);
     renderFlow();
-    expect(screen.getByText('Your activity level')).toBeTruthy();
+    expect(screen.getByText('How active is your week?')).toBeTruthy();
   });
 });
 
@@ -89,7 +130,7 @@ describe('DoctorScreen', () => {
         <DoctorScreen />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Please consult a doctor')).toBeTruthy();
+    expect(screen.getByText("Let's check with your doctor first")).toBeTruthy();
   });
 
   it('renders the go back to login button', () => {
@@ -112,7 +153,7 @@ describe('TargetsScreen', () => {
       </MemoryRouter>,
     );
     await waitFor(() => {
-      expect(screen.getByText('2820')).toBeTruthy();
+      expect(screen.getByText('2,820')).toBeTruthy();
     });
   });
 
@@ -149,9 +190,9 @@ describe('TargetsScreen', () => {
         <TargetsScreen />
       </MemoryRouter>,
     );
-    await waitFor(() => screen.getByText('Why these numbers? →'));
-    fireEvent.click(screen.getByText('Why these numbers? →'));
-    expect(screen.getByText('Why these numbers?')).toBeTruthy();
+    await waitFor(() => screen.getByText('Why these numbers?'));
+    fireEvent.click(screen.getByText('Why these numbers?'));
+    expect(screen.getByText('How we worked it out')).toBeTruthy();
   });
 
   it('renders the Dietitian-checked rules badge', async () => {

@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Eat2Goal",
+    "slug": "eat2goal",
+    "scheme": "eat2goal",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#17734B",
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#17734B",
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 240,
+          "resizeMode": "contain"
+        }
+      ]
+    ]
+  }
+}

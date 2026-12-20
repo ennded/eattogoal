@@ -23,23 +23,23 @@ beforeEach(() => {
 });
 
 describe('LoginPage', () => {
-  it('renders phone input and Send OTP button', () => {
+  it('renders phone input and Send code button', () => {
     renderLoginPage();
-    expect(screen.getByRole('button', { name: /send otp/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /send code/i })).toBeTruthy();
     expect(screen.getByRole('textbox')).toBeTruthy();
   });
 
-  it('Send OTP button is disabled for an invalid phone', () => {
+  it('Send code button is disabled for an invalid phone', () => {
     renderLoginPage();
-    const btn = screen.getByRole('button', { name: /send otp/i });
+    const btn = screen.getByRole('button', { name: /send code/i });
     expect(btn).toBeDisabled();
   });
 
-  it('enables Send OTP button for a valid 10-digit number', () => {
+  it('enables Send code button for a valid 10-digit number', () => {
     renderLoginPage();
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: '9876543210' } });
-    const btn = screen.getByRole('button', { name: /send otp/i });
+    const btn = screen.getByRole('button', { name: /send code/i });
     expect(btn).not.toBeDisabled();
   });
 
@@ -52,7 +52,7 @@ describe('LoginPage', () => {
     renderLoginPage();
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: '9876543210' } });
-    fireEvent.click(screen.getByRole('button', { name: /send otp/i }));
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }));
 
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith('/login/otp', expect.objectContaining({ state: { phone: '+919876543210' } }));
@@ -68,7 +68,7 @@ describe('LoginPage', () => {
     renderLoginPage();
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: '9876543210' } });
-    fireEvent.click(screen.getByRole('button', { name: /send otp/i }));
+    fireEvent.click(screen.getByRole('button', { name: /send code/i }));
 
     await waitFor(() => {
       expect(screen.getByText('Rate limited')).toBeTruthy();

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { BottomTabBar } from './components/BottomTabBar';
+import { PhoneShell } from './components/PhoneShell';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { Home } from './pages/Home';
 import { Plan } from './pages/Plan';
@@ -47,7 +48,7 @@ export default function App() {
       <Route
         path="*"
         element={
-          <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-page pb-16">
+          <PhoneShell className="pb-24">
             <main className="flex-1">
               <Routes>
                 <Route path="/" element={<Home />} />
@@ -59,7 +60,7 @@ export default function App() {
               </Routes>
             </main>
             <BottomTabBar />
-          </div>
+          </PhoneShell>
         }
       />
     </Routes>

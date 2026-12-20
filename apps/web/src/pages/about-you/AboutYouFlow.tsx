@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FlowHeader } from '../../components/FlowHeader';
+import { PhoneShell } from '../../components/PhoneShell';
 import { useProfileStore } from '../../stores/profileStore';
 import { Step1Body } from './Step1Body';
 import { Step2Activity } from './Step2Activity';
@@ -7,40 +10,27 @@ import { Step4BudgetHousehold } from './Step4BudgetHousehold';
 import { Step5HealthCheck } from './Step5HealthCheck';
 import { Step6Consents } from './Step6Consents';
 
-const STEP_LABELS = ['Body', 'Activity', 'Food habits', 'Budget', 'Health', 'Consents'];
-const TOTAL_STEPS = STEP_LABELS.length;
+const TOTAL_STEPS = 6;
 
-const STEP_HEADINGS = [
-  'Tell us about your body',
-  'Your activity level',
-  'Your food preferences',
-  'Budget & household',
-  'Health questions',
-  'Consent',
+// The mockups group the screens into "Step 2 of 3" (body, activity) and "Step 3 of 3" (the rest).
+const STEP_LABELS = [
+  'Step 2 of 3',
+  'Step 2 of 3',
+  'Step 3 of 3',
+  'Step 3 of 3',
+  'Step 3 of 3',
+  'Step 3 of 3',
 ];
 
-function ProgressBar({ current, total }: { current: number; total: number }) {
-  return (
-    <div className="mb-6">
-      <div className="mb-2 flex items-center justify-between text-xs text-ink-soft">
-        <span>
-          Step {current + 1} of {total}
-        </span>
-        <span>{STEP_LABELS[current]}</span>
-      </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
-        <div
-          className="h-full rounded-full bg-primary transition-all duration-300"
-          style={{ width: `${((current + 1) / total) * 100}%` }}
-        />
-      </div>
-    </div>
-  );
-}
+// Progress bar widths from the mockups (screens 07 to 12), consents is the last screen.
+const STEP_PROGRESS = [40, 60, 72, 84, 95, 100];
+const BODY_HEIGHT_WEIGHT_PROGRESS = 50;
 
 export function AboutYouFlow() {
   const navigate = useNavigate();
   const { currentStep, setCurrentStep } = useProfileStore();
+  // Body step has two screens (gender and age, then height and weight). UI only.
+  const [bodyPart, setBodyPart] = useState<0 | 1>(0);
 
   function next() {
     setCurrentStep(Math.min(currentStep + 1, TOTAL_STEPS - 1));
@@ -48,7 +38,11 @@ export function AboutYouFlow() {
 
   function back() {
     if (currentStep === 0) {
-      navigate(-1);
+      if (bodyPart === 1) {
+        setBodyPart(0);
+      } else {
+        navigate(-1);
+      }
     } else {
       setCurrentStep(currentStep - 1);
     }
@@ -66,20 +60,21 @@ export function AboutYouFlow() {
     navigate('/about-you/targets');
   }
 
+  const progress =
+    currentStep === 0 && bodyPart === 1 ? BODY_HEIGHT_WEIGHT_PROGRESS : STEP_PROGRESS[currentStep];
+
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-page px-6 pb-10 pt-8">
-      <ProgressBar current={currentStep} total={TOTAL_STEPS} />
+    <PhoneShell>
+      <FlowHeader label={STEP_LABELS[currentStep]} progress={progress} onBack={back} />
 
-      <h1 className="mb-6 text-2xl font-bold text-ink">{STEP_HEADINGS[currentStep]}</h1>
-
-      {currentStep === 0 && <Step1Body onNext={next} />}
-      {currentStep === 1 && <Step2Activity onNext={next} onBack={back} />}
-      {currentStep === 2 && <Step3FoodHabits onNext={next} onBack={back} />}
-      {currentStep === 3 && <Step4BudgetHousehold onNext={next} onBack={back} />}
+      {currentStep === 0 && <Step1Body part={bodyPart} onPartChange={setBodyPart} onNext={next} />}
+      {currentStep === 1 && <Step2Activity onNext={next} />}
+      {currentStep === 2 && <Step3FoodHabits onNext={next} />}
+      {currentStep === 3 && <Step4BudgetHousehold onNext={next} />}
       {currentStep === 4 && (
-        <Step5HealthCheck onEligible={handleEligible} onIneligible={handleIneligible} onBack={back} />
+        <Step5HealthCheck onEligible={handleEligible} onIneligible={handleIneligible} />
       )}
-      {currentStep === 5 && <Step6Consents onNext={handleConsentsNext} onBack={back} />}
-    </div>
+      {currentStep === 5 && <Step6Consents onNext={handleConsentsNext} />}
+    </PhoneShell>
   );
 }

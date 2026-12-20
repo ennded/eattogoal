@@ -1,22 +1,49 @@
+import type { ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { foodHabitsSchema } from '@eat2goal/shared';
 import type { FoodHabits } from '@eat2goal/shared';
+import { Egg, Leaf, Sprout } from 'lucide-react';
 import { Button } from '../../components/Button';
+import { Chip } from '../../components/Chip';
 import { useProfileStore } from '../../stores/profileStore';
 import { apiPut } from '../../lib/api';
 
 interface Props {
   onNext: () => void;
-  onBack: () => void;
 }
 
-const DIET_OPTIONS = [
-  { value: 'vegan', label: 'Vegan' },
-  { value: 'jain', label: 'Jain' },
-  { value: 'veg', label: 'Vegetarian' },
-  { value: 'egg', label: 'Eggetarian' },
-  { value: 'nonveg', label: 'Non-veg' },
+/** Green (veg) or brown (non-veg) food mark from the design system. */
+function FoodMark({ color }: { color: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-3.5 w-3.5 items-center justify-center border-[1.5px]"
+      style={{ borderColor: color }}
+    >
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
+    </span>
+  );
+}
+
+const VEG_GREEN = '#2e9e5b';
+const NONVEG_BROWN = '#8b3a1e';
+
+const DIET_OPTIONS: Array<{ value: string; label: string; mark: ReactNode }> = [
+  { value: 'veg', label: 'Veg', mark: <FoodMark color={VEG_GREEN} /> },
+  {
+    value: 'egg',
+    label: 'Veg + egg',
+    mark: (
+      <span className="flex gap-[3px]">
+        <FoodMark color={VEG_GREEN} />
+        <Egg size={15} aria-hidden="true" />
+      </span>
+    ),
+  },
+  { value: 'nonveg', label: 'Non-veg', mark: <FoodMark color={NONVEG_BROWN} /> },
+  { value: 'jain', label: 'Jain', mark: <Sprout size={16} aria-hidden="true" /> },
+  { value: 'vegan', label: 'Vegan', mark: <Leaf size={16} aria-hidden="true" /> },
 ];
 
 const ALLERGEN_OPTIONS = [
@@ -33,9 +60,9 @@ const ALLERGEN_OPTIONS = [
 ];
 
 const STYLE_OPTIONS = [
-  { value: 'home', label: 'Home-style', desc: 'Simple, traditional cooking' },
-  { value: 'mixed', label: 'Mixed', desc: 'Blend of home and café dishes' },
-  { value: 'modern', label: 'Modern', desc: 'Contemporary, fusion-style' },
+  { value: 'home', label: 'Home-style' },
+  { value: 'mixed', label: 'Mixed' },
+  { value: 'modern', label: 'Modern' },
 ];
 
 const REGION_OPTIONS = [
@@ -48,14 +75,17 @@ const REGION_OPTIONS = [
   { value: 'punjabi', label: 'Punjabi' },
 ];
 
-export function Step3FoodHabits({ onNext, onBack }: Props) {
+// The schema has defaults, so the form values (input) differ slightly from the saved data (output).
+type FoodHabitsFormValues = (typeof foodHabitsSchema)['_input'];
+
+export function Step3FoodHabits({ onNext }: Props) {
   const { foodHabits, setFoodHabits } = useProfileStore();
   const {
     handleSubmit,
     watch,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<FoodHabits>({
+  } = useForm<FoodHabitsFormValues, unknown, FoodHabits>({
     resolver: zodResolver(foodHabitsSchema),
     defaultValues: {
       dietType: foodHabits.dietType as FoodHabits['dietType'] | undefined,
@@ -84,100 +114,98 @@ export function Step3FoodHabits({ onNext, onBack }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
-      <div>
-        <p className="mb-2 text-sm font-medium text-ink">Diet type</p>
-        <div className="flex flex-wrap gap-2">
-          {DIET_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setValue('dietType', opt.value as FoodHabits['dietType'], { shouldValidate: true })}
-              className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
-                selectedDiet === opt.value
-                  ? 'border-primary bg-primary-tint text-primary'
-                  : 'border-line bg-card text-ink'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-        {errors.dietType && <p className="mt-1 text-xs text-danger">{errors.dietType.message}</p>}
-      </div>
+    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col gap-3.5 px-5 pt-4">
+        <h1 className="text-[26px] font-extrabold leading-[1.2] text-ink">What do you eat?</h1>
 
-      <div>
-        <p className="mb-2 text-sm font-medium text-ink">Allergens <span className="font-normal text-ink-soft">(optional)</span></p>
-        <div className="flex flex-wrap gap-2">
-          {ALLERGEN_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => toggleAllergen(opt.value)}
-              className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                (selectedAllergens as string[]).includes(opt.value)
-                  ? 'border-danger bg-danger/10 text-danger'
-                  : 'border-line bg-card text-ink'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <p className="mb-2 text-sm font-medium text-ink">Food style</p>
-        <div className="flex flex-col gap-2">
-          {STYLE_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setValue('foodStyle', opt.value as FoodHabits['foodStyle'], { shouldValidate: true })}
-              className={`flex items-start rounded-xl border p-3 text-left transition-colors ${
-                selectedStyle === opt.value ? 'border-primary bg-primary-tint' : 'border-line bg-card'
-              }`}
-            >
-              <div>
-                <p className={`text-sm font-semibold ${selectedStyle === opt.value ? 'text-primary' : 'text-ink'}`}>
+        <div>
+          <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Diet type">
+            {DIET_OPTIONS.map((opt) => {
+              const on = selectedDiet === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() =>
+                    setValue('dietType', opt.value as FoodHabits['dietType'], {
+                      shouldValidate: true,
+                    })
+                  }
+                  className={`flex h-16 flex-col items-center justify-center gap-1.5 rounded-[14px] text-[13px] ${
+                    on
+                      ? 'border-2 border-primary bg-primary-tint font-bold text-primary'
+                      : 'border border-line bg-card font-semibold text-ink'
+                  }`}
+                >
+                  {opt.mark}
                   {opt.label}
-                </p>
-                <p className="text-xs text-ink-soft">{opt.desc}</p>
-              </div>
-            </button>
-          ))}
+                </button>
+              );
+            })}
+          </div>
+          {errors.dietType && <p className="mt-1 text-xs text-danger">{errors.dietType.message}</p>}
         </div>
-        {errors.foodStyle && <p className="mt-1 text-xs text-danger">{errors.foodStyle.message}</p>}
+
+        <div className="flex flex-col gap-2">
+          <span className="text-[15px] font-bold text-ink">Food style</span>
+          <div className="flex flex-wrap gap-2">
+            {REGION_OPTIONS.map((opt) => (
+              <Chip
+                key={opt.value}
+                selected={selectedRegion === opt.value}
+                onClick={() =>
+                  setValue('region', opt.value as FoodHabits['region'], { shouldValidate: true })
+                }
+              >
+                {opt.label}
+              </Chip>
+            ))}
+          </div>
+          {errors.region && <p className="text-xs text-danger">{errors.region.message}</p>}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-[15px] font-bold text-ink">Cooking style</span>
+          <div className="flex flex-wrap gap-2">
+            {STYLE_OPTIONS.map((opt) => (
+              <Chip
+                key={opt.value}
+                selected={selectedStyle === opt.value}
+                onClick={() =>
+                  setValue('foodStyle', opt.value as FoodHabits['foodStyle'], {
+                    shouldValidate: true,
+                  })
+                }
+              >
+                {opt.label}
+              </Chip>
+            ))}
+          </div>
+          {errors.foodStyle && <p className="text-xs text-danger">{errors.foodStyle.message}</p>}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-bold text-ink">
+            Allergies <span className="font-normal text-ink-soft">(optional)</span>
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            {ALLERGEN_OPTIONS.map((opt) => (
+              <Chip
+                key={opt.value}
+                selected={(selectedAllergens as string[]).includes(opt.value)}
+                onClick={() => toggleAllergen(opt.value)}
+              >
+                {opt.label}
+              </Chip>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div>
-        <p className="mb-2 text-sm font-medium text-ink">Region</p>
-        <div className="flex flex-wrap gap-2">
-          {REGION_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setValue('region', opt.value as FoodHabits['region'], { shouldValidate: true })}
-              className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
-                selectedRegion === opt.value
-                  ? 'border-primary bg-primary-tint text-primary'
-                  : 'border-line bg-card text-ink'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-        {errors.region && <p className="mt-1 text-xs text-danger">{errors.region.message}</p>}
-      </div>
-
-
-      <div className="flex gap-3">
-        <Button type="button" variant="secondary" className="flex-1" onClick={onBack}>
-          Back
-        </Button>
-        <Button type="submit" className="flex-1" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving…' : 'Next'}
+      <div className="px-5 pb-6 pt-3">
+        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+          {isSubmitting ? 'Saving…' : 'Continue'}
         </Button>
       </div>
     </form>

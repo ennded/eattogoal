@@ -26,9 +26,9 @@ describe('GoalsPage', () => {
     expect(screen.getByText('Build muscle')).toBeTruthy();
     expect(screen.getByText('Eat healthy')).toBeTruthy();
     expect(screen.getByText('More protein')).toBeTruthy();
-    expect(screen.getByText('Budget meals')).toBeTruthy();
+    expect(screen.getByText('Eat on a budget')).toBeTruthy();
     expect(screen.getByText('Quick meals')).toBeTruthy();
-    expect(screen.getByText('Home style')).toBeTruthy();
+    expect(screen.getByText('Home-style food')).toBeTruthy();
     // Coming-soon cards
     const comingSoon = screen.getAllByText('Coming soon');
     expect(comingSoon).toHaveLength(3);
@@ -66,7 +66,7 @@ describe('GoalsPage', () => {
     fireEvent.click(screen.getByText('More protein'));
     fireEvent.click(screen.getByText('Quick meals'));
     // 4th click should be blocked
-    fireEvent.click(screen.getByText('Budget meals'));
+    fireEvent.click(screen.getByText('Eat on a budget'));
     expect(screen.getByText(/at most 3/i)).toBeTruthy();
   });
 
