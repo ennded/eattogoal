@@ -31,9 +31,7 @@ export function Step1Body({ part, onPartChange, onNext }: Props) {
     handleSubmit,
     watch,
     setValue,
-    getValues,
-    setError,
-    clearErrors,
+    trigger,
     formState: { errors, isSubmitting },
   } = useForm<Body>({
     resolver: zodResolver(bodySchema),
@@ -61,23 +59,10 @@ export function Step1Body({ part, onPartChange, onNext }: Props) {
     onNext();
   }
 
-  // Check only age and gender with the same rules as bodySchema. (Validating the whole
-  // form here would also complain about height and weight, which are on the next screen.)
-  function goToHeightWeight() {
-    const result = bodySchema
-      .pick({ age: true, sex: true })
-      .safeParse({ age: getValues('age'), sex: getValues('sex') });
-    if (result.success) {
-      clearErrors(['age', 'sex']);
-      onPartChange(1);
-      return;
-    }
-    for (const issue of result.error.issues) {
-      const field = issue.path[0];
-      if (field === 'age' || field === 'sex') {
-        setError(field, { type: 'validate', message: issue.message });
-      }
-    }
+  async function goToHeightWeight() {
+    // Only age and gender are checked here; height and weight are on the next screen.
+    const ok = await trigger(['age', 'sex']);
+    if (ok) onPartChange(1);
   }
 
   function pickAge(n: number) {
@@ -105,7 +90,7 @@ export function Step1Body({ part, onPartChange, onNext }: Props) {
     if (part === 0) {
       // Enter key on the first screen moves on to height and weight instead of saving.
       e.preventDefault();
-      goToHeightWeight();
+      void goToHeightWeight();
       return;
     }
     void handleSubmit(onSubmit)(e);
@@ -218,7 +203,7 @@ export function Step1Body({ part, onPartChange, onNext }: Props) {
 
       <div className="px-5 pb-6 pt-3">
         {part === 0 ? (
-          <Button type="button" size="lg" className="w-full" onClick={goToHeightWeight}>
+          <Button type="button" size="lg" className="w-full" onClick={() => void goToHeightWeight()}>
             Continue
           </Button>
         ) : (

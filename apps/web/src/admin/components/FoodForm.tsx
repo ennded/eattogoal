@@ -30,6 +30,9 @@ export interface FoodFormProps {
   isSubmitting: boolean;
 }
 
+// The schema has defaults, so the form values (input) differ slightly from the saved data (output).
+type FoodFormValues = (typeof foodInputSchema)['_input'];
+
 export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
   const {
     register,
@@ -38,12 +41,12 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
     setValue,
     reset,
     formState: { errors },
-  } = useForm<FoodInput>({
+  } = useForm<FoodFormValues, unknown, FoodInput>({
     resolver: zodResolver(foodInputSchema),
     defaultValues: DEFAULT_VALUES,
   });
 
-  const selectedAllergens = useWatch({ control, name: 'allergens' });
+  const selectedAllergens = useWatch({ control, name: 'allergens' }) ?? [];
 
   function toggleAllergen(allergen: (typeof ALLERGENS)[number]) {
     const next = selectedAllergens.includes(allergen)

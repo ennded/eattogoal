@@ -5,6 +5,7 @@ import { useProfileStore } from '../../stores/profileStore';
 import { AboutYouFlow } from './AboutYouFlow';
 import { DoctorScreen } from './DoctorScreen';
 import { TargetsScreen } from './TargetsScreen';
+import { Step6Consents } from './Step6Consents';
 
 // Silence actual fetch calls
 vi.mock('../../lib/api', () => ({
@@ -65,6 +66,41 @@ describe('AboutYouFlow step 1 (Body) validation', () => {
   it('shows step progress "Step 2 of 3"', () => {
     renderFlow();
     expect(screen.getByText('Step 2 of 3')).toBeTruthy();
+  });
+});
+
+// ─── Failed validation shows messages and does not throw ─────────────────────
+
+describe('Form validation errors (zodResolver + Zod 4)', () => {
+  it('body screen: shows the age error and stays on the screen', async () => {
+    useProfileStore.getState().setBody({ age: 15, sex: 'male' });
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+    expect(await screen.findByText('Must be at least 18')).toBeTruthy();
+    // Still on the first body screen, height and weight not shown
+    expect(screen.queryByLabelText('Height (cm)')).toBeNull();
+  });
+
+  it('body screen: shows an error when gender is not chosen', async () => {
+    useProfileStore.getState().setBody({ age: 27 });
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /continue/i }));
+    await waitFor(() => {
+      expect(document.querySelector('p.text-danger')).not.toBeNull();
+    });
+    expect(screen.queryByLabelText('Height (cm)')).toBeNull();
+  });
+
+  it('consent step: shows the error when the box is not ticked', async () => {
+    render(
+      <MemoryRouter>
+        <Step6Consents onNext={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /see my targets/i }));
+    expect(
+      await screen.findByText('You must accept data processing to continue'),
+    ).toBeTruthy();
   });
 });
 

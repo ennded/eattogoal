@@ -75,6 +75,9 @@ const REGION_OPTIONS = [
   { value: 'punjabi', label: 'Punjabi' },
 ];
 
+// The schema has defaults, so the form values (input) differ slightly from the saved data (output).
+type FoodHabitsFormValues = (typeof foodHabitsSchema)['_input'];
+
 export function Step3FoodHabits({ onNext }: Props) {
   const { foodHabits, setFoodHabits } = useProfileStore();
   const {
@@ -82,7 +85,7 @@ export function Step3FoodHabits({ onNext }: Props) {
     watch,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<FoodHabits>({
+  } = useForm<FoodHabitsFormValues, unknown, FoodHabits>({
     resolver: zodResolver(foodHabitsSchema),
     defaultValues: {
       dietType: foodHabits.dietType as FoodHabits['dietType'] | undefined,
