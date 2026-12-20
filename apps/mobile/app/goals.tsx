@@ -99,7 +99,7 @@ export default function GoalsScreen() {
       useGoalStore.getState().clearGoals();
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['goals-check'] });
+      await queryClient.invalidateQueries({ queryKey: ['destination'] });
       router.replace('/home');
     },
   });

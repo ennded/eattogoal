@@ -6,7 +6,7 @@ import { CheckCircle2 } from 'lucide-react-native';
 import { Button } from '../../src/components/Button';
 import { Screen } from '../../src/components/Screen';
 import { logout } from '../../src/lib/authService';
-import { checkGoalsOnServer } from '../../src/lib/goalsService';
+import { resolveDestination } from '../../src/lib/profileService';
 import { formatE164 } from '../../src/lib/phone';
 import { useAuthStore } from '../../src/stores/authStore';
 import { colors, radius, spacing, text } from '../../src/theme/tokens';
@@ -17,21 +17,21 @@ export default function HomeScreen() {
   const user = useAuthStore((s) => s.user);
   const signOut = useMutation({ mutationFn: logout });
 
-  // Sends goals that are still waiting on the phone, then asks the server if goals are saved.
-  // Keyed by user, so one person's answer is never reused for another.
+  // Sends goals that are still waiting on the phone, then asks the server what is saved and where the
+  // user should go (Goals, About you, or here). Keyed by user, so one person's answer is never reused for another.
   const check = useQuery({
-    queryKey: ['goals-check', user?.id],
-    queryFn: checkGoalsOnServer,
+    queryKey: ['destination', user?.id],
+    queryFn: resolveDestination,
     retry: false,
     gcTime: 0,
   });
 
   useEffect(() => {
-    if (check.data === 'missing') router.replace('/goals');
+    if (check.data && check.data !== '/home') router.replace(check.data);
   }, [check.data, router]);
 
   const who = user?.phone ? formatE164(user.phone) : user?.googleId ? 'your Google account' : 'your account';
-  const ready = check.data === 'saved';
+  const ready = check.data === '/home';
 
   return (
     <Screen

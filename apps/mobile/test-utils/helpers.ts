@@ -18,3 +18,18 @@ export function authBody(accessToken = 'access-1', refreshToken = 'refresh-1') {
 export function errorBody(code: string, message: string) {
   return { error: { code, message } };
 }
+
+/** A profile as the API returns it. Pass overrides to remove or change fields. */
+export function profileBody(overrides: Record<string, unknown> = {}) {
+  return {
+    mainGoal: 'lose',
+    addOns: [],
+    age: 27,
+    sex: 'male',
+    heightCm: 172,
+    weightKg: 70,
+    activityLevel: 'active',
+    workoutDaysPerWeek: 3,
+    ...overrides,
+  };
+}
