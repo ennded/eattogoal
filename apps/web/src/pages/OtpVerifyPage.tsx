@@ -1,6 +1,9 @@
 import { useState, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { MessageSquare } from 'lucide-react';
 import { Button } from '../components/Button';
+import { FlowHeader } from '../components/FlowHeader';
+import { PhoneShell } from '../components/PhoneShell';
 import { useAuthStore } from '../stores/authStore';
 import { useGoalStore } from '../stores/goalStore';
 import { apiPut, apiGet } from '../lib/api';
@@ -100,58 +103,70 @@ export function OtpVerifyPage() {
 
   if (!phone) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-page px-6">
-        <div className="text-center">
-          <p className="text-ink-soft">No phone number found.</p>
-          <Button variant="text" className="mt-3" onClick={() => navigate('/login')}>
-            Go back
-          </Button>
+      <PhoneShell>
+        <div className="flex flex-1 items-center justify-center px-5">
+          <div className="text-center">
+            <p className="text-ink-soft">No phone number found.</p>
+            <Button variant="text" className="mt-3" onClick={() => navigate('/login')}>
+              Go back
+            </Button>
+          </div>
         </div>
-      </div>
+      </PhoneShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-page px-6 pb-10 pt-12">
-      <h1 className="mb-1 text-2xl font-bold text-ink">Enter OTP</h1>
-      <p className="mb-8 text-sm text-ink-soft">
-        We sent a 6-digit code to <span className="font-medium text-ink">{phone}</span>.
-      </p>
+    <PhoneShell>
+      <FlowHeader label="Step 1 of 3" onBack={() => navigate('/login')} />
 
-      <div className="flex gap-2">
-        {digits.map((digit, i) => (
-          <input
-            key={i}
-            ref={(el) => { inputs.current[i] = el; }}
-            type="text"
-            inputMode="numeric"
-            maxLength={1}
-            value={digit}
-            onChange={(e) => handleDigit(i, e.target.value)}
-            onKeyDown={(e) => handleKeyDown(i, e)}
-            className="h-14 w-full rounded-xl border border-line bg-card text-center text-xl font-bold text-ink focus:border-primary focus:outline-none"
-            aria-label={`OTP digit ${i + 1}`}
-          />
-        ))}
+      <div className="flex flex-1 flex-col gap-6 px-5 pt-7">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-[28px] font-extrabold leading-[1.2] text-ink">Enter the code</h1>
+          <p className="text-[15px] leading-normal text-ink-soft">
+            Sent to <span className="font-semibold text-ink">{phone}</span>.{' '}
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="font-bold text-primary"
+            >
+              Change
+            </button>
+          </p>
+        </div>
+
+        <div className="grid grid-cols-6 gap-2">
+          {digits.map((digit, i) => (
+            <input
+              key={i}
+              ref={(el) => {
+                inputs.current[i] = el;
+              }}
+              type="text"
+              inputMode="numeric"
+              maxLength={1}
+              value={digit}
+              onChange={(e) => handleDigit(i, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(i, e)}
+              className="h-[60px] w-full min-w-0 rounded-xl border border-line bg-card text-center text-2xl font-extrabold text-ink focus:border-2 focus:border-primary focus:outline-none"
+              aria-label={`OTP digit ${i + 1}`}
+            />
+          ))}
+        </div>
+
+        {error && <p className="text-sm text-danger">{error}</p>}
+
+        <div className="flex items-center gap-2.5 rounded-xl bg-primary-tint px-3.5 py-3 text-sm font-semibold text-primary">
+          <MessageSquare size={20} aria-hidden="true" />
+          Type the 6-digit code from your SMS.
+        </div>
       </div>
 
-      {error && <p className="mt-4 text-sm text-danger">{error}</p>}
-
-      <Button
-        className="mt-6 w-full"
-        disabled={!isComplete || loading}
-        onClick={handleVerify}
-      >
-        {loading ? 'Verifying…' : 'Verify OTP'}
-      </Button>
-
-      <Button
-        variant="text"
-        className="mt-3 w-full"
-        onClick={() => navigate('/login')}
-      >
-        Change number
-      </Button>
-    </div>
+      <div className="px-5 pb-7 pt-3">
+        <Button size="lg" className="w-full" disabled={!isComplete || loading} onClick={handleVerify}>
+          {loading ? 'Verifying…' : 'Verify and continue'}
+        </Button>
+      </div>
+    </PhoneShell>
   );
 }

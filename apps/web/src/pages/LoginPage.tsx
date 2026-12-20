@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Chrome, Lock } from 'lucide-react';
 import { Button } from '../components/Button';
+import { FlowHeader } from '../components/FlowHeader';
+import { PhoneShell } from '../components/PhoneShell';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -40,52 +43,69 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-page px-6 pb-10 pt-12">
-      <div>
-        <h1 className="mb-1 text-2xl font-bold text-ink">Log in to Eat2Goal</h1>
-        <p className="mb-8 text-sm text-ink-soft">We&apos;ll send a 6-digit OTP to your mobile number.</p>
+    <PhoneShell>
+      <FlowHeader label="Step 1 of 3" onBack={() => navigate(-1)} />
 
-        <label className="mb-1 block text-sm font-medium text-ink" htmlFor="phone">
-          Mobile number
-        </label>
-        <div className="flex overflow-hidden rounded-xl border border-line bg-card">
-          <span className="flex items-center bg-page px-3 text-sm text-ink-soft">+91</span>
-          <input
-            id="phone"
-            type="tel"
-            inputMode="numeric"
-            maxLength={10}
-            placeholder="98765 43210"
-            value={phone.replace(/^\+91/, '')}
-            onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-            className="flex-1 bg-transparent px-3 py-3 text-sm text-ink placeholder:text-ink-soft focus:outline-none"
-          />
+      <div className="flex flex-1 flex-col gap-6 px-5 pt-7">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-[28px] font-extrabold leading-[1.2] text-ink">Save your plan</h1>
+          <p className="text-[15px] leading-normal text-ink-soft">
+            We will send a 6-digit code to your phone. No password to remember.
+          </p>
         </div>
 
-        {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+        <div className="flex flex-col gap-2">
+          <label className="text-sm font-semibold text-ink" htmlFor="phone">
+            Phone number
+          </label>
+          <div className="flex h-14 overflow-hidden rounded-xl border-2 border-line bg-card focus-within:border-primary">
+            <span className="flex items-center border-r border-line px-3.5 text-base font-bold text-ink">
+              +91
+            </span>
+            <input
+              id="phone"
+              type="tel"
+              inputMode="numeric"
+              maxLength={10}
+              placeholder="98765 43210"
+              value={phone.replace(/^\+91/, '')}
+              onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+              className="min-w-0 flex-1 bg-transparent px-3.5 text-[17px] font-semibold tracking-[0.5px] text-ink placeholder:font-normal placeholder:text-muted focus:outline-none"
+            />
+          </div>
+          {error && <p className="text-sm text-danger">{error}</p>}
+        </div>
 
-        <Button
-          className="mt-5 w-full"
-          disabled={!isValid || loading}
-          onClick={handleSend}
+        <Button size="lg" className="w-full" disabled={!isValid || loading} onClick={handleSend}>
+          {loading ? 'Sending code…' : 'Send code'}
+        </Button>
+
+        <div className="flex items-center gap-3 text-[13px] text-ink-soft">
+          <span className="h-px flex-1 bg-line" />
+          or
+          <span className="h-px flex-1 bg-line" />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleGoogle}
+          className="flex h-[52px] items-center justify-center gap-2.5 rounded-full border border-line bg-card text-base font-bold text-ink"
         >
-          {loading ? 'Sending OTP…' : 'Send OTP'}
-        </Button>
-
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-line" />
-          <span className="text-xs text-ink-soft">or</span>
-          <div className="h-px flex-1 bg-line" />
-        </div>
-
-        <Button variant="secondary" className="w-full" onClick={handleGoogle}>
+          <Chrome size={22} aria-hidden="true" />
           Continue with Google
-        </Button>
+        </button>
       </div>
 
-      <p className="text-center text-xs text-ink-soft">
-        By continuing, you agree to our Terms and Privacy Policy.
-      </p>
-    </div>
+      <div className="flex flex-col items-center gap-2.5 px-5 pb-8 pt-4">
+        <div className="flex items-center gap-1.5 text-[13px] text-ink-soft">
+          <Lock size={16} aria-hidden="true" />
+          We never share your number.
+        </div>
+        <p className="text-center text-[13px] leading-normal text-ink-soft">
+          By continuing, you agree to our <strong className="text-primary">Terms</strong> and{' '}
+          <strong className="text-primary">Privacy policy</strong>.
+        </p>
+      </div>
+    </PhoneShell>
   );
 }

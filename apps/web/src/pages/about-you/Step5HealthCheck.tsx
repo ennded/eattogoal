@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check, Lock } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { useProfileStore } from '../../stores/profileStore';
 import { apiPost } from '../../lib/api';
@@ -6,7 +7,6 @@ import { apiPost } from '../../lib/api';
 interface Props {
   onEligible: () => void;
   onIneligible: () => void;
-  onBack: () => void;
 }
 
 const QUESTIONS = [
@@ -38,7 +38,7 @@ const initialAnswers: Answers = {
   hasEatingDisorder: null,
 };
 
-export function Step5HealthCheck({ onEligible, onIneligible, onBack }: Props) {
+export function Step5HealthCheck({ onEligible, onIneligible }: Props) {
   // Health-check answers are kept in component state only — never persisted to localStorage.
   const [answers, setAnswers] = useState<Answers>(initialAnswers);
   const [loading, setLoading] = useState(false);
@@ -80,54 +80,67 @@ export function Step5HealthCheck({ onEligible, onIneligible, onBack }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-xl border border-line bg-card p-4">
-        <p className="text-xs text-ink-soft">
-          🔒 Your answers are encrypted and never shared with anyone or sent to AI.
-          We use them only to check whether this plan is safe for you.
-        </p>
+    <div className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col gap-3.5 px-5 pt-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[26px] font-extrabold leading-[1.2] text-ink">A quick health check</h1>
+          <p className="text-sm leading-normal text-ink-soft">
+            This keeps your plan safe. Answer what you are comfortable with.
+          </p>
+        </div>
+
+        {QUESTIONS.map((q) => (
+          <div
+            key={q.key}
+            role="group"
+            aria-label={q.label}
+            className="flex flex-col gap-2.5 rounded-2xl border border-line bg-card p-3.5"
+          >
+            <span className="text-[15px] font-semibold leading-[1.4] text-ink">{q.label}</span>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: true, label: 'Yes' },
+                { value: false, label: 'No' },
+              ].map((opt) => {
+                const on = answers[q.key] === opt.value;
+                return (
+                  <button
+                    key={String(opt.value)}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setAnswer(q.key, opt.value)}
+                    className={`flex h-11 items-center justify-center gap-1 rounded-full text-[15px] ${
+                      on
+                        ? 'bg-primary font-bold text-white'
+                        : 'border border-line bg-card font-semibold text-ink'
+                    }`}
+                  >
+                    {on && <Check size={16} aria-hidden="true" />}
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        <div className="flex items-center gap-2 text-[13px] text-ink-soft">
+          <Lock size={18} aria-hidden="true" />
+          Used only to calculate your plan. Never shared.
+        </div>
+
+        {error && <p className="text-sm text-danger">{error}</p>}
       </div>
 
-      {QUESTIONS.map((q) => (
-        <div key={q.key} className="rounded-xl border border-line bg-card p-4">
-          <p className="mb-3 text-sm font-medium text-ink">{q.label}</p>
-          <div className="flex gap-3">
-            {[
-              { value: true, label: 'Yes' },
-              { value: false, label: 'No' },
-            ].map((opt) => (
-              <button
-                key={String(opt.value)}
-                type="button"
-                onClick={() => setAnswer(q.key, opt.value)}
-                className={`flex-1 rounded-xl border py-2.5 text-sm font-medium transition-colors ${
-                  answers[q.key] === opt.value
-                    ? opt.value
-                      ? 'border-warning bg-warning/10 text-warning'
-                      : 'border-primary bg-primary-tint text-primary'
-                    : 'border-line text-ink'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-
-      {error && <p className="text-sm text-danger">{error}</p>}
-
-      <div className="flex gap-3">
-        <Button type="button" variant="secondary" className="flex-1" onClick={onBack}>
-          Back
-        </Button>
+      <div className="px-5 pb-5 pt-3">
         <Button
           type="button"
-          className="flex-1"
+          size="lg"
+          className="w-full"
           disabled={!allAnswered || loading}
           onClick={handleSubmit}
         >
-          {loading ? 'Checking…' : 'Next'}
+          {loading ? 'Checking…' : 'Continue'}
         </Button>
       </div>
     </div>
