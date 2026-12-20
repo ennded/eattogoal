@@ -41,6 +41,12 @@ export interface DayContext {
   sides?: ProteinSide[];
   /** Recipes this day must not use (the week builder passes the ones used yesterday). */
   excludeRecipeIds?: string[];
+  /** Recipes fixed for a slot (pins and "new to you" picks). The day builder keeps them and never swaps them. */
+  forced?: Partial<Record<MealType, PlannerRecipe>>;
+  /** Slots left as a treat meal: no recipe. Their calories and protein are taken out of the day's targets. */
+  treatSlots?: MealType[];
+  /** Main protein sources of the meals on earlier days of the week, to rotate sources. */
+  proteinSourcesThisWeek?: ProteinSource[];
 }
 
 export interface PlannedMealItem {
@@ -75,6 +81,8 @@ export interface BuiltDay {
   /** The rules checkPlan still reports (empty when it passed). */
   failedRules: string[];
   warnings: string[];
+  /** Treat slots of this day with the calories set aside for them. */
+  treats: Array<{ slot: MealType; kcal: number }>;
   /** Plain sentences that explain the choices. For debugging and for the one-line reasons later. */
   reasons: string[];
   /** How many times the day was built (1 to 6). */
@@ -85,6 +93,8 @@ interface Pick {
   item: PlannedMealItem;
   recipe: PlannerRecipe;
   slotKcal: number;
+  /** Fixed by a pin or a new-to-you pick: never swapped. */
+  locked: boolean;
 }
 
 interface Attempt {
@@ -131,6 +141,19 @@ function checkDietType(profile: PlannerProfile): DietType {
   return profile.dietType === 'jain' ? 'veg' : profile.dietType;
 }
 
+/** The day's targets after the treat slots are taken out (a treat meal is eaten outside the plan). */
+function effectiveTargets(context: DayContext) {
+  const split = mealSplit(context.targets);
+  const treats = context.treatSlots ?? [];
+  const treatKcal = treats.reduce((s, slot) => s + split[slot].calories, 0);
+  const treatProtein = treats.reduce((s, slot) => s + split[slot].protein, 0);
+  return {
+    calories: context.targets.calories - treatKcal,
+    protein: context.targets.protein - treatProtein,
+    floor: Math.max(0, context.calorieFloor - treatKcal),
+  };
+}
+
 function runCheck(context: DayContext, items: PlannedMealItem[], recipesById: Map<string, PlannerRecipe>, sides: ProteinSide[], budgetRelaxed: boolean): string[] {
   if (items.length === 0) return ['no_meals'];
   const totals = totalsOf(items);
@@ -153,10 +176,11 @@ function runCheck(context: DayContext, items: PlannedMealItem[], recipesById: Ma
     }),
   };
   const people = Math.max(1, context.profile.householdSize);
+  const eff = effectiveTargets(context);
   const result = checkPlan(
     // checkPlan checks every day it is given. One day is enough here: the week builder (step 4) handles repeats across days.
     { days: [day] } as unknown as WeekPlan,
-    { calories: context.targets.calories, floor: context.calorieFloor, protein: context.targets.protein },
+    { calories: eff.calories, floor: eff.floor, protein: eff.protein },
     {
       dietType: checkDietType(context.profile),
       allergens: context.profile.allergens,
@@ -189,6 +213,7 @@ function pickRecipeForSlot(
     slotAverageCost: averageCostPerServing(candidates),
     recentMeals: context.recentMeals ?? [],
     proteinSourcesToday,
+    proteinSourcesThisWeek: context.proteinSourcesThisWeek,
     foods: context.foods,
   };
   const scored = candidates
@@ -206,6 +231,7 @@ function pickRecipeForSlot(
 function buildAttempt(context: DayContext, rng: Rng): Attempt {
   const split = mealSplit(context.targets);
   const excluded = new Set(context.excludeRecipeIds ?? []);
+  const treat = new Set(context.treatSlots ?? []);
   const picks: Pick[] = [];
   const warnings: string[] = [];
   const reasons: string[] = [];
@@ -213,7 +239,17 @@ function buildAttempt(context: DayContext, rng: Rng): Attempt {
   const proteinSourcesToday: ProteinSource[] = [];
   let budgetRelaxed = false;
 
+  // Fixed recipes (pins, new-to-you) go in first, so the other slots can avoid their protein source.
   for (const slot of SLOTS) {
+    const fixed = context.forced?.[slot];
+    if (treat.has(slot) || !fixed) continue;
+    picks.push({ item: toItem(fixed, slot, fitPortion(fixed, split[slot].calories)), recipe: fixed, slotKcal: split[slot].calories, locked: true });
+    proteinSourcesToday.push(mainProteinSource(fixed, context.foods));
+    reasons.push(`${slot}: ${fixed.name} (fixed for this slot)`);
+  }
+
+  for (const slot of SLOTS) {
+    if (treat.has(slot) || context.forced?.[slot]) continue;
     const share = slotCalorieShare(split, slot);
     const usable = (list: PlannerRecipe[]) => list.filter((r) => !excluded.has(r.id) && !picks.some((p) => p.recipe.id === r.id));
 
@@ -234,7 +270,7 @@ function buildAttempt(context: DayContext, rng: Rng): Attempt {
 
     const recipe = pickRecipeForSlot(context, slot, candidates, proteinSourcesToday, rng, reasons);
     const slotKcal = split[slot].calories;
-    picks.push({ item: toItem(recipe, slot, fitPortion(recipe, slotKcal)), recipe, slotKcal });
+    picks.push({ item: toItem(recipe, slot, fitPortion(recipe, slotKcal)), recipe, slotKcal, locked: false });
     proteinSourcesToday.push(mainProteinSource(recipe, context.foods));
   }
 
@@ -242,13 +278,14 @@ function buildAttempt(context: DayContext, rng: Rng): Attempt {
   return { picks, sides: [], candidatesBySlot, budgetRelaxed, warnings, reasons };
 }
 
-const proteinGoal = (context: DayContext) => context.targets.protein * CHECK_PLAN_PROTEIN_MIN_PERCENT;
-const kcalCeiling = (context: DayContext) => context.targets.calories * (1 + CHECK_PLAN_CALORIE_TOLERANCE_PERCENT);
+const proteinGoal = (context: DayContext) => effectiveTargets(context).protein * CHECK_PLAN_PROTEIN_MIN_PERCENT;
+const kcalCeiling = (context: DayContext) => effectiveTargets(context).calories * (1 + CHECK_PLAN_CALORIE_TOLERANCE_PERCENT);
 
 /** Step A of the protein fix: swap the lowest-protein meal for a higher-protein recipe of the same slot. */
 function swapLowestProteinMeal(context: DayContext, attempt: Attempt): void {
-  if (attempt.picks.length === 0) return;
-  const lowest = attempt.picks.reduce((a, b) => (b.item.protein < a.item.protein ? b : a));
+  const swappable = attempt.picks.filter((p) => !p.locked);
+  if (swappable.length === 0) return;
+  const lowest = swappable.reduce((a, b) => (b.item.protein < a.item.protein ? b : a));
   const slot = lowest.item.slot;
   const otherKcal = sum(
     [...attempt.picks.filter((p) => p !== lowest).map((p) => p.item), ...attempt.sides],
@@ -316,6 +353,10 @@ function addProteinSides(context: DayContext, attempt: Attempt): void {
  */
 export function buildDay(context: DayContext, rng: Rng): BuiltDay {
   const recipesById = new Map(context.recipes.map((r) => [r.id, r]));
+  for (const fixed of Object.values(context.forced ?? {})) recipesById.set(fixed.id, fixed);
+  const split = mealSplit(context.targets);
+  const treatSlots = SLOTS.filter((slot) => (context.treatSlots ?? []).includes(slot));
+  const expectedMeals = SLOTS.length - treatSlots.length;
   let best: { attempt: Attempt; failedRules: string[]; items: PlannedMealItem[] } | null = null;
   let attempts = 0;
 
@@ -334,7 +375,7 @@ export function buildDay(context: DayContext, rng: Rng): BuiltDay {
     if (best === null || failedRules.length < best.failedRules.length) best = { attempt, failedRules, items };
     if (failedRules.length === 0) break;
     // A slot with no recipe at all cannot be fixed by trying again.
-    if (attempt.picks.length < SLOTS.length && attempt.warnings.some((w) => w.startsWith('We could not find'))) break;
+    if (attempt.picks.length < expectedMeals && attempt.warnings.some((w) => w.startsWith('We could not find'))) break;
   }
 
   const { attempt, failedRules, items } = best!;
@@ -352,6 +393,7 @@ export function buildDay(context: DayContext, rng: Rng): BuiltDay {
     checkPassed: failedRules.length === 0,
     failedRules,
     warnings,
+    treats: treatSlots.map((slot) => ({ slot, kcal: split[slot].calories })),
     reasons: attempt.reasons,
     attempts,
   };

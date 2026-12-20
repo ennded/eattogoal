@@ -255,3 +255,28 @@ describe('scoreRecipe: reasons and repeatability', () => {
     expect(score(good, c)).toBeGreaterThan(score(bad, c));
   });
 });
+
+describe('scoreRecipe: same main protein source earlier this week', () => {
+  const each = SCORE_WEIGHTS.sameProteinSourceThisWeekEach;
+  it('is a small minus for each earlier meal with that source', () => {
+    expect(score(recipe(), ctx({ proteinSourcesThisWeek: ['dal'] }))).toBeCloseTo(base + each, 6);
+    expect(score(recipe(), ctx({ proteinSourcesThisWeek: ['dal', 'paneer', 'dal'] }))).toBeCloseTo(base + 2 * each, 6);
+  });
+  it('never goes below the cap', () => {
+    const many = Array<'dal'>(20).fill('dal');
+    expect(score(recipe(), ctx({ proteinSourcesThisWeek: many }))).toBeCloseTo(base + SCORE_WEIGHTS.sameProteinSourceThisWeekCap, 6);
+  });
+  it('is nothing for a different source, an empty week, or no week at all', () => {
+    expect(score(recipe(), ctx({ proteinSourcesThisWeek: ['paneer', 'egg'] }))).toBeCloseTo(base, 6);
+    expect(score(recipe(), ctx({ proteinSourcesThisWeek: [] }))).toBeCloseTo(base, 6);
+    expect(score(recipe(), ctx())).toBeCloseTo(base, 6);
+  });
+  it("'other' is not counted", () => {
+    const r = recipe({ ingredients: [{ foodId: 'chicken', rawGrams: 100 }] });
+    expect(score(r, ctx({ proteinSourcesThisWeek: ['other', 'other'] }))).toBeCloseTo(score(r, ctx()), 6);
+  });
+  it('shows up in the reasons', () => {
+    const result = scoreRecipe(recipe(), ctx({ proteinSourcesThisWeek: ['dal'] }));
+    expect(result.reasons.some((r) => r.factor === 'same_protein_week')).toBe(true);
+  });
+});

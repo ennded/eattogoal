@@ -406,3 +406,87 @@ describe('buildDay: scoring still drives the choice', () => {
     expect(dal).toBeGreaterThan(35);
   });
 });
+
+describe('buildDay: fixed slots (pins and new-to-you picks)', () => {
+  const pool = [...basicRecipes(), recipe('l2', 'lunch', 690, 35), recipe('d2', 'dinner', 590, 30)];
+
+  it('uses the fixed recipe for its slot and says so', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const day = buildDay(context(pool, { forced: { lunch: pool.find((r) => r.id === 'l2')! } }), createRng(seed));
+      expect(bySlot(day, 'lunch').map((m) => m.recipeId)).toEqual(['l2']);
+      expect(day.reasons.some((r) => r.includes('Dish l2 (fixed for this slot)'))).toBe(true);
+    }
+  });
+  it('keeps a fixed recipe even when it is not in the recipe list or is excluded', () => {
+    const outside = recipe('l-out', 'lunch', 680, 35);
+    const day = buildDay(context(basicRecipes(), { forced: { lunch: outside }, excludeRecipeIds: ['l-out'] }), createRng(1));
+    expect(bySlot(day, 'lunch').map((m) => m.recipeId)).toEqual(['l-out']);
+    expect(day.checkPassed).toBe(true);
+  });
+  it('never swaps a fixed recipe in the protein fix', () => {
+    const lowProteinFixed = recipe('b-fixed', 'breakfast', 480, 2);
+    const recipes = [recipe('b-high', 'breakfast', 480, 45), recipe('l1', 'lunch', 680, 20), recipe('s1', 'snack', 190, 10), recipe('d1', 'dinner', 580, 20)];
+    for (let seed = 1; seed <= 20; seed++) {
+      const day = buildDay(context(recipes, { forced: { breakfast: lowProteinFixed } }), createRng(seed));
+      expect(bySlot(day, 'breakfast').map((m) => m.recipeId)).toEqual(['b-fixed']);
+    }
+  });
+  it('does not pick a fixed recipe again in another slot', () => {
+    const both = [recipe('x1', 'lunch', 650, 35, { mealTypes: ['lunch', 'dinner'] }), recipe('x2', 'dinner', 580, 30, { mealTypes: ['lunch', 'dinner'] }), ...basicRecipes()];
+    for (let seed = 1; seed <= 20; seed++) {
+      const found = ids(buildDay(context(both, { forced: { lunch: both[0]! } }), createRng(seed)));
+      expect(new Set(found).size).toBe(found.length);
+    }
+  });
+  it('the fixed recipe\'s protein source counts for the other slots', () => {
+    const foods: FoodLookup = { 'f-l1': { name: 'Paneer', proteinPer100g: 18 }, 'f-l2': { name: 'Toor dal', proteinPer100g: 22 }, 'f-d1': { name: 'Paneer', proteinPer100g: 18 }, 'f-d2': { name: 'Toor dal', proteinPer100g: 22 } };
+    let dal = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const day = buildDay(context(pool, { foods, forced: { lunch: pool.find((r) => r.id === 'l1')! } }), createRng(seed));
+      if (bySlot(day, 'dinner')[0]!.recipeId === 'd2') dal += 1;
+    }
+    expect(dal).toBeGreaterThan(35); // paneer lunch, so dinner leans to dal
+  });
+});
+
+describe('buildDay: treat slots', () => {
+  it('leaves the slot empty, notes its calories, and passes checkPlan with the lower targets', () => {
+    const day = buildDay(context(basicRecipes(), { treatSlots: ['dinner'] }), createRng(1));
+    expect(day.meals.map((m) => m.slot)).toEqual(['breakfast', 'lunch', 'snack']);
+    expect(day.treats).toEqual([{ slot: 'dinner', kcal: 600 }]);
+    expect(day.checkPassed).toBe(true);
+    expect(day.warnings).toEqual([]);
+    expect(day.attempts).toBe(1);
+  });
+  it('handles two treats and keeps slot order in the treat list', () => {
+    const day = buildDay(context(basicRecipes(), { treatSlots: ['dinner', 'lunch'] }), createRng(1));
+    expect(day.treats.map((t) => t.slot)).toEqual(['lunch', 'dinner']);
+    expect(day.meals.map((m) => m.slot)).toEqual(['breakfast', 'snack']);
+  });
+  it('a day with no treats has an empty treat list', () => {
+    expect(buildDay(context(basicRecipes()), createRng(1)).treats).toEqual([]);
+  });
+  it('still needs enough protein for the rest of the day', () => {
+    const lowProtein = [recipe('b1', 'breakfast', 480, 5), recipe('l1', 'lunch', 680, 5), recipe('s1', 'snack', 190, 2), recipe('d1', 'dinner', 580, 5)];
+    const day = buildDay(context(lowProtein, { treatSlots: ['dinner'] }), createRng(1));
+    expect(day.proteinMet).toBe(false);
+    expect(day.failedRules).toContain('protein');
+  });
+  it('a treat slot is not a missing recipe (no warning, no extra tries)', () => {
+    const day = buildDay(context(basicRecipes().filter((r) => r.id !== 'd1'), { treatSlots: ['dinner'] }), createRng(1));
+    expect(day.warnings.some((w) => w.includes('could not find'))).toBe(false);
+  });
+});
+
+describe('buildDay: protein source rotation over the week', () => {
+  it('leans away from a source used on earlier days this week', () => {
+    const foods: FoodLookup = { 'f-l1': { name: 'Paneer', proteinPer100g: 18 }, 'f-l2': { name: 'Toor dal', proteinPer100g: 22 } };
+    const recipes = [...basicRecipes(), recipe('l2', 'lunch', 680, 35)];
+    let dal = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const day = buildDay(context(recipes, { foods, proteinSourcesThisWeek: ['paneer', 'paneer', 'paneer', 'paneer'] }), createRng(seed));
+      if (bySlot(day, 'lunch')[0]!.recipeId === 'l2') dal += 1;
+    }
+    expect(dal).toBeGreaterThan(45);
+  });
+});

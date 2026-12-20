@@ -33,6 +33,10 @@ export const SCORE_WEIGHTS = {
   sameProteinSourceToday: -6,
   /** The user skipped this recipe, or swapped it away, before. */
   skippedBefore: -20,
+  /** For each earlier day this week with the same main protein source (not applied to 'other'). */
+  sameProteinSourceThisWeekEach: -1.5,
+  /** The week penalty never goes below this in total. */
+  sameProteinSourceThisWeekCap: -6,
 } as const;
 
 export interface PantryStock {
@@ -64,6 +68,8 @@ export interface ScoreContext {
   recentMeals: MealEaten[];
   /** Main protein sources already used by the other meals of today. */
   proteinSourcesToday: ProteinSource[];
+  /** Main protein sources of the meals on earlier days of this week (one entry per meal). Used to rotate sources. */
+  proteinSourcesThisWeek?: ProteinSource[];
   /** Needed to find the main protein source. */
   foods: FoodLookup;
 }
@@ -79,6 +85,7 @@ export interface ScoreReason {
     | 'eaten_7_days'
     | 'eaten_14_days'
     | 'same_protein_today'
+    | 'same_protein_week'
     | 'skipped';
   points: number;
   note: string;
@@ -152,6 +159,13 @@ export function scoreRecipe(recipe: PlannerRecipe, context: ScoreContext): Score
   const source = mainProteinSource(recipe, context.foods);
   if (source !== 'other' && context.proteinSourcesToday.includes(source)) {
     add('same_protein_today', SCORE_WEIGHTS.sameProteinSourceToday, `${source} is already used today`);
+  }
+
+  // Same main protein source on earlier days this week: rotate the sources
+  if (source !== 'other' && context.proteinSourcesThisWeek) {
+    const uses = context.proteinSourcesThisWeek.filter((s) => s === source).length;
+    const points = Math.max(SCORE_WEIGHTS.sameProteinSourceThisWeekCap, uses * SCORE_WEIGHTS.sameProteinSourceThisWeekEach);
+    add('same_protein_week', points, `${source} was used ${uses} time(s) earlier this week`);
   }
 
   // Skipped or swapped away before
