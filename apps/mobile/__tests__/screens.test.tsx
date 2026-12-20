@@ -193,10 +193,12 @@ describe('HomeScreen', () => {
   it('shows "You\'re logged in" and Log out clears SecureStore', async () => {
     useAuthStore.getState().setSession('access-1', testUser);
     await saveRefreshToken('refresh-1');
-    setFetch(async () => jsonResponse(204, null));
+    setFetch(async (url) =>
+      url.endsWith('/profile') ? jsonResponse(200, { mainGoal: 'lose', addOns: [] }) : jsonResponse(204, null),
+    );
     await renderWithQuery(<HomeScreen />);
 
-    expect(screen.getByText("You're logged in")).toBeTruthy();
+    expect(await screen.findByText("You're logged in")).toBeTruthy();
     await fireEvent.press(screen.getByText('Log out'));
 
     await waitFor(() => expect(useAuthStore.getState().status).toBe('signedOut'));

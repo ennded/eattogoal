@@ -7,11 +7,14 @@ interface FlowHeaderProps {
   title?: string;
   /** When missing, an empty spacer keeps the title centred (first screen of a flow). */
   onBack?: () => void;
+  /** Optional progress bar under the row, 0 to 100 (mockup 02 shows 15). */
+  progress?: number;
 }
 
 /** Back button (44 px round) on the left, optional centre title, spacer on the right. */
-export function FlowHeader({ title, onBack }: FlowHeaderProps) {
+export function FlowHeader({ title, onBack, progress }: FlowHeaderProps) {
   return (
+    <View style={styles.wrapper}>
     <View style={styles.row}>
       {onBack ? (
         <Pressable
@@ -29,10 +32,19 @@ export function FlowHeader({ title, onBack }: FlowHeaderProps) {
       <Text style={text.smallBold}>{title ?? ''}</Text>
       <View style={styles.spacer} />
     </View>
+      {progress !== undefined ? (
+        <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: progress }}>
+          <View style={[styles.fill, { width: `${Math.max(0, Math.min(100, progress))}%` }]} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrapper: { gap: 12 },
+  track: { height: 4, borderRadius: 4, backgroundColor: colors.line },
+  fill: { height: 4, borderRadius: 4, backgroundColor: colors.primary },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: {
     width: sizes.touch,

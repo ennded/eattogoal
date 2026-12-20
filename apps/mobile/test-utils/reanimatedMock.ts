@@ -1,0 +1,11 @@
+// Jest maps 'react-native-reanimated/mock' to this file (see jest.config.js), so every mock of
+// Reanimated, including the one that expo-router/testing-library installs, uses the same stand-in.
+import { reanimatedStandIn } from './reanimatedStandIn';
+
+const mock = reanimatedStandIn();
+
+export default mock.default;
+export const useSharedValue = mock.useSharedValue;
+export const useAnimatedStyle = mock.useAnimatedStyle;
+export const withSpring = mock.withSpring;
+export const withTiming = mock.withTiming;

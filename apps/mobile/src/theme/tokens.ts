@@ -22,6 +22,19 @@ export const colors = {
   white: '#FFFFFF',
 } as const;
 
+/** Pastel tints of the goal cards (E2gStart 02): background and matching ink colour. */
+export const goalTints = {
+  lose: { bg: '#E3F4E8', ink: '#1E6B3A' },
+  gain: { bg: '#FDEBD8', ink: '#9A4D0A' },
+  build_muscle: { bg: '#E3EEFB', ink: '#1F5A99' },
+  eat_healthy: { bg: '#DDF3F1', ink: '#0F635C' },
+  more_protein: { bg: '#EEE7FA', ink: '#5B3A9E' },
+  budget: { bg: '#FBF2CC', ink: '#7A5A00' },
+  quick_meals: { bg: '#FBE4EE', ink: '#9B2C5E' },
+  home_style: { bg: '#FBE3E0', ink: '#9C2F22' },
+  locked: { bg: '#ECEFEC', ink: '#55635B' },
+} as const;
+
 /** 8 px grid. `xxs` (4) is the half step used for tight gaps. */
 export const spacing = {
   xxs: 4,

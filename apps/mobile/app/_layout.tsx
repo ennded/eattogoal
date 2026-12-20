@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { Stack, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,6 +15,7 @@ import {
 import { AppErrorFallback } from '../src/components/AppErrorFallback';
 import { bootstrapSession } from '../src/lib/authService';
 import { useAuthStore } from '../src/stores/authStore';
+import { useGoalStore } from '../src/stores/goalStore';
 import { colors } from '../src/theme/tokens';
 
 // Keep the native splash (brand green, "Eat2Goal") up until fonts and the silent login check are done.
@@ -38,13 +39,30 @@ export default function RootLayout() {
     PlusJakartaSans_800ExtraBold,
   });
   const status = useAuthStore((s) => s.status);
+  // The saved goal picks load from AsyncStorage; wait for them so Goals never flashes empty.
+  const [goalsLoaded, setGoalsLoaded] = useState(() => useGoalStore.persist.hasHydrated());
+  useEffect(() => {
+    const unsubscribe = useGoalStore.persist.onFinishHydration(() => setGoalsLoaded(true));
+    setGoalsLoaded(useGoalStore.persist.hasHydrated());
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     void bootstrapSession();
   }, []);
 
+  // When a signed-in session ends (Log out, or the server refuses the refresh token), the screens of the
+  // signed-in group are removed. Without this, the router has no screen left to show and the app goes blank.
+  // Always land on Goals, the first screen of the signed-out flow.
+  const router = useRouter();
+  const previousStatus = useRef(status);
+  useEffect(() => {
+    if (previousStatus.current === 'signedIn' && status === 'signedOut') router.replace('/goals');
+    previousStatus.current = status;
+  }, [status, router]);
+
   const fontsReady = fontsLoaded || fontError !== null;
-  const ready = fontsReady && status !== 'loading';
+  const ready = fontsReady && goalsLoaded && status !== 'loading';
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync().catch(() => undefined);
@@ -65,7 +83,7 @@ export default function RootLayout() {
     );
   }
 
-  if (status === 'loading') {
+  if (status === 'loading' || !goalsLoaded) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={colors.primary} size="large" />
@@ -83,6 +101,7 @@ export default function RootLayout() {
         <Stack.Protected guard={status === 'signedIn'}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>
+        <Stack.Screen name="goals" />
         <Stack.Screen name="spike" />
       </Stack>
     </QueryClientProvider>

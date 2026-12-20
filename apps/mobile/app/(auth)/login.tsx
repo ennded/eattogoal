@@ -41,7 +41,7 @@ export default function LoginScreen() {
 
   return (
     <Screen
-      header={<FlowHeader title="Step 1 of 3" />}
+      header={<FlowHeader title="Step 1 of 3" onBack={() => router.back()} />}
       footer={
         <>
           <Button title="Send code" onPress={() => void submit()} loading={send.isPending} testID="send-code" />

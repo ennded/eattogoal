@@ -9,10 +9,14 @@ interface ScreenProps {
   footer?: ReactNode;
   /** Shown above the scrolling content (for the header). */
   header?: ReactNode;
+  /** Space between the blocks in the body (default 24). */
+  gap?: number;
+  /** Space above the body (default 24). */
+  paddingTop?: number;
 }
 
 /** Safe area, 20 px side padding, keyboard-avoiding, scrollable body with a pinned footer. */
-export function Screen({ children, footer, header }: ScreenProps) {
+export function Screen({ children, footer, header, gap, paddingTop }: ScreenProps) {
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
@@ -25,7 +29,7 @@ export function Screen({ children, footer, header }: ScreenProps) {
         {header ? <View style={styles.header}>{header}</View> : null}
         <ScrollView
           style={styles.flex}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, gap !== undefined && { gap }, paddingTop !== undefined && { paddingTop }]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >

@@ -5,6 +5,7 @@ import {
   otpSendResponseSchema,
   type OtpSendResponse,
 } from './authSchemas';
+import { syncPendingGoals } from './goalsService';
 import { clearRefreshToken, getRefreshToken, saveRefreshToken } from './secureStore';
 import { useAuthStore } from '../stores/authStore';
 
@@ -30,6 +31,8 @@ export async function verifyOtp(phone: string, code: string): Promise<void> {
   });
   await saveRefreshToken(result.refreshToken);
   useAuthStore.getState().setSession(result.accessToken, result.user);
+  // Goals picked before login are saved now. If this fails the picks stay on the phone and Home tries again.
+  await syncPendingGoals().catch(() => undefined);
 }
 
 /** Runs once at app start: if a refresh token exists, refresh silently. */
