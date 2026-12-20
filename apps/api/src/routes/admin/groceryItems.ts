@@ -22,6 +22,7 @@ function toGroceryItemDto(doc: HydratedDocument<GroceryItemDocument>): GroceryIt
     packSizes: doc.packSizes,
     shelfLifeDays: doc.shelfLifeDays,
     pricePer100g: doc.pricePer100g,
+    priceSource: doc.priceSource,
   };
 }
 

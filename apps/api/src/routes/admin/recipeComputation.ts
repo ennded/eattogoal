@@ -11,7 +11,7 @@ import type { RecipeDocument } from '../../models/Recipe.js';
  * estimated even though recipes only reference raw Foods, not purchasable GroceryItems.
  * An ingredient with no matching grocery item contributes 0 to the cost.
  */
-async function computeCostPerServing(ingredients: RecipeIngredient[]): Promise<number> {
+export async function computeCostPerServing(ingredients: RecipeIngredient[]): Promise<number> {
   const foodIds = ingredients.map((ingredient) => ingredient.foodId);
   const groceryItems = await GroceryItemModel.find({ foodIds: { $in: foodIds } });
 

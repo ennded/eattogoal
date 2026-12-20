@@ -7,12 +7,17 @@ export const packSizeSchema = z.object({
 });
 export type PackSize = z.infer<typeof packSizeSchema>;
 
+/** Where a price came from. 'mock' is an estimate for development: find and replace these before launch. */
+export const priceSourceSchema = z.enum(['mock', 'manual']);
+export type PriceSource = z.infer<typeof priceSourceSchema>;
+
 export const groceryItemInputSchema = z.object({
   name: z.string().min(1).max(200),
   foodIds: z.array(objectIdString).default([]),
   packSizes: z.array(packSizeSchema).min(1),
   shelfLifeDays: z.number().int().positive(),
   pricePer100g: z.number().nonnegative(),
+  priceSource: priceSourceSchema.default('manual'),
 });
 export type GroceryItemInput = z.infer<typeof groceryItemInputSchema>;
 

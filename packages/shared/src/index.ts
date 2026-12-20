@@ -94,12 +94,14 @@ export type {
 
 export {
   packSizeSchema,
+  priceSourceSchema,
   groceryItemInputSchema,
   groceryItemUpdateSchema,
   groceryItemSchema,
 } from './schemas/groceryItem.js';
 export type {
   PackSize,
+  PriceSource,
   GroceryItemInput,
   GroceryItemUpdate,
   GroceryItem,

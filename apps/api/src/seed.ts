@@ -18,6 +18,7 @@ import { FoodModel } from './models/Food.js';
 import { PortionMeasureModel } from './models/PortionMeasure.js';
 import { GroceryItemModel } from './models/GroceryItem.js';
 import { RecipeModel } from './models/Recipe.js';
+import { computeCostPerServing } from './routes/admin/recipeComputation.js';
 
 const SAMPLE_SOURCE = 'Sample data';
 const SAMPLE_TAG = 'sample';
@@ -40,6 +41,7 @@ interface RawGroceryItem {
   packSizes?: { label: string; grams: number }[];
   shelfLifeDays?: number;
   pricePer100g?: number;
+  priceSource?: string;
 }
 
 interface RawRecipe {
@@ -59,6 +61,17 @@ export interface SampleDataInput {
   recipes: unknown[];
 }
 
+export interface ImportOptions {
+  /**
+   * Development only: import recipes as 'approved' instead of 'draft', so the planner can use them.
+   * Refuses to run when NODE_ENV=production.
+   */
+  approveRecipes?: boolean;
+}
+
+export const APPROVE_RECIPES_PRODUCTION_ERROR =
+  '--approve-recipes is for development only and cannot run when NODE_ENV=production';
+
 function summarizeIssues(error: ZodError): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
@@ -74,7 +87,14 @@ function rowName(row: unknown): string | undefined {
  * by name first so grocery items / recipes (which reference them by name in the JSON files,
  * since real ObjectIds don't exist until insert time) can be resolved before validation.
  */
-export async function importSampleData(data: SampleDataInput): Promise<ImportSummary> {
+export async function importSampleData(
+  data: SampleDataInput,
+  options: ImportOptions = {},
+): Promise<ImportSummary> {
+  if (options.approveRecipes && process.env.NODE_ENV === 'production') {
+    throw new Error(APPROVE_RECIPES_PRODUCTION_ERROR);
+  }
+  const recipeStatus = options.approveRecipes ? 'approved' : 'draft';
   const inserted = { foods: 0, portionMeasures: 0, groceryItems: 0, recipes: 0 };
   const skipped: SkippedRow[] = [];
 
@@ -216,7 +236,7 @@ export async function importSampleData(data: SampleDataInput): Promise<ImportSum
         portionMeasureId: portionMeasureId.toString(),
         quantity: row.servingMeasure?.quantity,
       },
-      status: 'draft',
+      status: recipeStatus,
     };
 
     const result = recipeInputSchema.safeParse(candidate);
@@ -250,7 +270,7 @@ export async function importSampleData(data: SampleDataInput): Promise<ImportSum
       {
         $set: {
           ...result.data,
-          status: 'draft',
+          status: recipeStatus,
           computed: {
             nutrition: {
               kcal: nutrition.kcal,
@@ -262,7 +282,7 @@ export async function importSampleData(data: SampleDataInput): Promise<ImportSum
             dietType: nutrition.dietType,
             jainSafe: nutrition.jainSafe,
             allergens: nutrition.allergens,
-            costPerServing: 0,
+            costPerServing: await computeCostPerServing(result.data.ingredients),
           },
         },
       },
@@ -287,6 +307,12 @@ async function main(): Promise<void> {
 
   const env = loadEnv();
   const logger = pino({ level: env.LOG_LEVEL });
+  const approveRecipes = process.argv.includes('--approve-recipes');
+
+  if (approveRecipes && env.NODE_ENV === 'production') {
+    logger.error(APPROVE_RECIPES_PRODUCTION_ERROR);
+    process.exit(1);
+  }
 
   if (env.NODE_ENV === 'production') {
     logger.error('Refusing to run the sample-data import with NODE_ENV=production');
@@ -313,9 +339,15 @@ async function main(): Promise<void> {
     ]);
     logger.info('Cleared foods, portionMeasures, groceryItems and recipes collections');
 
-    const summary = await importSampleData({ foods, portionMeasures, groceryItems, recipes });
+    const summary = await importSampleData(
+      { foods, portionMeasures, groceryItems, recipes },
+      { approveRecipes },
+    );
 
     logger.info(summary.inserted, 'Sample data import finished');
+    logger.info(
+      `Recipes imported as ${approveRecipes ? 'approved (dev flag)' : 'draft'}. ${await GroceryItemModel.countDocuments({ priceSource: 'mock' })} grocery item(s) use mock prices: replace them before launch`,
+    );
     if (summary.skipped.length > 0) {
       logger.warn(
         { skipped: summary.skipped },

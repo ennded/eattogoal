@@ -394,4 +394,21 @@ describe('admin CRUD for portion measures and grocery items', () => {
     expect(listResponse.status).toBe(200);
     expect(listResponse.body.total).toBe(1);
   });
+
+  it('saves priceSource: manual by default, and accepts mock', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const body = { name: 'Atta 5kg Pack', foodIds: [], packSizes: [{ label: '5kg', grams: 5000 }], shelfLifeDays: 180, pricePer100g: 5 };
+
+    const plain = await request(app).post('/api/v1/admin/grocery-items').set('Authorization', `Bearer ${token}`).send(body);
+    expect(plain.status).toBe(201);
+    expect(plain.body.priceSource).toBe('manual');
+
+    const mock = await request(app).post('/api/v1/admin/grocery-items').set('Authorization', `Bearer ${token}`).send({ ...body, name: 'Atta mock', priceSource: 'mock' });
+    expect(mock.status).toBe(201);
+    expect(mock.body.priceSource).toBe('mock');
+
+    const bad = await request(app).post('/api/v1/admin/grocery-items').set('Authorization', `Bearer ${token}`).send({ ...body, name: 'Atta bad', priceSource: 'guess' });
+    expect(bad.status).toBe(400);
+  });
 });

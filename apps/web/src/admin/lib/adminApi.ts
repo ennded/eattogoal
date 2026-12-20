@@ -116,7 +116,10 @@ export async function fetchAdminGroceryItems(): Promise<GroceryItem[]> {
   return groceryItemsListResponseSchema.parse(body).items;
 }
 
-export async function createGroceryItem(input: GroceryItemInput): Promise<GroceryItem> {
+/** priceSource is optional here: the server saves 'manual' when it is left out. */
+export async function createGroceryItem(
+  input: Omit<GroceryItemInput, 'priceSource'> & Partial<Pick<GroceryItemInput, 'priceSource'>>,
+): Promise<GroceryItem> {
   const body = await adminFetchJson('/grocery-items', {
     method: 'POST',
     body: JSON.stringify(groceryItemInputSchema.parse(input)),
