@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
-import SpikeScreen from '../app/index';
+import SpikeScreen from '../app/spike';
+import { fetchHealth } from '../src/lib/health';
 
 const originalFetch = globalThis.fetch;
 
@@ -67,5 +68,26 @@ describe('SpikeScreen', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText('Try again')).toBeTruthy();
+  });
+});
+
+describe('fetchHealth timeout', () => {
+  it('shows a friendly "no answer" message when the request is cancelled by the timeout', async () => {
+    jest.useFakeTimers();
+    // Expo's fetch rejects with "Fetch request has been canceled" (not an AbortError) when aborted.
+    globalThis.fetch = jest.fn(
+      (_url: unknown, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('Fetch request has been canceled')));
+        }),
+    ) as unknown as typeof fetch;
+
+    const result = fetchHealth();
+    const assertion = expect(result).rejects.toThrow(
+      'No answer from http://10.0.2.2:4000/api/v1/health after 8 seconds',
+    );
+    await jest.advanceTimersByTimeAsync(8000);
+    await assertion;
+    jest.useRealTimers();
   });
 });

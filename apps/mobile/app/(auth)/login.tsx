@@ -1,0 +1,108 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import { Lock } from 'lucide-react-native';
+import { z } from 'zod';
+import { Button } from '../../src/components/Button';
+import { FlowHeader } from '../../src/components/FlowHeader';
+import { Screen } from '../../src/components/Screen';
+import { TextField } from '../../src/components/TextField';
+import { sendOtp } from '../../src/lib/authService';
+import { cleanPhone, formatPhone } from '../../src/lib/phone';
+import { colors, fontFamily, spacing, text } from '../../src/theme/tokens';
+
+// The shared otpSendRequestSchema checks the full +91 number again before anything is sent.
+const loginFormSchema = z.object({
+  phone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'),
+});
+type LoginForm = z.infer<typeof loginFormSchema>;
+
+export default function LoginScreen() {
+  const router = useRouter();
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginForm>({ resolver: zodResolver(loginFormSchema), defaultValues: { phone: '' } });
+
+  const send = useMutation({
+    mutationFn: (digits: string) => sendOtp(`+91${digits}`),
+    onSuccess: (data, digits) => {
+      router.push({
+        pathname: '/otp',
+        params: { phone: `+91${digits}`, ...(data.devOtp ? { devOtp: data.devOtp } : {}) },
+      });
+    },
+  });
+
+  const submit = handleSubmit(({ phone }) => send.mutate(phone));
+
+  return (
+    <Screen
+      header={<FlowHeader title="Step 1 of 3" onBack={() => router.back()} />}
+      footer={
+        <>
+          <Button title="Send code" onPress={() => void submit()} loading={send.isPending} testID="send-code" />
+          <View style={styles.lockRow}>
+            <Lock size={16} color={colors.inkSoft} strokeWidth={2} />
+            <Text style={text.small}>We never share your number.</Text>
+          </View>
+          <Text style={[text.small, styles.terms]}>
+            By continuing, you agree to our <Text style={styles.bold}>Terms</Text> and{' '}
+            <Text style={styles.bold}>Privacy policy</Text>.
+          </Text>
+        </>
+      }
+    >
+      <View style={styles.heading}>
+        <Text style={text.title} accessibilityRole="header">
+          Save your plan
+        </Text>
+        <Text style={text.body}>We will send a 6-digit code to your phone. No password to remember.</Text>
+      </View>
+
+      <View style={styles.fieldBlock}>
+        <Controller
+          control={control}
+          name="phone"
+          render={({ field: { value, onChange, onBlur } }) => (
+            <TextField
+              label="Phone number"
+              prefix="+91"
+              value={formatPhone(value)}
+              onChangeText={(input) => {
+                send.reset();
+                onChange(cleanPhone(input));
+              }}
+              onBlur={onBlur}
+              placeholder="98765 43210"
+              keyboardType="phone-pad"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              textContentType="telephoneNumber"
+              maxLength={14}
+              returnKeyType="send"
+              onSubmitEditing={() => void submit()}
+              error={errors.phone?.message}
+            />
+          )}
+        />
+        {send.isError ? (
+          <Text style={text.error} accessibilityRole="alert" testID="send-error">
+            {send.error instanceof Error ? send.error.message : 'Could not send the code. Please try again.'}
+          </Text>
+        ) : null}
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { gap: 6 },
+  fieldBlock: { gap: spacing.xs },
+  lockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  terms: { textAlign: 'center' },
+  bold: { fontFamily: fontFamily.bold, color: colors.ink },
+});

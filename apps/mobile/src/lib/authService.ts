@@ -1,0 +1,72 @@
+import { otpSendRequestSchema, otpVerifyRequestSchema } from '@eat2goal/shared';
+import { ApiError, NetworkError, apiRequest, noContent, refreshAccessToken } from './api';
+import {
+  mobileAuthResponseSchema,
+  otpSendResponseSchema,
+  type OtpSendResponse,
+} from './authSchemas';
+import { syncPendingGoals } from './goalsService';
+import { clearRefreshToken, getRefreshToken, saveRefreshToken } from './secureStore';
+import { useAuthStore } from '../stores/authStore';
+
+/** POST /auth/otp/send. `phone` is E.164, for example +919876543210. */
+export async function sendOtp(phone: string): Promise<OtpSendResponse> {
+  const body = otpSendRequestSchema.safeParse({ phone });
+  if (!body.success) throw new Error('Enter a valid Indian mobile number.');
+  return apiRequest('/auth/otp/send', otpSendResponseSchema, {
+    method: 'POST',
+    body: body.data,
+    auth: false,
+  });
+}
+
+/** POST /auth/otp/verify. On success the session is saved (refresh token in SecureStore). */
+export async function verifyOtp(phone: string, code: string): Promise<void> {
+  const body = otpVerifyRequestSchema.safeParse({ phone, code });
+  if (!body.success) throw new Error('Enter the 6-digit code.');
+  const result = await apiRequest('/auth/otp/verify', mobileAuthResponseSchema, {
+    method: 'POST',
+    body: body.data,
+    auth: false,
+  });
+  await saveRefreshToken(result.refreshToken);
+  useAuthStore.getState().setSession(result.accessToken, result.user);
+  // Goals picked before login are saved now. If this fails the picks stay on the phone and Home tries again.
+  await syncPendingGoals().catch(() => undefined);
+}
+
+/** Runs once at app start: if a refresh token exists, refresh silently. */
+export async function bootstrapSession(): Promise<void> {
+  const { setStatus, clearSession } = useAuthStore.getState();
+  const token = await getRefreshToken();
+  if (!token) {
+    clearSession();
+    return;
+  }
+  try {
+    await refreshAccessToken();
+  } catch (err) {
+    if (useAuthStore.getState().status === 'signedIn') return;
+    const serverDown = err instanceof NetworkError || (err instanceof ApiError && err.status >= 500);
+    // Server unreachable: keep the saved session and let the user retry. Anything else: signed out.
+    if (serverDown) setStatus('bootstrapError');
+    else clearSession();
+  }
+}
+
+/** Revokes this device's session on the server, then clears everything on the phone. */
+export async function logout(): Promise<void> {
+  try {
+    await apiRequest('/auth/logout', noContent, {
+      method: 'POST',
+      // Read at send time, so a refresh that happens first (expired access token) cannot leave us
+      // with an already-spent token in the body.
+      body: async () => ({ refreshToken: (await getRefreshToken()) ?? '' }),
+    });
+  } catch {
+    // Offline or already expired: the user still gets logged out on this phone.
+  } finally {
+    await clearRefreshToken();
+    useAuthStore.getState().clearSession();
+  }
+}

@@ -50,6 +50,7 @@ const app = createApp({
   goalParser,
   googleVerifier,
   healthEncryptionKey: env.HEALTH_ENCRYPTION_KEY,
+  nodeEnv: env.NODE_ENV,
 });
 
 connectWithRetry(env.MONGODB_URI, logger);
