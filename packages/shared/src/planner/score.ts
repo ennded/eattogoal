@@ -1,0 +1,161 @@
+import type { AddOnCard, MainGoalCard } from '../goals/schema.js';
+import type { MealType, Region, RecipeStyle } from '../schemas/enums.js';
+import { mainProteinSource } from './proteinSource.js';
+import type { FoodLookup, PlannerRecipe, ProteinSource } from './types.js';
+
+/**
+ * All the numbers that steer the score, in one place, so they are easy to tune.
+ * Points add up: a higher total means a better pick for this slot.
+ */
+export const SCORE_WEIGHTS = {
+  /** Points for each gram of protein per 100 kcal, by main goal. */
+  proteinPer100Kcal: { lose: 3, gain: 2.5, build_muscle: 4, eat_healthy: 2 } satisfies Record<MainGoalCard, number>,
+  /** The "More protein" add-on lifts the protein weight to at least this. */
+  proteinPer100KcalMoreProteinAddOn: 4,
+  /** The user liked this recipe. */
+  liked: 15,
+  /** Pantry: points for one ingredient the user has. Grows with the stock, up to `pantryFullStockGrams`. */
+  pantryPerItemMax: 3,
+  pantryFullStockGrams: 500,
+  /** Pantry points never go above this in total. */
+  pantryCap: 9,
+  /** Cost per serving is below the average for this slot. */
+  cheaperThanAverage: 2,
+  /** Recipe style matches the user's food style. */
+  styleMatch: 3,
+  /** Recipe region matches the user's region. */
+  regionMatch: 3,
+  /** Eaten in the last 7 days (day 0 to 7). */
+  eatenLast7Days: -12,
+  /** Eaten 8 to 14 days ago. */
+  eatenLast14Days: -5,
+  /** Another meal today already has the same main protein source (not applied to 'other'). */
+  sameProteinSourceToday: -6,
+  /** The user skipped this recipe, or swapped it away, before. */
+  skippedBefore: -20,
+} as const;
+
+export interface PantryStock {
+  foodId: string;
+  stockGrams: number;
+}
+
+export interface MealEaten {
+  recipeId: string;
+  /** How many days ago it was eaten (0 = today). */
+  daysAgo: number;
+}
+
+/** What the scorer knows about the user and the day. Plain data, no database. */
+export interface ScoreContext {
+  slot: MealType;
+  mainGoal: MainGoalCard;
+  addOns: AddOnCard[];
+  foodStyle?: RecipeStyle;
+  region?: Region;
+  likedRecipeIds: string[];
+  /** Recipes the user skipped or swapped away before. */
+  skippedRecipeIds: string[];
+  /** Optional: what is in the pantry. No pantry means no pantry points. */
+  pantry?: PantryStock[];
+  /** Average costPerServing of the recipes that can fill this slot (see `averageCostPerServing`). */
+  slotAverageCost?: number;
+  /** What was eaten in the last 14 days. */
+  recentMeals: MealEaten[];
+  /** Main protein sources already used by the other meals of today. */
+  proteinSourcesToday: ProteinSource[];
+  /** Needed to find the main protein source. */
+  foods: FoodLookup;
+}
+
+export interface ScoreReason {
+  factor:
+    | 'protein'
+    | 'liked'
+    | 'pantry'
+    | 'cheap'
+    | 'style'
+    | 'region'
+    | 'eaten_7_days'
+    | 'eaten_14_days'
+    | 'same_protein_today'
+    | 'skipped';
+  points: number;
+  note: string;
+}
+
+export interface ScoreResult {
+  score: number;
+  reasons: ScoreReason[];
+}
+
+/** Average costPerServing of a list of recipes (0 for an empty list). */
+export function averageCostPerServing(recipes: PlannerRecipe[]): number {
+  if (recipes.length === 0) return 0;
+  return recipes.reduce((sum, r) => sum + r.costPerServing, 0) / recipes.length;
+}
+
+/** Grams of protein per 100 kcal for one serving (0 when the recipe has no calories). */
+export function proteinPer100Kcal(recipe: PlannerRecipe): number {
+  return recipe.nutrition.kcal > 0 ? (recipe.nutrition.protein / recipe.nutrition.kcal) * 100 : 0;
+}
+
+function proteinWeight(context: ScoreContext): number {
+  const byGoal = SCORE_WEIGHTS.proteinPer100Kcal[context.mainGoal];
+  return context.addOns.includes('more_protein') ? Math.max(byGoal, SCORE_WEIGHTS.proteinPer100KcalMoreProteinAddOn) : byGoal;
+}
+
+/** Scores one recipe for one slot. Higher is better. Same input always gives the same answer. */
+export function scoreRecipe(recipe: PlannerRecipe, context: ScoreContext): ScoreResult {
+  const reasons: ScoreReason[] = [];
+  const add = (factor: ScoreReason['factor'], points: number, note: string) => {
+    if (points !== 0) reasons.push({ factor, points, note });
+  };
+
+  // Protein density
+  const density = proteinPer100Kcal(recipe);
+  add('protein', density * proteinWeight(context), `${density.toFixed(1)} g protein per 100 kcal`);
+
+  // Liked
+  if (context.likedRecipeIds.includes(recipe.id)) add('liked', SCORE_WEIGHTS.liked, 'you liked this');
+
+  // Pantry
+  if (context.pantry && context.pantry.length > 0) {
+    let pantryPoints = 0;
+    let matched = 0;
+    for (const ingredient of recipe.ingredients) {
+      const item = context.pantry.find((p) => p.foodId === ingredient.foodId);
+      if (!item || item.stockGrams <= 0) continue;
+      matched += 1;
+      pantryPoints += SCORE_WEIGHTS.pantryPerItemMax * Math.min(1, item.stockGrams / SCORE_WEIGHTS.pantryFullStockGrams);
+    }
+    add('pantry', Math.min(pantryPoints, SCORE_WEIGHTS.pantryCap), `${matched} pantry item(s) used`);
+  }
+
+  // Cost
+  if (context.slotAverageCost !== undefined && context.slotAverageCost > 0 && recipe.costPerServing < context.slotAverageCost) {
+    add('cheap', SCORE_WEIGHTS.cheaperThanAverage, 'cheaper than the average for this slot');
+  }
+
+  // Style and region
+  if (context.foodStyle && recipe.styles.includes(context.foodStyle)) add('style', SCORE_WEIGHTS.styleMatch, `style: ${context.foodStyle}`);
+  if (context.region && recipe.regions.includes(context.region)) add('region', SCORE_WEIGHTS.regionMatch, `region: ${context.region}`);
+
+  // Eaten recently: only the most recent time counts
+  const lastEaten = context.recentMeals.filter((m) => m.recipeId === recipe.id).reduce<number | null>((min, m) => (min === null ? m.daysAgo : Math.min(min, m.daysAgo)), null);
+  if (lastEaten !== null) {
+    if (lastEaten <= 7) add('eaten_7_days', SCORE_WEIGHTS.eatenLast7Days, `eaten ${lastEaten} day(s) ago`);
+    else if (lastEaten <= 14) add('eaten_14_days', SCORE_WEIGHTS.eatenLast14Days, `eaten ${lastEaten} days ago`);
+  }
+
+  // Same main protein source already today ('other' is a catch-all, so it is not counted as "the same")
+  const source = mainProteinSource(recipe, context.foods);
+  if (source !== 'other' && context.proteinSourcesToday.includes(source)) {
+    add('same_protein_today', SCORE_WEIGHTS.sameProteinSourceToday, `${source} is already used today`);
+  }
+
+  // Skipped or swapped away before
+  if (context.skippedRecipeIds.includes(recipe.id)) add('skipped', SCORE_WEIGHTS.skippedBefore, 'skipped or swapped away before');
+
+  return { score: reasons.reduce((sum, r) => sum + r.points, 0), reasons };
+}

@@ -40,3 +40,14 @@ primary #17734B · primary-tint #E4F2EA · accent #F08A24 · accent-text #9A4D0A
 ## Build order
 
 1 setup · 2 food data and admin · 3 nutrition engine · 4 goals and login · 5 About you · 6 meal plan · 7 grocery list · 8 buy (links, then Instamart MCP behind `INSTAMART_ENABLED`) · 9 payments · 10 weekly loop and profile. Build only the feature asked for.
+
+## Known issues
+
+- 4 mobile tests failed once in a full `npm test` run and passed on rerun. Cause not found yet (looks like load or timing). If it happens again, note which tests failed.
+- `jainSafe` on a recipe is only the AND of hand-set `jainSafe` flags on its foods. Nothing checks onion, garlic or root vegetables, so admins must flag them `false`.
+
+## Planned features (not built yet)
+
+- AI helper: after code picks the top options, AI may choose between them to make the week feel natural and write one-line reasons. It never changes numbers. If AI fails, the rule-based plan is used.
+- Weekly loop: use `weeklyAdjustment` and weigh-ins to update targets for the next plan.
+- Grocery list: sum the approved plan, subtract pantry with `subtractPantry`, round to pack sizes.
