@@ -35,10 +35,12 @@ export interface AppOptions {
   goalParser: GoalParser;
   googleVerifier: GoogleVerifier;
   healthEncryptionKey: string;
+  /** NODE_ENV. Only used to decide if the dev-only devOtp may be returned. Missing means never. */
+  nodeEnv?: 'development' | 'test' | 'production';
 }
 
 export function createApp(opts: AppOptions): Express {
-  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, healthEncryptionKey } = opts;
+  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, healthEncryptionKey, nodeEnv } = opts;
   const app = express();
 
   app.use(helmet());
@@ -70,7 +72,7 @@ export function createApp(opts: AppOptions): Express {
   );
   app.use(
     '/api/v1/auth',
-    createAuthRouter({ jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction, logger }),
+    createAuthRouter({ jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction, logger, nodeEnv }),
   );
   app.use(
     '/api/v1/profile',

@@ -35,6 +35,7 @@ export interface AuthRouterOptions {
   googleVerifier: GoogleVerifier;
   isProduction: boolean;
   logger?: Logger;
+  nodeEnv?: 'development' | 'test' | 'production';
 }
 
 function cookieOptions(isProduction: boolean) {
@@ -59,7 +60,7 @@ function toUserDto(user: { _id: { toString(): string }; phone?: string; googleId
 
 export function createAuthRouter(opts: AuthRouterOptions): Router {
   const router = Router();
-  const { jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction, logger } = opts;
+  const { jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction, logger, nodeEnv } = opts;
 
   type SessionUser = Parameters<typeof toUserDto>[0] & { role: string; tokenVersion: number };
 
@@ -113,7 +114,10 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
       await OtpModel.create({ phone, codeHash, attempts: 0, expiresAt, createdAt: new Date() });
       await smsProvider.send(phone, `Your Eat2Goal OTP is ${otp}. Valid for 5 minutes.`);
 
-      res.json({ message: 'OTP sent' });
+      // DEV ONLY: a provider that only prints the code (no real SMS) may also hand it back,
+      // and only when NODE_ENV is "development". Any other case: the code is never in the response.
+      const revealOtp = nodeEnv === 'development' && smsProvider.exposesOtpInDev === true;
+      res.json(revealOtp ? { message: 'OTP sent', devOtp: otp } : { message: 'OTP sent' });
     } catch (err) {
       next(err);
     }

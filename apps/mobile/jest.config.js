@@ -9,5 +9,12 @@ module.exports = {
   // npm nests expo-modules-core inside expo/node_modules, but jest-expo requires it directly.
   // Let Jest look there too. (Cleaner fix: add expo-modules-core as an explicit devDependency.)
   moduleDirectories: ['node_modules', '<rootDir>/node_modules/expo/node_modules'],
+  // Same reason as in metro.config.js: libraries hoisted to the repo root (react-query, react-hook-form,
+  // zustand) must use this app's React 19, not the web app's React 18.
+  moduleNameMapper: {
+    '^react$': '<rootDir>/node_modules/react',
+    '^react/(.*)$': '<rootDir>/node_modules/react/$1',
+  },
+  setupFilesAfterEnv: ['<rootDir>/test-utils/setup.tsx'],
   testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/'],
 };

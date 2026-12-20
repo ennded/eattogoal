@@ -5,7 +5,12 @@ import { API_BASE_PATH, HEALTH_TIMEOUT_MS, getApiBaseUrl } from '../config';
 export async function fetchHealth(): Promise<HealthResponse> {
   const url = `${getApiBaseUrl()}${API_BASE_PATH}/health`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
+  // Expo's fetch does not name its abort error "AbortError", so we track the timeout ourselves.
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, HEALTH_TIMEOUT_MS);
 
   try {
     const response = await fetch(url, { signal: controller.signal });
@@ -14,7 +19,7 @@ export async function fetchHealth(): Promise<HealthResponse> {
     }
     return healthResponseSchema.parse(await response.json());
   } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') {
+    if (timedOut) {
       throw new Error(`No answer from ${url} after ${HEALTH_TIMEOUT_MS / 1000} seconds`);
     }
     if (err instanceof TypeError) {

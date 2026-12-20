@@ -18,4 +18,14 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, 'node_modules'),
 ];
 
+// Some libraries (react-query, react-hook-form, zustand) are installed at the repo root, next to the web
+// app's React 18. Without this, they would load that copy and hooks would crash (two copies of React).
+// Force every 'react' import, from any file, to the React 19 copy that this app uses.
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === 'react' || moduleName.startsWith('react/')) {
+    return { type: 'sourceFile', filePath: require.resolve(moduleName, { paths: [projectRoot] }) };
+  }
+  return context.resolveRequest(context, moduleName, platform);
+};
+
 module.exports = config;

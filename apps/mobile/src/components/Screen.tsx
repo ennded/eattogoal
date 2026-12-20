@@ -1,0 +1,57 @@
+import type { ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors, sizes, spacing } from '../theme/tokens';
+
+interface ScreenProps {
+  children: ReactNode;
+  /** Pinned to the bottom, and lifted above the keyboard (for the main button). */
+  footer?: ReactNode;
+  /** Shown above the scrolling content (for the header). */
+  header?: ReactNode;
+}
+
+/** Safe area, 20 px side padding, keyboard-avoiding, scrollable body with a pinned footer. */
+export function Screen({ children, footer, header }: ScreenProps) {
+  return (
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        // With Android's edge-to-edge window the system no longer resizes the screen for the keyboard,
+        // so "padding" is needed on both platforms.
+        behavior="padding"
+        enabled={Platform.OS === 'android' || Platform.OS === 'ios'}
+      >
+        {header ? <View style={styles.header}>{header}</View> : null}
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+        {footer ? <View style={styles.footer}>{footer}</View> : null}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.page },
+  flex: { flex: 1 },
+  header: { paddingHorizontal: sizes.screenPadding, paddingTop: spacing.md },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: sizes.screenPadding,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.md,
+    gap: spacing.xl,
+  },
+  footer: {
+    paddingHorizontal: sizes.screenPadding,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+  },
+});
