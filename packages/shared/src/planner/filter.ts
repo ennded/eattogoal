@@ -1,6 +1,6 @@
 import { DIET_TYPE_RANK, type MealType } from '../schemas/enums.js';
 import type { MealSplit } from '../nutrition/mealSplit.js';
-import type { PlannerProfile, PlannerRecipe } from './types.js';
+import type { PlannerProfile, PlannerRecipe, RecipeDislike } from './types.js';
 
 /** A disliked recipe stays out for this many days. After that it may come back. */
 export const DISLIKE_COOLDOWN_DAYS = 42;
@@ -16,6 +16,8 @@ export interface FilterOptions {
   slotCalorieShare: number;
   /** Portion multiplier used to check the cost. Default 1. */
   portion?: number;
+  /** Skip ONLY the budget rule. Used as a fallback when nothing fits the budget. All other rules stay on. */
+  ignoreBudget?: boolean;
 }
 
 /** This slot's share of the day's calories, taken from `mealSplit`. */
@@ -40,7 +42,8 @@ export type RejectReason =
   | 'recent_dislike'
   | 'over_budget';
 
-function dietFits(recipe: PlannerRecipe, profile: PlannerProfile): boolean {
+/** True when a recipe (or side) of this diet type fits the user diet. Jain needs jainSafe and no egg or meat. */
+export function dietFits(recipe: Pick<PlannerRecipe, 'dietType' | 'jainSafe'>, profile: Pick<PlannerProfile, 'dietType'>): boolean {
   switch (profile.dietType) {
     case 'jain':
       // Jain-safe recipes only, and never egg or meat.
@@ -56,13 +59,14 @@ function dietFits(recipe: PlannerRecipe, profile: PlannerProfile): boolean {
   }
 }
 
+/** A dislike still counts for 42 days. A dislike exactly 42 days old is over. */
+export function isDislikeActive(dislike: RecipeDislike, now: Date): boolean {
+  const ageDays = (now.getTime() - new Date(dislike.dislikedAt).getTime()) / MS_PER_DAY;
+  return ageDays < DISLIKE_COOLDOWN_DAYS;
+}
+
 function dislikedRecently(recipeId: string, profile: PlannerProfile, now: Date): boolean {
-  return profile.dislikes.some((d) => {
-    if (d.recipeId !== recipeId) return false;
-    const ageDays = (now.getTime() - new Date(d.dislikedAt).getTime()) / MS_PER_DAY;
-    // Less than 42 days old: still excluded. A dislike exactly 42 days old is over.
-    return ageDays < DISLIKE_COOLDOWN_DAYS;
-  });
+  return profile.dislikes.some((d) => d.recipeId === recipeId && isDislikeActive(d, now));
 }
 
 /** The first hard rule this recipe breaks, or null when it passes all of them. Handy for debugging. */
@@ -79,6 +83,7 @@ export function rejectReason(
   if (recipe.ingredients.some((i) => profile.avoidFoodIds.includes(i.foodId))) return 'avoided_ingredient';
   if (profile.neverRecipeIds.includes(recipe.id)) return 'never';
   if (dislikedRecently(recipe.id, profile, options.now)) return 'recent_dislike';
+  if (options.ignoreBudget) return null;
   const portion = options.portion ?? 1;
   if (recipe.costPerServing * portion > perMealBudget(profile, options.slotCalorieShare)) return 'over_budget';
   return null;

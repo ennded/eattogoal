@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mealSplit } from '../nutrition/mealSplit.js';
-import { filterRecipes, perMealBudget, rejectReason, slotCalorieShare, type FilterOptions } from './filter.js';
+import { dietFits, filterRecipes, isDislikeActive, perMealBudget, rejectReason, slotCalorieShare, type FilterOptions } from './filter.js';
 import type { PlannerProfile, PlannerRecipe } from './types.js';
 
 const NOW = new Date('2026-06-15T09:00:00Z');
@@ -220,5 +220,34 @@ describe('slotCalorieShare', () => {
   it('returns 0 when the split has no calories', () => {
     const zero = { calories: 0, protein: 0 };
     expect(slotCalorieShare({ breakfast: zero, lunch: zero, snack: zero, dinner: zero }, 'lunch')).toBe(0);
+  });
+});
+
+describe('filterRecipes: ignoreBudget (used only when nothing fits the budget)', () => {
+  const pricey = recipe({ costPerServing: 400 });
+  it('keeps an over-budget recipe when ignoreBudget is on', () => {
+    expect(filterRecipes([pricey], profile(), 'breakfast', options)).toHaveLength(0);
+    expect(filterRecipes([pricey], profile(), 'breakfast', { ...options, ignoreBudget: true })).toHaveLength(1);
+  });
+  it('still applies every other rule when ignoreBudget is on', () => {
+    const on = { ...options, ignoreBudget: true };
+    expect(filterRecipes([recipe({ costPerServing: 400, dietType: 'nonveg' })], profile({ dietType: 'veg' }), 'breakfast', on)).toHaveLength(0);
+    expect(filterRecipes([recipe({ costPerServing: 400, allergens: ['peanut'] })], profile({ allergens: ['peanut'] }), 'breakfast', on)).toHaveLength(0);
+    expect(filterRecipes([recipe({ costPerServing: 400, ingredients: [{ foodId: 'f-x', rawGrams: 10 }] })], profile({ avoidFoodIds: ['f-x'] }), 'breakfast', on)).toHaveLength(0);
+    expect(filterRecipes([recipe({ costPerServing: 400, id: 'nope' })], profile({ neverRecipeIds: ['nope'] }), 'breakfast', on)).toHaveLength(0);
+    expect(filterRecipes([recipe({ costPerServing: 400, status: 'draft' })], profile(), 'breakfast', on)).toHaveLength(0);
+  });
+});
+
+describe('dietFits and isDislikeActive (shared with the day builder)', () => {
+  it('dietFits follows the diet rules', () => {
+    expect(dietFits({ dietType: 'veg', jainSafe: false }, { dietType: 'veg' })).toBe(true);
+    expect(dietFits({ dietType: 'egg', jainSafe: false }, { dietType: 'veg' })).toBe(false);
+    expect(dietFits({ dietType: 'veg', jainSafe: false }, { dietType: 'jain' })).toBe(false);
+    expect(dietFits({ dietType: 'veg', jainSafe: true }, { dietType: 'jain' })).toBe(true);
+  });
+  it('isDislikeActive: 41 days is active, 42 days is over', () => {
+    expect(isDislikeActive({ recipeId: 'r', dislikedAt: daysAgo(41) }, NOW)).toBe(true);
+    expect(isDislikeActive({ recipeId: 'r', dislikedAt: daysAgo(42) }, NOW)).toBe(false);
   });
 });

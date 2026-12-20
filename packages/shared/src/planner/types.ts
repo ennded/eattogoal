@@ -19,6 +19,8 @@ export interface PlannerRecipe {
   allergens: Allergen[];
   /** Rupees for one serving (one person's portion, portion 1). */
   costPerServing: number;
+  /** How one serving is measured at home, for example 2 rotis or 1 katori. The API fills it from the PortionMeasure. */
+  serving?: { unit: string; quantity: number };
   /** Per serving. */
   nutrition: { kcal: number; protein: number; carbs: number; fat: number; fibre: number };
 }
@@ -54,3 +56,22 @@ export interface PlannerFood {
 export type FoodLookup = Record<string, PlannerFood>;
 
 export type ProteinSource = 'paneer' | 'dal' | 'egg' | 'soya' | 'chana' | 'curd' | 'other';
+
+/** A random number generator: returns a number from 0 up to (not including) 1. Pass a seeded one for repeatable results. */
+export type Rng = () => number;
+
+/** A simple protein side the planner may add to a day when protein is short (curd, eggs, roasted chana, milk). */
+export interface ProteinSide {
+  id: string;
+  name: string;
+  dietType: DietType;
+  jainSafe: boolean;
+  allergens: Allergen[];
+  /** Food ids it is made of, so "I avoid" can be checked. */
+  foodIds: string[];
+  /** Numbers for ONE serving, computed by code from the Food table. */
+  nutrition: { kcal: number; protein: number; carbs: number; fat: number };
+  costPerServing: number;
+  /** Home measure for one serving, for example "1 katori curd". */
+  homeMeasure: string;
+}

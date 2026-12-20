@@ -50,6 +50,7 @@ export async function computeRecipeComputedFields(
   const foodsById: Record<string, FoodNutritionSource> = {};
   for (const doc of foodDocs) {
     foodsById[doc._id.toString()] = {
+      name: doc.name,
       per100g: doc.per100g,
       dietType: doc.dietType,
       jainSafe: doc.jainSafe,
