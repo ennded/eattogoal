@@ -16,9 +16,14 @@ const env = loadEnv();
 
 const smsProvider = new ConsoleSmsProvider();
 const goalParser = new MockGoalParser();
-const googleVerifier = env.GOOGLE_CLIENT_ID
-  ? new RealGoogleVerifier(env.GOOGLE_CLIENT_ID)
-  : new MockGoogleVerifier();
+// Accept Google tokens for the web client ID and/or the Android client ID.
+const googleAudiences = [env.GOOGLE_CLIENT_ID, env.GOOGLE_ANDROID_CLIENT_ID].filter(
+  (id): id is string => Boolean(id),
+);
+const googleVerifier =
+  googleAudiences.length > 0
+    ? new RealGoogleVerifier(googleAudiences)
+    : new MockGoogleVerifier();
 
 if (env.NODE_ENV === 'production') {
   if (smsProvider instanceof ConsoleSmsProvider) {
@@ -28,7 +33,7 @@ if (env.NODE_ENV === 'production') {
     throw new Error('MockGoalParser cannot be used in production. Set a real GoalParser.');
   }
   if (googleVerifier instanceof MockGoogleVerifier) {
-    throw new Error('MockGoogleVerifier cannot be used in production. Set GOOGLE_CLIENT_ID.');
+    throw new Error('MockGoogleVerifier cannot be used in production. Set GOOGLE_CLIENT_ID and/or GOOGLE_ANDROID_CLIENT_ID.');
   }
 }
 
