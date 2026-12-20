@@ -3,9 +3,17 @@ import {
   activitySchema,
   addOnCardSchema,
   bodySchema,
+  budgetSchema,
+  consentsSchema,
+  foodHabitsSchema,
+  healthCheckSchema,
   mainGoalCardSchema,
   type Activity,
   type Body,
+  type Budget,
+  type Consents,
+  type FoodHabits,
+  type HealthCheck,
 } from '@eat2goal/shared';
 import { ApiError, apiRequest } from './api';
 import { syncPendingGoals } from './goalsService';
@@ -21,6 +29,16 @@ export const profileSchema = z.object({
   weightKg: z.number().nullish(),
   activityLevel: activitySchema.shape.activityLevel.nullish(),
   workoutDaysPerWeek: z.number().nullish(),
+  dietType: foodHabitsSchema.shape.dietType.nullish(),
+  allergens: z.array(z.string()).nullish(),
+  foodStyle: foodHabitsSchema.shape.foodStyle.nullish(),
+  region: foodHabitsSchema.shape.region.nullish(),
+  weeklyBudgetInr: z.number().nullish(),
+  householdSize: z.number().nullish(),
+  treatMealsPerWeek: z.number().nullish(),
+  // Only a yes/no flag from the server, never the answers themselves.
+  healthEligible: z.boolean().nullish(),
+  dataProcessingConsent: z.boolean().nullish(),
   aboutYouComplete: z.boolean().nullish(),
 });
 export type Profile = z.infer<typeof profileSchema>;
@@ -35,6 +53,32 @@ export function saveActivity(activity: Activity): Promise<Profile> {
   return apiRequest('/profile/activity', profileSchema, { method: 'PUT', body: activitySchema.parse(activity) });
 }
 
+/** PUT /profile/food-habits. */
+export function saveFoodHabits(values: FoodHabits): Promise<Profile> {
+  return apiRequest('/profile/food-habits', profileSchema, { method: 'PUT', body: foodHabitsSchema.parse(values) });
+}
+
+/** PUT /profile/budget. */
+export function saveBudget(values: Budget): Promise<Profile> {
+  return apiRequest('/profile/budget', profileSchema, { method: 'PUT', body: budgetSchema.parse(values) });
+}
+
+const healthResultSchema = z.object({ eligible: z.boolean(), doctorMessage: z.boolean() });
+export type HealthResult = z.infer<typeof healthResultSchema>;
+
+/** POST /profile/health-check. The answers are sent once and never kept on the phone. */
+export function submitHealthCheck(answers: HealthCheck): Promise<HealthResult> {
+  return apiRequest('/profile/health-check', healthResultSchema, {
+    method: 'POST',
+    body: healthCheckSchema.parse(answers),
+  });
+}
+
+/** PUT /profile/consents. */
+export function saveConsents(values: Consents): Promise<Profile> {
+  return apiRequest('/profile/consents', profileSchema, { method: 'PUT', body: consentsSchema.parse(values) });
+}
+
 /** GET /profile. Returns null when the user has no profile yet (the API answers 404). */
 export async function fetchProfile(): Promise<Profile | null> {
   try {
@@ -45,17 +89,32 @@ export async function fetchProfile(): Promise<Profile | null> {
   }
 }
 
-export type Destination = '/goals' | '/about-you/body' | '/about-you/activity' | '/home';
+export type Destination =
+  | '/goals'
+  | '/about-you/body'
+  | '/about-you/activity'
+  | '/about-you/food'
+  | '/about-you/budget'
+  | '/about-you/health-check'
+  | '/about-you/doctor'
+  | '/about-you/consents'
+  | '/home';
 
-/** Where a signed-in user should be, decided from what the server has saved. */
+/** Where a signed-in user should be: the first missing step, then the doctor screen, then Home. */
 export function destinationFor(profile: Profile | null): Destination {
   if (!profile) return '/goals';
   const bodyDone =
     profile.age != null && profile.sex != null && profile.heightCm != null && profile.weightKg != null;
   if (!bodyDone) return '/about-you/body';
   if (profile.activityLevel == null || profile.workoutDaysPerWeek == null) return '/about-you/activity';
-  // TEMPORARY (4b-1): Food, Budget, Health check and Consents are not built yet, so a user who has saved
-  // body and activity goes to Home. 4b-2 replaces this with the real rule (`aboutYouComplete`, doctor screen).
+  if (profile.dietType == null || profile.foodStyle == null || profile.region == null) return '/about-you/food';
+  if (profile.weeklyBudgetInr == null || profile.householdSize == null || profile.treatMealsPerWeek == null) {
+    return '/about-you/budget';
+  }
+  if (profile.healthEligible == null) return '/about-you/health-check';
+  if (profile.healthEligible === false) return '/about-you/doctor';
+  if (!profile.aboutYouComplete) return '/about-you/consents';
+  // Targets come in 4c; until then a finished user rests on Home.
   return '/home';
 }
 

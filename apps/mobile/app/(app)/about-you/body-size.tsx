@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -13,12 +13,48 @@ import { Screen } from '../../../src/components/Screen';
 import { SliderField } from '../../../src/components/SliderField';
 import { saveBody } from '../../../src/lib/profileService';
 import { useProfileDraftStore } from '../../../src/stores/profileDraftStore';
-import { text } from '../../../src/theme/tokens';
+import { colors, fontFamily, text } from '../../../src/theme/tokens';
 
 const sizeSchema = z.object({ heightCm: bodySchema.shape.heightCm, weightKg: bodySchema.shape.weightKg });
 type Size = z.infer<typeof sizeSchema>;
 
+const CM_PER_INCH = 2.54;
+type HeightUnit = 'cm' | 'ft';
+/** 5 ft 7 in, from a whole number of inches. */
+export const formatFeetInches = (inches: number) => `${Math.floor(inches / 12)} ft ${inches % 12} in`;
+
+/** Small cm | ft switch shown next to the Height title. */
+function UnitSwitch({ unit, onChange }: { unit: HeightUnit; onChange: (unit: HeightUnit) => void }) {
+  return (
+    <View style={switchStyles.row} accessibilityRole="radiogroup">
+      {(['cm', 'ft'] as const).map((u) => (
+        <Pressable
+          key={u}
+          testID={`unit-${u}`}
+          accessibilityRole="radio"
+          accessibilityLabel={u === 'cm' ? 'Centimetres' : 'Feet and inches'}
+          accessibilityState={{ selected: unit === u }}
+          hitSlop={{ top: 8, bottom: 8 }}
+          onPress={() => onChange(u)}
+          style={[switchStyles.pill, unit === u && switchStyles.pillOn]}
+        >
+          <Text style={[switchStyles.text, { color: unit === u ? colors.white : colors.ink }]}>{u}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const switchStyles = StyleSheet.create({
+  row: { flexDirection: 'row', borderRadius: 999, borderWidth: 1, borderColor: colors.line, padding: 2 },
+  pill: { minWidth: 36, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  pillOn: { backgroundColor: colors.primary },
+  text: { fontFamily: fontFamily.semibold, fontSize: 13 },
+});
+
 export default function BodySizeScreen() {
+  // Height is always saved in cm. The feet and inches view is only a different way to set and read it.
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>('cm');
   const router = useRouter();
   const draft = useProfileDraftStore((s) => s.body);
   const setBody = useProfileDraftStore((s) => s.setBody);
@@ -71,19 +107,41 @@ export default function BodySizeScreen() {
         <Controller
           control={control}
           name="heightCm"
-          render={({ field: { value, onChange } }) => (
-            <SliderField
-              title="Height"
-              ariaLabel="Height (cm)"
-              unit="cm"
-              value={value}
-              min={100}
-              max={250}
-              minLabel="100 cm"
-              maxLabel="250 cm"
-              onChange={onChange}
-            />
-          )}
+          render={({ field: { value, onChange } }) =>
+            heightUnit === 'cm' ? (
+              <SliderField
+                title="Height"
+                titleRight={<UnitSwitch unit={heightUnit} onChange={setHeightUnit} />}
+                ariaLabel="Height (cm)"
+                unit="cm"
+                value={value}
+                min={100}
+                max={250}
+                minLabel="100 cm"
+                maxLabel="250 cm"
+                fineButtons
+                startAt={165}
+                onChange={onChange}
+              />
+            ) : (
+              <SliderField
+                title="Height"
+                titleRight={<UnitSwitch unit={heightUnit} onChange={setHeightUnit} />}
+                ariaLabel="Height (ft)"
+                unit=""
+                // The slider works in whole inches; the saved value stays in cm.
+                value={typeof value === 'number' ? Math.round(value / CM_PER_INCH) : undefined}
+                min={40}
+                max={98}
+                minLabel="3 ft 4 in"
+                maxLabel="8 ft 2 in"
+                formatValue={formatFeetInches}
+                fineButtons
+                startAt={65}
+                onChange={(inches) => onChange(Math.round(inches * CM_PER_INCH))}
+              />
+            )
+          }
         />
         {errors.heightCm ? <Text style={text.error}>Move the slider to set your height</Text> : null}
       </View>
@@ -102,6 +160,8 @@ export default function BodySizeScreen() {
               max={300}
               minLabel="20 kg"
               maxLabel="300 kg"
+              fineButtons
+              startAt={60}
               onChange={onChange}
             />
           )}

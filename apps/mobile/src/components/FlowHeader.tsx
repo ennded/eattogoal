@@ -42,7 +42,9 @@ export function FlowHeader({ title, onBack, progress }: FlowHeaderProps) {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: 12 },
+  // In development, Expo Go draws its own round tools button at the top right, over our header.
+  // Extra space keeps it off the progress bar. It does not exist in a release build.
+  wrapper: { gap: __DEV__ ? 44 : 12 },
   track: { height: 4, borderRadius: 4, backgroundColor: colors.line },
   fill: { height: 4, borderRadius: 4, backgroundColor: colors.primary },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

@@ -31,6 +31,8 @@ export function Screen({ children, footer, header, gap, paddingTop }: ScreenProp
           style={styles.flex}
           contentContainerStyle={[styles.content, gap !== undefined && { gap }, paddingTop !== undefined && { paddingTop }]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}
         >
           {children}
@@ -44,12 +46,13 @@ export function Screen({ children, footer, header, gap, paddingTop }: ScreenProp
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.page },
   flex: { flex: 1 },
-  header: { paddingHorizontal: sizes.screenPadding, paddingTop: spacing.md },
+  header: { paddingHorizontal: sizes.screenPadding, paddingTop: spacing.md, paddingBottom: spacing.xs },
   content: {
     flexGrow: 1,
     paddingHorizontal: sizes.screenPadding,
     paddingTop: spacing.xl,
-    paddingBottom: spacing.md,
+    // Room under the last item, so it never sits tight against the pinned button.
+    paddingBottom: spacing.xl,
     gap: spacing.xl,
   },
   footer: {

@@ -30,6 +30,16 @@ export function profileBody(overrides: Record<string, unknown> = {}) {
     weightKg: 70,
     activityLevel: 'active',
     workoutDaysPerWeek: 3,
+    dietType: 'veg',
+    allergens: [],
+    foodStyle: 'home',
+    region: 'pan_indian',
+    weeklyBudgetInr: 3000,
+    householdSize: 2,
+    treatMealsPerWeek: 1,
+    healthEligible: true,
+    dataProcessingConsent: true,
+    aboutYouComplete: true,
     ...overrides,
   };
 }
