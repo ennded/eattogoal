@@ -38,8 +38,7 @@ export default function ActivityScreen() {
     mutationFn: (activity: Activity) => saveActivity(activity),
     onSuccess: (_profile, activity) => {
       setActivity(activity);
-      // Food, Budget, Health check and Consents come in 4b-2. For now Home decides what is next.
-      router.replace('/home');
+      router.push('/about-you/food');
     },
   });
 

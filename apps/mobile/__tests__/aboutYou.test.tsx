@@ -120,6 +120,52 @@ describe('Height and weight', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('+ and - buttons set an exact height and weight, starting from a sensible value', async () => {
+    const fetchMock = setFetch(async () => jsonResponse(200, profileBody()));
+    await renderWithQuery(<BodySizeScreen />);
+
+    await fireEvent.press(screen.getByTestId('Height (cm)-plus')); // from '—' to the start value
+    expect(screen.getByTestId('Height (cm)-value')).toHaveTextContent('165 cm');
+    await fireEvent.press(screen.getByTestId('Height (cm)-plus'));
+    await fireEvent.press(screen.getByTestId('Height (cm)-plus'));
+    await fireEvent.press(screen.getByTestId('Height (cm)-minus'));
+    expect(screen.getByTestId('Height (cm)-value')).toHaveTextContent('166 cm');
+    await fireEvent.press(screen.getByTestId('Weight (kg)-minus')); // from '—' to the start value
+    expect(screen.getByTestId('Weight (kg)-value')).toHaveTextContent('60 kg');
+    await fireEvent.press(screen.getByTestId('Weight (kg)-plus'));
+    await fireEvent.press(screen.getByText('Continue'));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/about-you/activity'));
+    expect(JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string)).toEqual({
+      age: 27,
+      sex: 'male',
+      heightCm: 166,
+      weightKg: 61,
+    });
+  });
+
+  it('shows height in feet and inches, and still saves centimetres', async () => {
+    const fetchMock = setFetch(async () => jsonResponse(200, profileBody()));
+    await renderWithQuery(<BodySizeScreen />);
+
+    await fireEvent.press(screen.getByTestId('unit-ft'));
+    expect(screen.getByTestId('Height (ft)-value')).toHaveTextContent('—');
+    await fireEvent.press(screen.getByTestId('Height (ft)-plus')); // start value: 5 ft 5 in
+    expect(screen.getByTestId('Height (ft)-value')).toHaveTextContent('5 ft 5 in');
+    await fireEvent.press(screen.getByTestId('Height (ft)-plus'));
+    expect(screen.getByTestId('Height (ft)-value')).toHaveTextContent('5 ft 6 in');
+    await fireEvent.press(screen.getByTestId('unit-cm')); // 66 in = 167.64 cm -> 168
+    expect(screen.getByTestId('Height (cm)-value')).toHaveTextContent('168 cm');
+    await fireEvent.press(screen.getByTestId('unit-ft'));
+    await fireEvent(screen.getByTestId('Height (ft)'), 'valueChange', 70); // 5 ft 10 in
+    expect(screen.getByTestId('Height (ft)-value')).toHaveTextContent('5 ft 10 in');
+    await moveSlider('Weight (kg)', 70);
+    await fireEvent.press(screen.getByText('Continue'));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/about-you/activity'));
+    expect(JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string)).toMatchObject({ heightCm: 178, weightKg: 70 });
+  });
+
   it('saves all four answers with PUT /profile/body and goes to Activity', async () => {
     const fetchMock = setFetch(async () => jsonResponse(200, profileBody()));
     await renderWithQuery(<BodySizeScreen />);
@@ -170,7 +216,7 @@ describe('Activity', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('saves with PUT /profile/activity and goes to Home', async () => {
+  it('saves with PUT /profile/activity and goes to Food', async () => {
     const fetchMock = setFetch(async () => jsonResponse(200, profileBody()));
     await renderWithQuery(<ActivityScreen />);
 
@@ -178,7 +224,7 @@ describe('Activity', () => {
     await fireEvent.press(screen.getByTestId('days-3'));
     await fireEvent.press(screen.getByText('Continue'));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/about-you/food'));
     const [url, init] = fetchMock.mock.calls[0]! as [string, RequestInit];
     expect(url).toBe('http://10.0.2.2:4000/api/v1/profile/activity');
     expect(init.method).toBe('PUT');
@@ -193,7 +239,7 @@ describe('Activity', () => {
     await fireEvent.press(screen.getByText('No workouts'));
     await fireEvent.press(screen.getByText('Continue'));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/about-you/food'));
     expect(JSON.parse((fetchMock.mock.calls[0]![1] as RequestInit).body as string)).toEqual({
       activityLevel: 'sitting',
       workoutDaysPerWeek: 0,
@@ -267,7 +313,7 @@ describe('privacy: health answers stay in memory', () => {
     await fireEvent.press(screen.getByTestId('level-very_active'));
     await fireEvent.press(screen.getByTestId('days-5'));
     await fireEvent.press(screen.getByText('Continue'));
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/about-you/food'));
 
     expect(writtenToStorage()).not.toContain('very_active');
   });
