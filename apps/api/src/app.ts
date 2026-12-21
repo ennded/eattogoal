@@ -9,6 +9,9 @@ import { healthRouter } from './routes/health.js';
 import { adminRouter } from './routes/admin/index.js';
 import { createAuthRouter } from './routes/auth/index.js';
 import { createProfileRouter } from './routes/profile/index.js';
+import { createPantryRouter } from './routes/pantry/index.js';
+import { createPlansRouter } from './routes/plans/index.js';
+import { createRecipesRouter } from './routes/recipes/index.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
 import { requireAuth } from './middleware/requireAuth.js';
@@ -37,10 +40,12 @@ export interface AppOptions {
   healthEncryptionKey: string;
   /** NODE_ENV. Only used to decide if the dev-only devOtp may be returned. Missing means never. */
   nodeEnv?: 'development' | 'test' | 'production';
+  /** The clock of the plan routes. Only tests pass it. */
+  now?: () => Date;
 }
 
 export function createApp(opts: AppOptions): Express {
-  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, healthEncryptionKey, nodeEnv } = opts;
+  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, healthEncryptionKey, nodeEnv, now } = opts;
   const app = express();
 
   app.use(helmet());
@@ -78,6 +83,9 @@ export function createApp(opts: AppOptions): Express {
     '/api/v1/profile',
     createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey }),
   );
+  app.use('/api/v1/plans', createPlansRouter({ jwtSecret, now }));
+  app.use('/api/v1/pantry', createPantryRouter({ jwtSecret }));
+  app.use('/api/v1/recipes', createRecipesRouter({ jwtSecret }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger, isProduction));

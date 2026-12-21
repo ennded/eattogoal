@@ -40,7 +40,7 @@ jest.mock('lucide-react-native', () => {
     Icon.displayName = name;
     return Icon;
   };
-  const names = ['ArrowLeft', 'Lock', 'CheckCircle2', 'Ban', 'Check', 'Clock', 'Dumbbell', 'Egg', 'IndianRupee', 'Info', 'Salad', 'TrendingDown', 'TrendingUp', 'UtensilsCrossed'];
+  const names = ['Armchair', 'Footprints', 'Activity', 'ArrowLeft', 'Lock', 'CheckCircle2', 'Ban', 'Check', 'Clock', 'Dumbbell', 'Egg', 'IndianRupee', 'Info', 'Salad', 'TrendingDown', 'TrendingUp', 'UtensilsCrossed'];
   return Object.fromEntries(names.map((name) => [name, icon(name)]));
 });
 
@@ -48,3 +48,9 @@ jest.mock('lucide-react-native', () => {
 jest.mock('react-native-safe-area-context', () =>
   jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+
+// The native slider is replaced by a plain view that keeps its props, so tests can call onValueChange.
+jest.mock('@react-native-community/slider', () => {
+  const { View } = jest.requireActual('react-native');
+  return { __esModule: true, default: (props: object) => <View {...props} /> };
+});

@@ -11,7 +11,7 @@ import * as SpikeRoute from '../app/spike';
 import { saveRefreshToken, getRefreshToken } from '../src/lib/secureStore';
 import { useAuthStore } from '../src/stores/authStore';
 import { useGoalStore } from '../src/stores/goalStore';
-import { jsonResponse, testUser } from '../test-utils/helpers';
+import { jsonResponse, profileBody, testUser } from '../test-utils/helpers';
 
 // The real layout and the real auth gate (Stack.Protected) run here. Only the startup network
 // check, the fonts and the native splash are replaced.
@@ -60,7 +60,7 @@ describe('logout route', () => {
     await saveRefreshToken('refresh-1');
     globalThis.fetch = jest.fn(async (url: string) =>
       String(url).endsWith('/profile')
-        ? jsonResponse(200, { mainGoal: 'lose', addOns: [] })
+        ? jsonResponse(200, profileBody())
         : jsonResponse(204, null),
     ) as unknown as typeof fetch;
 
@@ -77,7 +77,7 @@ describe('logout route', () => {
 
   it('also lands on Goals when the session ends by itself (for example an expired refresh token)', async () => {
     useAuthStore.getState().setSession('access-1', testUser);
-    globalThis.fetch = jest.fn(async () => jsonResponse(200, { mainGoal: 'lose', addOns: [] })) as unknown as typeof fetch;
+    globalThis.fetch = jest.fn(async () => jsonResponse(200, profileBody())) as unknown as typeof fetch;
 
     await renderRouter(routes, { initialUrl: '/home' });
     expect(await screen.findByText("You're logged in")).toBeTruthy();

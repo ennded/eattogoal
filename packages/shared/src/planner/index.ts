@@ -1,0 +1,34 @@
+export {
+  filterRecipes,
+  rejectReason,
+  perMealBudget,
+  slotCalorieShare,
+  dietFits,
+  sideFits,
+  isDislikeActive,
+  DISLIKE_COOLDOWN_DAYS,
+  BUDGET_SLACK,
+} from './filter.js';
+export type { FilterOptions, RejectReason } from './filter.js';
+export { mainProteinSource, proteinSourceOfFood } from './proteinSource.js';
+export { scoreRecipe, averageCostPerServing, proteinPer100Kcal, SCORE_WEIGHTS } from './score.js';
+export type { ScoreContext, ScoreResult, ScoreReason, PantryStock, MealEaten } from './score.js';
+export { createRng, pickWeighted } from './rng.js';
+export { fitPortion, formatQuantity, MIN_PORTION, MAX_PORTION } from './portion.js';
+export type { FittedPortion } from './portion.js';
+export { buildDay, SLOTS, TOP_CHOICES, MAX_RETRIES, MAX_SIDES, BUDGET_WARNING } from './buildDay.js';
+export type { DayContext, BuiltDay, PlannedMealItem, DayTotals } from './buildDay.js';
+export { swapMeal, findOutdatedMeals, MAX_SWAP_TRIES } from './swapMeal.js';
+export type { PlanContext, MealRef, SwapResult } from './swapMeal.js';
+export { buildWeek, summarizeWeek, isNumberWarning, WEEK_DAYS, NEW_MEAL_SHARE, MAX_TREATS_PER_DAY, WEEKDAY_NAMES, VARIETY_WARNING } from './buildWeek.js';
+export type { WeekContext, WeekPin, WeekMeal, WeekDay, WeekAverages, WeekSummary, BuiltWeek } from './buildWeek.js';
+export type {
+  PlannerRecipe,
+  PlannerProfile,
+  RecipeDislike,
+  PlannerFood,
+  FoodLookup,
+  ProteinSource,
+  ProteinSide,
+  Rng,
+} from './types.js';

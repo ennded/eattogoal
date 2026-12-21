@@ -4,14 +4,15 @@ import { ApiError } from '../../middleware/errorHandler.js';
 import { FoodModel } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
 import { PortionMeasureModel } from '../../models/PortionMeasure.js';
-import type { RecipeDocument } from '../../models/Recipe.js';
+import type { Types } from 'mongoose';
+import { RecipeModel, type RecipeDocument } from '../../models/Recipe.js';
 
 /**
  * Looks up a GroceryItem that lists each ingredient's food, so a recipe's cost can be
  * estimated even though recipes only reference raw Foods, not purchasable GroceryItems.
  * An ingredient with no matching grocery item contributes 0 to the cost.
  */
-async function computeCostPerServing(ingredients: RecipeIngredient[]): Promise<number> {
+export async function computeCostPerServing(ingredients: RecipeIngredient[]): Promise<number> {
   const foodIds = ingredients.map((ingredient) => ingredient.foodId);
   const groceryItems = await GroceryItemModel.find({ foodIds: { $in: foodIds } });
 
@@ -50,6 +51,7 @@ export async function computeRecipeComputedFields(
   const foodsById: Record<string, FoodNutritionSource> = {};
   for (const doc of foodDocs) {
     foodsById[doc._id.toString()] = {
+      name: doc.name,
       per100g: doc.per100g,
       dietType: doc.dietType,
       jainSafe: doc.jainSafe,
@@ -87,4 +89,37 @@ export async function computeRecipeComputedFields(
     allergens: nutrition.allergens,
     costPerServing,
   };
+}
+
+/**
+ * Computes nutrition, diet, allergens and cost again for every recipe that uses this food.
+ * A recipe that points to a deleted food or measure cannot be computed: it is left as it was and returned in `skipped`.
+ */
+export async function recomputeRecipesUsingFood(foodId: Types.ObjectId): Promise<{ updated: number; skipped: string[] }> {
+  const recipes = await RecipeModel.find({ 'ingredients.foodId': foodId }).lean();
+  const skipped: string[] = [];
+  for (const recipe of recipes) {
+    try {
+      const computed = await computeRecipeComputedFields(
+        recipe.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })),
+        recipe.servingMeasure.portionMeasureId.toString(),
+      );
+      await RecipeModel.updateOne({ _id: recipe._id }, { $set: { computed } });
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      skipped.push(recipe._id.toString());
+    }
+  }
+  return { updated: recipes.length - skipped.length, skipped };
+}
+
+/** Computes costPerServing again for every recipe that uses one of these foods. Nothing else in the recipe changes. */
+export async function recomputeRecipeCosts(foodIds: Types.ObjectId[]): Promise<void> {
+  const recipes = await RecipeModel.find({ 'ingredients.foodId': { $in: foodIds } }).select('ingredients').lean();
+  for (const recipe of recipes) {
+    const costPerServing = await computeCostPerServing(
+      recipe.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })),
+    );
+    await RecipeModel.updateOne({ _id: recipe._id }, { $set: { 'computed.costPerServing': costPerServing } });
+  }
 }

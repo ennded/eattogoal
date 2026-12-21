@@ -1,0 +1,84 @@
+import { Types, type HydratedDocument } from 'mongoose';
+import type { WeekDay } from '@eat2goal/shared';
+import type { MealPlanDocument, PlanDayDocument, PlanDayTotals, PlanMealDocument } from '../../models/MealPlan.js';
+import { dayText, parseDay } from '../../services/planner/planDates.js';
+
+/** Planner day -> database day. A recipe keeps its id in recipeId, a protein side in foodId. */
+export function toDayDocument(day: WeekDay): PlanDayDocument {
+  return {
+    ...day,
+    date: parseDay(day.date),
+    meals: day.meals.map(({ recipeId, ...meal }) => ({
+      ...meal,
+      ...(meal.kind === 'recipe' ? { recipeId: new Types.ObjectId(recipeId!) } : {}),
+      ...(meal.kind === 'side' ? { foodId: new Types.ObjectId(recipeId!) } : {}),
+    })),
+  };
+}
+
+const plainTotals = ({ kcal, protein, carbs, fat, costInr }: PlanDayTotals): PlanDayTotals => ({ kcal, protein, carbs, fat, costInr });
+
+/** The fields of a meal that are the same in the planner, the database and the response. */
+const plainMeal = (meal: PlanMealDocument) => ({
+  slot: meal.slot,
+  kind: meal.kind,
+  name: meal.name,
+  portion: meal.portion,
+  homeMeasure: meal.homeMeasure,
+  kcal: meal.kcal,
+  protein: meal.protein,
+  carbs: meal.carbs,
+  fat: meal.fat,
+  costInr: meal.costInr,
+  isNewRecipe: meal.isNewRecipe,
+  isTreat: meal.isTreat,
+  isPinned: meal.isPinned,
+});
+
+/** Database days -> planner days. */
+export function toWeekDays(plan: MealPlanDocument): WeekDay[] {
+  return plan.days.map((day) => ({
+    date: dayText(day.date),
+    weekday: day.weekday,
+    meals: day.meals.map((meal) => ({ ...plainMeal(meal), recipeId: (meal.recipeId ?? meal.foodId)?.toString() ?? null })),
+    totals: plainTotals(day.totals),
+    treatKcal: day.treatKcal,
+    proteinMet: day.proteinMet,
+    checkPassed: day.checkPassed,
+    failedRules: [...day.failedRules],
+    warnings: [...day.warnings],
+    reasons: [...day.reasons],
+  }));
+}
+
+/** What the user sees. The seed, the scoring notes (reasons) and the swap list stay on the server. */
+export function toPlanDto(plan: HydratedDocument<MealPlanDocument>) {
+  const { averages, estimatedGroceryCostInr, newMealCount, treatCount } = plan.summary;
+  return {
+    id: plan._id.toString(),
+    weekStart: dayText(plan.weekStart),
+    status: plan.status,
+    approvedAt: plan.approvedAt?.toISOString() ?? null,
+    warnings: [...plan.warnings],
+    summary: {
+      averages: { ...plainTotals(averages), treatKcal: averages.treatKcal },
+      estimatedGroceryCostInr,
+      newMealCount,
+      treatCount,
+    },
+    days: plan.days.map((day) => ({
+      date: dayText(day.date),
+      weekday: day.weekday,
+      meals: day.meals.map((meal) => ({
+        ...plainMeal(meal),
+        recipeId: meal.recipeId?.toString() ?? null,
+        foodId: meal.foodId?.toString() ?? null,
+      })),
+      totals: plainTotals(day.totals),
+      treatKcal: day.treatKcal,
+      proteinMet: day.proteinMet,
+      checkPassed: day.checkPassed,
+      warnings: [...day.warnings],
+    })),
+  };
+}

@@ -11,8 +11,12 @@ import {
   isEligible,
   calculateTargets,
   mealSplit,
+  savePinnedMealsRequestSchema,
+  saveAvoidFoodsRequestSchema,
 } from '@eat2goal/shared';
+import { FoodModel } from '../../models/Food.js';
 import { ProfileModel } from '../../models/Profile.js';
+import { RecipeModel } from '../../models/Recipe.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import type { GoalParser } from '../../services/goal/GoalParser.js';
@@ -294,6 +298,54 @@ export function createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey
     }
   });
 
+  // PUT /profile/pinned-meals: replaces the whole list
+  router.put('/pinned-meals', auth, async (req: Request, res: Response, next) => {
+    try {
+      const { pinnedMeals } = parseBody(savePinnedMealsRequestSchema, req.body);
+
+      const recipes = await RecipeModel.find({ _id: { $in: pinnedMeals.map((p) => p.recipeId) }, status: 'approved' })
+        .select('mealTypes')
+        .lean();
+      const slotsById = new Map(recipes.map((r) => [r._id.toString(), r.mealTypes]));
+      for (const pin of pinnedMeals) {
+        const slots = slotsById.get(pin.recipeId.toLowerCase());
+        if (!slots) throw new ApiError(400, 'UNKNOWN_RECIPE', `Unknown recipe "${pin.recipeId}"`);
+        if (!slots.includes(pin.slot)) throw new ApiError(400, 'WRONG_SLOT', `Recipe "${pin.recipeId}" is not a ${pin.slot} recipe`);
+      }
+
+      const profile = await ProfileModel.findOneAndUpdate(
+        { userId: req.user!.sub },
+        { $set: { pinnedMeals } },
+        { returnDocument: 'after' },
+      );
+      if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
+      res.json(toProfileDto(profile));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /profile/avoid-foods: replaces the whole "I avoid" list
+  router.put('/avoid-foods', auth, async (req: Request, res: Response, next) => {
+    try {
+      const { avoidFoodIds } = parseBody(saveAvoidFoodsRequestSchema, req.body);
+
+      if ((await FoodModel.countDocuments({ _id: { $in: avoidFoodIds } })) !== avoidFoodIds.length) {
+        throw new ApiError(400, 'UNKNOWN_FOOD', 'The list has a food that does not exist');
+      }
+
+      const profile = await ProfileModel.findOneAndUpdate(
+        { userId: req.user!.sub },
+        { $set: { avoidFoodIds } },
+        { returnDocument: 'after' },
+      );
+      if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
+      res.json(toProfileDto(profile));
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // GET /profile
   router.get('/', auth, async (req: Request, res: Response, next) => {
     try {
@@ -334,6 +386,8 @@ function toProfileDto(p: {
   healthEligible?: boolean;
   dataProcessingConsent?: boolean;
   aboutYouComplete?: boolean;
+  pinnedMeals?: { recipeId: { toString(): string }; weekday: number; slot: string }[];
+  avoidFoodIds?: { toString(): string }[];
   targets?: {
     calcVersion: string;
     calories: number;
@@ -367,6 +421,8 @@ function toProfileDto(p: {
     healthEligible: p.healthEligible,
     dataProcessingConsent: p.dataProcessingConsent,
     aboutYouComplete: p.aboutYouComplete,
+    pinnedMeals: (p.pinnedMeals ?? []).map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
+    avoidFoodIds: (p.avoidFoodIds ?? []).map((id) => id.toString()),
     targets: p.targets,
   };
 }

@@ -1,0 +1,226 @@
+import { Schema, model, Types } from 'mongoose';
+import type { MealType, PlanMealKind, PlanStatus } from '@eat2goal/shared';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SLOTS: MealType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+
+export interface PlanMealDocument {
+  slot: MealType;
+  kind: PlanMealKind;
+  /** Set for kind "recipe" only. */
+  recipeId?: Types.ObjectId;
+  /** Set for kind "side" only (the Food a protein side is built from). */
+  foodId?: Types.ObjectId;
+  name: string;
+  portion: number;
+  homeMeasure: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  costInr: number;
+  isNewRecipe: boolean;
+  isTreat: boolean;
+  isPinned: boolean;
+}
+
+export interface PlanDayTotals {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  costInr: number;
+}
+
+export interface PlanDayDocument {
+  /** UTC midnight of the day. */
+  date: Date;
+  /** 0 = Monday ... 6 = Sunday */
+  weekday: number;
+  meals: PlanMealDocument[];
+  totals: PlanDayTotals;
+  treatKcal: number;
+  proteinMet: boolean;
+  checkPassed: boolean;
+  failedRules: string[];
+  warnings: string[];
+  reasons: string[];
+}
+
+/** What the approved week needs for the whole household. */
+export interface PlanGrocery {
+  householdSize: number;
+  /** One row for each food, in raw grams. */
+  needs: { foodId: Types.ObjectId; name: string; rawGrams: number }[];
+}
+
+export interface MealPlanDocument {
+  userId: Types.ObjectId;
+  /** UTC midnight of the first day of the plan. */
+  weekStart: Date;
+  /** The random seed the plan was built with, so it can be rebuilt. */
+  seed: number;
+  status: PlanStatus;
+  approvedAt?: Date;
+  warnings: string[];
+  summary: {
+    averages: PlanDayTotals & { treatKcal: number };
+    estimatedGroceryCostInr: number;
+    newMealCount: number;
+    treatCount: number;
+  };
+  days: PlanDayDocument[];
+  /** Recipes the user swapped away from this plan. They count as "skipped" when scoring. */
+  swappedAway: { date: Date; slot: MealType; recipeId: Types.ObjectId }[];
+  /** Saved on approval. Missing on drafts, and on plans that were approved before the grocery list existed. */
+  grocery?: PlanGrocery;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const num = { type: Number, required: true } as const;
+
+const mealSchema = new Schema<PlanMealDocument>(
+  {
+    slot: { type: String, enum: SLOTS, required: true },
+    kind: { type: String, enum: ['recipe', 'side', 'treat'], required: true },
+    recipeId: { type: Schema.Types.ObjectId, ref: 'Recipe' },
+    foodId: { type: Schema.Types.ObjectId, ref: 'Food' },
+    name: { type: String, required: true, trim: true },
+    portion: num,
+    homeMeasure: { type: String, required: true },
+    kcal: num,
+    protein: num,
+    carbs: num,
+    fat: num,
+    costInr: num,
+    isNewRecipe: { type: Boolean, required: true, default: false },
+    isTreat: { type: Boolean, required: true, default: false },
+    isPinned: { type: Boolean, required: true, default: false },
+  },
+  { _id: false },
+);
+
+// A meal must match its kind: a recipe has a recipeId, a side has a foodId, a treat has neither.
+mealSchema.pre('validate', function () {
+  const meal = this as unknown as PlanMealDocument & { invalidate: (path: string, message: string) => void };
+  if (meal.kind === 'recipe') {
+    if (!meal.recipeId) meal.invalidate('recipeId', 'A recipe meal needs a recipeId');
+    if (meal.foodId) meal.invalidate('foodId', 'A recipe meal cannot have a foodId');
+    if (meal.isTreat) meal.invalidate('isTreat', 'A recipe meal is not a treat');
+  } else if (meal.kind === 'side') {
+    if (!meal.foodId) meal.invalidate('foodId', 'A side meal needs a foodId');
+    if (meal.recipeId) meal.invalidate('recipeId', 'A side meal cannot have a recipeId');
+    if (meal.isTreat) meal.invalidate('isTreat', 'A side meal is not a treat');
+  } else {
+    if (meal.recipeId || meal.foodId) meal.invalidate('recipeId', 'A treat meal has no recipe or food');
+    if (!meal.isTreat) meal.invalidate('isTreat', 'A treat meal must have isTreat true');
+    if (meal.isNewRecipe || meal.isPinned) meal.invalidate('isNewRecipe', 'A treat meal is never new or pinned');
+  }
+});
+
+const totalsSchema = new Schema<PlanDayTotals>(
+  { kcal: num, protein: num, carbs: num, fat: num, costInr: num },
+  { _id: false },
+);
+
+const daySchema = new Schema<PlanDayDocument>(
+  {
+    date: { type: Date, required: true },
+    weekday: { type: Number, required: true, min: 0, max: 6, validate: Number.isInteger },
+    meals: { type: [mealSchema], default: [] },
+    totals: { type: totalsSchema, required: true },
+    treatKcal: { type: Number, required: true, default: 0 },
+    proteinMet: { type: Boolean, required: true },
+    checkPassed: { type: Boolean, required: true },
+    failedRules: { type: [String], default: [] },
+    warnings: { type: [String], default: [] },
+    reasons: { type: [String], default: [] },
+  },
+  { _id: false },
+);
+
+const grocerySchema = new Schema<PlanGrocery>(
+  {
+    householdSize: { type: Number, required: true, min: 1 },
+    needs: [
+      {
+        _id: false,
+        foodId: { type: Schema.Types.ObjectId, ref: 'Food', required: true },
+        name: { type: String, required: true },
+        rawGrams: { type: Number, required: true, min: 0 },
+      },
+    ],
+  },
+  { _id: false },
+);
+
+const mealPlanSchema = new Schema<MealPlanDocument>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    weekStart: { type: Date, required: true },
+    seed: { type: Number, required: true },
+    status: { type: String, enum: ['draft', 'approved'], required: true, default: 'draft' },
+    approvedAt: { type: Date },
+    warnings: { type: [String], default: [] },
+    summary: {
+      averages: {
+        kcal: num,
+        protein: num,
+        carbs: num,
+        fat: num,
+        costInr: num,
+        treatKcal: num,
+      },
+      estimatedGroceryCostInr: num,
+      newMealCount: num,
+      treatCount: num,
+    },
+    days: {
+      type: [daySchema],
+      required: true,
+      validate: {
+        validator: (days: PlanDayDocument[]) => days.length === 7,
+        message: 'A plan has exactly 7 days',
+      },
+    },
+    swappedAway: {
+      type: [
+        new Schema(
+          {
+            date: { type: Date, required: true },
+            slot: { type: String, enum: SLOTS, required: true },
+            recipeId: { type: Schema.Types.ObjectId, ref: 'Recipe', required: true },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    grocery: { type: grocerySchema },
+  },
+  // optimisticConcurrency: a save fails if the plan changed since it was read, so two swaps cannot overwrite each other.
+  { timestamps: true, optimisticConcurrency: true },
+);
+
+// Plan-level rules: weekStart is UTC midnight, the 7 days follow it one by one, approved plans have approvedAt.
+mealPlanSchema.pre('validate', function () {
+  const plan = this as unknown as MealPlanDocument & { invalidate: (path: string, message: string) => void };
+  const start = plan.weekStart instanceof Date ? plan.weekStart.getTime() : NaN;
+  if (!Number.isNaN(start)) {
+    if (start % DAY_MS !== 0) plan.invalidate('weekStart', 'weekStart must be UTC midnight');
+    plan.days.forEach((day, index) => {
+      if (day.date instanceof Date && day.date.getTime() !== start + index * DAY_MS) {
+        plan.invalidate(`days.${index}.date`, 'Day dates must follow weekStart one day at a time');
+      }
+    });
+  }
+  if (plan.status === 'approved' && !plan.approvedAt) plan.invalidate('approvedAt', 'An approved plan needs approvedAt');
+  if (plan.status === 'draft' && plan.approvedAt) plan.invalidate('approvedAt', 'A draft plan has no approvedAt');
+});
+
+// Newest plan of a user and week first.
+mealPlanSchema.index({ userId: 1, weekStart: -1, createdAt: -1 });
+mealPlanSchema.index({ userId: 1, status: 1 });
+
+export const MealPlanModel = model<MealPlanDocument>('MealPlan', mealPlanSchema);

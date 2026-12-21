@@ -15,7 +15,10 @@ export const foodInputSchema = z.object({
   name: z.string().min(1).max(200),
   localNames: z.array(z.string().min(1)).default([]),
   category: foodCategorySchema,
+  /** Always for 100 g of RAW food (dry rice, dry dal, uncooked meat). */
   per100g: per100gSchema,
+  /** Cooked grams from 1 g raw: 2.8 for rice, below 1 for food that shrinks. Missing: no cooked weight is known. */
+  yieldFactor: z.number().positive().max(10).optional(),
   dietType: dietTypeSchema,
   jainSafe: z.boolean().default(false),
   allergens: z.array(allergenSchema).default([]),
@@ -24,7 +27,16 @@ export const foodInputSchema = z.object({
 });
 export type FoodInput = z.infer<typeof foodInputSchema>;
 
-export const foodUpdateSchema = foodInputSchema.partial();
+/** No defaults here: a field that is not sent must stay as it is (a default would clear the allergens on every edit). */
+export const foodUpdateSchema = foodInputSchema
+  .extend({
+    localNames: foodInputSchema.shape.localNames.unwrap(),
+    jainSafe: foodInputSchema.shape.jainSafe.unwrap(),
+    allergens: foodInputSchema.shape.allergens.unwrap(),
+    source: foodInputSchema.shape.source.unwrap(),
+    verified: foodInputSchema.shape.verified.unwrap(),
+  })
+  .partial();
 export type FoodUpdate = z.infer<typeof foodUpdateSchema>;
 
 export const foodSchema = foodInputSchema.extend({

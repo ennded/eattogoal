@@ -3,6 +3,7 @@ import request from 'supertest';
 import pino from 'pino';
 import { createApp } from '../../app.js';
 import { FoodModel } from '../../models/Food.js';
+import { GroceryItemModel } from '../../models/GroceryItem.js';
 import { PortionMeasureModel } from '../../models/PortionMeasure.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { UserModel } from '../../models/User.js';
@@ -393,5 +394,155 @@ describe('admin CRUD for portion measures and grocery items', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(listResponse.status).toBe(200);
     expect(listResponse.body.total).toBe(1);
+  });
+
+  it('saves priceSource: manual by default, and accepts mock', async () => {
+    const app = buildTestApp();
+    const token = await adminToken();
+    const body = { name: 'Atta 5kg Pack', foodIds: [], packSizes: [{ label: '5kg', grams: 5000 }], shelfLifeDays: 180, pricePer100g: 5 };
+
+    const plain = await request(app).post('/api/v1/admin/grocery-items').set('Authorization', `Bearer ${token}`).send(body);
+    expect(plain.status).toBe(201);
+    expect(plain.body.priceSource).toBe('manual');
+
+    const mock = await request(app).post('/api/v1/admin/grocery-items').set('Authorization', `Bearer ${token}`).send({ ...body, name: 'Atta mock', priceSource: 'mock' });
+    expect(mock.status).toBe(201);
+    expect(mock.body.priceSource).toBe('mock');
+
+    const bad = await request(app).post('/api/v1/admin/grocery-items').set('Authorization', `Bearer ${token}`).send({ ...body, name: 'Atta bad', priceSource: 'guess' });
+    expect(bad.status).toBe(400);
+  });
+});
+
+describe('PATCH /admin/foods/:id', () => {
+  async function patchFood(id: string, body: object) {
+    return request(buildTestApp())
+      .patch(`/api/v1/admin/foods/${id}`)
+      .set('Authorization', `Bearer ${await adminToken()}`)
+      .send(body);
+  }
+
+  it('recalculates the recipes that use the food, and keeps their status and raw grams', async () => {
+    const recipe = await seedOneDraftRecipe();
+    await RecipeModel.updateOne({ _id: recipe._id }, { status: 'approved' });
+    const foodId = recipe.ingredients[0]!.foodId.toString();
+
+    const response = await patchFood(foodId, {
+      per100g: { kcal: 365, protein: 7.1, carbs: 80, fat: 0.7, fibre: 1.3 },
+      yieldFactor: 2.8,
+      allergens: ['gluten'],
+    });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ yieldFactor: 2.8, per100g: { kcal: 365 } });
+
+    const saved = await RecipeModel.findById(recipe._id);
+    expect(saved?.computed.nutrition.kcal).toBe(548); // 150 g raw x 3.65
+    expect(saved?.computed.allergens).toEqual(['gluten']);
+    expect(saved?.status).toBe('approved');
+    expect(saved?.ingredients[0]?.rawGrams).toBe(150);
+  });
+
+  it('does not touch recipes without the food', async () => {
+    const recipe = await seedOneDraftRecipe();
+    const other = await FoodModel.create({ name: 'Curd', category: 'dairy', per100g: { kcal: 60, protein: 3.5, carbs: 4.7, fat: 3.3, fibre: 0 }, dietType: 'veg' });
+    expect((await patchFood(other.id, { per100g: { kcal: 61, protein: 3.5, carbs: 4.7, fat: 3.3, fibre: 0 } })).status).toBe(200);
+    expect((await RecipeModel.findById(recipe._id))?.computed.nutrition.kcal).toBe(195);
+  });
+
+  it('keeps the fields that are not sent, such as allergens', async () => {
+    const food = await FoodModel.create({ name: 'Milk', localNames: ['Doodh'], category: 'dairy', per100g: { kcal: 61, protein: 3.2, carbs: 4.8, fat: 3.3, fibre: 0 }, dietType: 'veg', jainSafe: true, allergens: ['milk'], verified: true });
+    const response = await patchFood(food.id, { name: 'Cow Milk' });
+    expect(response.body).toMatchObject({ name: 'Cow Milk', localNames: ['Doodh'], jainSafe: true, allergens: ['milk'], verified: true });
+  });
+
+  it('still saves the food when a recipe points to a deleted measure', async () => {
+    const recipe = await seedOneDraftRecipe();
+    await PortionMeasureModel.deleteMany({});
+    const response = await patchFood(recipe.ingredients[0]!.foodId.toString(), { yieldFactor: 3 });
+    expect(response.status).toBe(200);
+    expect((await RecipeModel.findById(recipe._id))?.computed.nutrition.kcal).toBe(195);
+  });
+
+  it('rejects a yield factor of 0', async () => {
+    const recipe = await seedOneDraftRecipe();
+    expect((await patchFood(recipe.ingredients[0]!.foodId.toString(), { yieldFactor: 0 })).status).toBe(400);
+  });
+});
+
+describe('PATCH /admin/recipes/:id', () => {
+  async function patchRecipe(id: string, body: object) {
+    return request(buildTestApp())
+      .patch(`/api/v1/admin/recipes/${id}`)
+      .set('Authorization', `Bearer ${await adminToken()}`)
+      .send(body);
+  }
+
+  it('changes only the fields that were sent, and goes back to draft for review', async () => {
+    const recipe = await seedOneDraftRecipe();
+    await RecipeModel.updateOne({ _id: recipe._id }, { status: 'approved', tags: ['quick', 'sample'] });
+    const before = (await RecipeModel.findById(recipe._id))!.toObject();
+
+    const response = await patchRecipe(recipe.id, { name: 'Steamed Rice' });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ name: 'Steamed Rice', tags: ['quick', 'sample'], status: 'draft' });
+
+    const after = (await RecipeModel.findById(recipe._id))!.toObject();
+    for (const field of ['tags', 'ingredients', 'mealTypes', 'regions', 'styles', 'servingMeasure'] as const) {
+      expect(after[field], field).toEqual(before[field]);
+    }
+  });
+
+  it('still changes or clears the tags when they are sent', async () => {
+    const recipe = await seedOneDraftRecipe();
+    expect((await patchRecipe(recipe.id, { tags: ['new'] })).body.tags).toEqual(['new']);
+    expect((await patchRecipe(recipe.id, { tags: [] })).body.tags).toEqual([]);
+  });
+});
+
+describe('PATCH /admin/grocery-items/:id', () => {
+  async function patchItem(id: string, body: object) {
+    return request(buildTestApp())
+      .patch(`/api/v1/admin/grocery-items/${id}`)
+      .set('Authorization', `Bearer ${await adminToken()}`)
+      .send(body);
+  }
+  const costOf = async (id: unknown) => (await RecipeModel.findById(id))!.computed.costPerServing;
+
+  async function seedPrices() {
+    const recipe = await seedOneDraftRecipe(); // 150 g rice
+    const rice = recipe.ingredients[0]!.foodId;
+    const curd = await FoodModel.create({ name: 'Curd', category: 'dairy', per100g: { kcal: 60, protein: 3.5, carbs: 4.7, fat: 3.3, fibre: 0 }, dietType: 'veg' });
+    const pack = { packSizes: [{ label: '1kg', grams: 1000 }], shelfLifeDays: 30, priceSource: 'mock' as const };
+    const riceItem = await GroceryItemModel.create({ ...pack, name: 'Rice pack', foodIds: [rice], pricePer100g: 6 });
+    await GroceryItemModel.create({ ...pack, name: 'Curd pack', foodIds: [curd._id], pricePer100g: 7 });
+    const base = recipe.toObject();
+    const make = (name: string, ingredients: object[], cost: number) =>
+      RecipeModel.create({ ...base, _id: undefined, name, ingredients, status: 'approved', computed: { ...base.computed, costPerServing: cost } });
+    const curdRice = await make('Curd Rice', [{ foodId: rice, rawGrams: 100 }, { foodId: curd._id, rawGrams: 200 }], 20);
+    const plainCurd = await make('Plain Curd', [{ foodId: curd._id, rawGrams: 100 }], 7);
+    return { recipe, riceItem, rice, curd, curdRice, plainCurd };
+  }
+
+  it('a new price recalculates the cost of every recipe that uses the food, and only the cost', async () => {
+    const { recipe, riceItem, rice, curdRice, plainCurd } = await seedPrices();
+    const response = await patchItem(riceItem.id, { pricePer100g: 10 });
+    expect(response.status).toBe(200);
+    // Fields that were not sent stay
+    expect(response.body).toMatchObject({ pricePer100g: 10, foodIds: [rice.toString()], priceSource: 'mock', name: 'Rice pack' });
+
+    expect(await costOf(recipe._id)).toBe(15); // 150 g x 10
+    expect(await costOf(curdRice._id)).toBe(24); // 100 g x 10 + 200 g x 7
+    expect(await costOf(plainCurd._id)).toBe(7);
+
+    const after = (await RecipeModel.findById(curdRice._id))!;
+    expect(after.status).toBe('approved');
+    expect(after.computed.nutrition.kcal).toBe(curdRice.computed.nutrition.kcal);
+  });
+
+  it('also recalculates when the item moves to another food', async () => {
+    const { recipe, riceItem, curd } = await seedPrices();
+    await patchItem(riceItem.id, { pricePer100g: 10 });
+    await patchItem(riceItem.id, { foodIds: [curd.id] });
+    expect(await costOf(recipe._id)).toBe(0); // no price for rice any more
   });
 });

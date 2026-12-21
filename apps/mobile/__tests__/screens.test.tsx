@@ -6,7 +6,7 @@ import OtpScreen from '../app/(auth)/otp';
 import HomeScreen from '../app/(app)/home';
 import { getRefreshToken, saveRefreshToken } from '../src/lib/secureStore';
 import { useAuthStore } from '../src/stores/authStore';
-import { authBody, errorBody, jsonResponse, testUser } from '../test-utils/helpers';
+import { authBody, errorBody, jsonResponse, profileBody, testUser } from '../test-utils/helpers';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -194,7 +194,7 @@ describe('HomeScreen', () => {
     useAuthStore.getState().setSession('access-1', testUser);
     await saveRefreshToken('refresh-1');
     setFetch(async (url) =>
-      url.endsWith('/profile') ? jsonResponse(200, { mainGoal: 'lose', addOns: [] }) : jsonResponse(204, null),
+      url.endsWith('/profile') ? jsonResponse(200, profileBody()) : jsonResponse(204, null),
     );
     await renderWithQuery(<HomeScreen />);
 

@@ -1,5 +1,6 @@
 import { DIET_TYPE_RANK, type Allergen, type DietType } from '../schemas/enums.js';
 import type { Per100g } from '../schemas/food.js';
+import { isJainExcludedFood } from './jainGuard.js';
 
 const DIET_TYPE_BY_RANK: DietType[] = ['vegan', 'veg', 'egg', 'nonveg'];
 
@@ -9,6 +10,8 @@ export interface RecipeIngredientInput {
 }
 
 export interface FoodNutritionSource {
+  /** The food name. Used by the Jain guard: onion, garlic, root vegetables, mushroom and honey are never Jain-safe. */
+  name: string;
   per100g: Per100g;
   dietType: DietType;
   jainSafe: boolean;
@@ -62,7 +65,8 @@ export function computeRecipeNutrition(
     fibre += food.per100g.fibre * factor;
 
     dietRank = Math.max(dietRank, DIET_TYPE_RANK[food.dietType]);
-    jainSafe = jainSafe && food.jainSafe;
+    // Both must be true: the hand-set flag AND the name guard (so a wrong flag cannot make onion Jain-safe).
+    jainSafe = jainSafe && food.jainSafe && !isJainExcludedFood(food.name);
     for (const allergen of food.allergens) {
       allergens.add(allergen);
     }

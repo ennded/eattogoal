@@ -2,7 +2,7 @@
   {
     "name": "Dal Tadka",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Toor Dal", "rawGrams": 53 },
       { "foodName": "Onion", "rawGrams": 20 },
       { "foodName": "Tomato", "rawGrams": 20 },
       { "foodName": "Ghee", "rawGrams": 5 }
@@ -44,7 +44,7 @@
   {
     "name": "Chicken Curry",
     "ingredients": [
-      { "foodName": "Chicken Breast", "rawGrams": 150 },
+      { "foodName": "Chicken Breast", "rawGrams": 205 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Mustard Oil", "rawGrams": 10 }
@@ -58,7 +58,7 @@
   {
     "name": "Chana Masala",
     "ingredients": [
-      { "foodName": "Chickpeas (Chana)", "rawGrams": 150 },
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Mustard Oil", "rawGrams": 10 }
@@ -68,5 +68,917 @@
     "styles": ["home"],
     "tags": ["chana"],
     "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Aloo Paratha with Curd",
+    "ingredients": [
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 60 },
+      { "foodName": "Potato", "rawGrams": 100 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Curd", "rawGrams": 100 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 roti", "quantity": 2 }
+  },
+  {
+    "name": "Paneer Paratha with Curd",
+    "ingredients": [
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 60 },
+      { "foodName": "Paneer", "rawGrams": 50 },
+      { "foodName": "Ghee", "rawGrams": 8 },
+      { "foodName": "Curd", "rawGrams": 100 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 roti", "quantity": 2 }
+  },
+  {
+    "name": "Palak Paratha with Curd",
+    "ingredients": [
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 70 },
+      { "foodName": "Spinach", "rawGrams": 60 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Curd", "rawGrams": 100 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 roti", "quantity": 2 }
+  },
+  {
+    "name": "Palak Paratha",
+    "ingredients": [
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 100 },
+      { "foodName": "Spinach", "rawGrams": 80 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 roti", "quantity": 2 }
+  },
+  {
+    "name": "Gobi Paratha with Curd",
+    "ingredients": [
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 60 },
+      { "foodName": "Cauliflower", "rawGrams": 100 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Curd", "rawGrams": 100 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 roti", "quantity": 2 }
+  },
+  {
+    "name": "Egg Bhurji with Roti",
+    "ingredients": [
+      { "foodName": "Egg", "rawGrams": 100 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 60 }
+    ],
+    "mealTypes": ["breakfast", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Masala Omelette with Roti",
+    "ingredients": [
+      { "foodName": "Egg", "rawGrams": 100 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 60 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Boiled Eggs, Roti and Banana",
+    "ingredients": [
+      { "foodName": "Egg", "rawGrams": 100 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 45 },
+      { "foodName": "Banana", "rawGrams": 100 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Moong Dal Chilla",
+    "ingredients": [
+      { "foodName": "Moong Dal", "rawGrams": 79 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Paneer Stuffed Moong Chilla",
+    "ingredients": [
+      { "foodName": "Moong Dal", "rawGrams": 61 },
+      { "foodName": "Paneer", "rawGrams": 60 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Banana Milk with Peanuts",
+    "ingredients": [
+      { "foodName": "Milk", "rawGrams": 250 },
+      { "foodName": "Banana", "rawGrams": 120 },
+      { "foodName": "Peanuts", "rawGrams": 25 },
+      { "foodName": "Sugar", "rawGrams": 5 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["modern"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 bowl", "quantity": 1 }
+  },
+  {
+    "name": "Banana Peanut Roti Roll",
+    "ingredients": [
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 60 },
+      { "foodName": "Banana", "rawGrams": 120 },
+      { "foodName": "Peanuts", "rawGrams": 30 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["modern"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 roti", "quantity": 2 }
+  },
+  {
+    "name": "Atta Halwa with Milk",
+    "ingredients": [
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 50 },
+      { "foodName": "Ghee", "rawGrams": 15 },
+      { "foodName": "Sugar", "rawGrams": 20 },
+      { "foodName": "Milk", "rawGrams": 200 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Paneer Bhurji with Roti",
+    "ingredients": [
+      { "foodName": "Paneer", "rawGrams": 60 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 60 }
+    ],
+    "mealTypes": ["breakfast", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Sweet Curd with Banana and Peanuts",
+    "ingredients": [
+      { "foodName": "Curd", "rawGrams": 200 },
+      { "foodName": "Banana", "rawGrams": 100 },
+      { "foodName": "Peanuts", "rawGrams": 20 },
+      { "foodName": "Sugar", "rawGrams": 8 }
+    ],
+    "mealTypes": ["breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["modern"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 bowl", "quantity": 1 }
+  },
+  {
+    "name": "Dal Khichdi with Ghee",
+    "ingredients": [
+      { "foodName": "Rice", "rawGrams": 54 },
+      { "foodName": "Moong Dal", "rawGrams": 30 },
+      { "foodName": "Ghee", "rawGrams": 10 },
+      { "foodName": "Curd", "rawGrams": 100 }
+    ],
+    "mealTypes": ["breakfast", "lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Dal Tadka with Rice",
+    "ingredients": [
+      { "foodName": "Toor Dal", "rawGrams": 53 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 20 },
+      { "foodName": "Ghee", "rawGrams": 8 },
+      { "foodName": "Rice", "rawGrams": 71 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Dal Tadka with Roti",
+    "ingredients": [
+      { "foodName": "Toor Dal", "rawGrams": 53 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 20 },
+      { "foodName": "Ghee", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Varan Bhaat",
+    "ingredients": [
+      { "foodName": "Toor Dal", "rawGrams": 53 },
+      { "foodName": "Ghee", "rawGrams": 10 },
+      { "foodName": "Rice", "rawGrams": 71 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Aamti with Rice",
+    "ingredients": [
+      { "foodName": "Toor Dal", "rawGrams": 53 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Rice", "rawGrams": 71 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Moong Dal Khichdi with Curd",
+    "ingredients": [
+      { "foodName": "Rice", "rawGrams": 54 },
+      { "foodName": "Moong Dal", "rawGrams": 30 },
+      { "foodName": "Ghee", "rawGrams": 10 },
+      { "foodName": "Curd", "rawGrams": 150 },
+      { "foodName": "Tomato", "rawGrams": 30 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Cauliflower Khichdi with Curd",
+    "ingredients": [
+      { "foodName": "Rice", "rawGrams": 54 },
+      { "foodName": "Moong Dal", "rawGrams": 30 },
+      { "foodName": "Cauliflower", "rawGrams": 100 },
+      { "foodName": "Ghee", "rawGrams": 10 },
+      { "foodName": "Curd", "rawGrams": 100 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Toor Dal Palak with Rice",
+    "ingredients": [
+      { "foodName": "Toor Dal", "rawGrams": 53 },
+      { "foodName": "Spinach", "rawGrams": 100 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Rice", "rawGrams": 71 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Toor Dal Palak with Roti",
+    "ingredients": [
+      { "foodName": "Toor Dal", "rawGrams": 53 },
+      { "foodName": "Spinach", "rawGrams": 100 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Mixed Dal with Rice",
+    "ingredients": [
+      { "foodName": "Toor Dal", "rawGrams": 28 },
+      { "foodName": "Moong Dal", "rawGrams": 24 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Rice", "rawGrams": 71 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Moong Dal with Roti",
+    "ingredients": [
+      { "foodName": "Moong Dal", "rawGrams": 61 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Tomato Dal with Roti",
+    "ingredients": [
+      { "foodName": "Toor Dal", "rawGrams": 53 },
+      { "foodName": "Tomato", "rawGrams": 60 },
+      { "foodName": "Ghee", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Chana Masala with Roti",
+    "ingredients": [
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Chana Masala with Rice",
+    "ingredients": [
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Rice", "rawGrams": 71 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Chana Usal with Poli",
+    "ingredients": [
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Jain Chana with Roti",
+    "ingredients": [
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
+      { "foodName": "Tomato", "rawGrams": 60 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Palak Paneer with Roti",
+    "ingredients": [
+      { "foodName": "Spinach", "rawGrams": 150 },
+      { "foodName": "Paneer", "rawGrams": 80 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 20 },
+      { "foodName": "Ghee", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Palak Paneer with Rice",
+    "ingredients": [
+      { "foodName": "Spinach", "rawGrams": 150 },
+      { "foodName": "Paneer", "rawGrams": 80 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 20 },
+      { "foodName": "Ghee", "rawGrams": 8 },
+      { "foodName": "Rice", "rawGrams": 71 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Jain Palak Paneer with Roti",
+    "ingredients": [
+      { "foodName": "Spinach", "rawGrams": 150 },
+      { "foodName": "Paneer", "rawGrams": 80 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Ghee", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Paneer Tomato Curry with Roti",
+    "ingredients": [
+      { "foodName": "Paneer", "rawGrams": 100 },
+      { "foodName": "Tomato", "rawGrams": 100 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Ghee", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Paneer Cauliflower Sabzi with Roti",
+    "ingredients": [
+      { "foodName": "Paneer", "rawGrams": 70 },
+      { "foodName": "Cauliflower", "rawGrams": 150 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 8 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Aloo Gobi with Roti",
+    "ingredients": [
+      { "foodName": "Potato", "rawGrams": 120 },
+      { "foodName": "Cauliflower", "rawGrams": 120 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 12 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Batata Bhaji with Poli",
+    "ingredients": [
+      { "foodName": "Potato", "rawGrams": 150 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Phulkopi Bhaji with Poli",
+    "ingredients": [
+      { "foodName": "Cauliflower", "rawGrams": 200 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Masale Bhaat",
+    "ingredients": [
+      { "foodName": "Rice", "rawGrams": 79 },
+      { "foodName": "Cauliflower", "rawGrams": 100 },
+      { "foodName": "Peanuts", "rawGrams": 20 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Potato Palak with Roti",
+    "ingredients": [
+      { "foodName": "Potato", "rawGrams": 120 },
+      { "foodName": "Spinach", "rawGrams": 100 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 20 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Curd Rice with Peanuts",
+    "ingredients": [
+      { "foodName": "Rice", "rawGrams": 89 },
+      { "foodName": "Curd", "rawGrams": 150 },
+      { "foodName": "Peanuts", "rawGrams": 20 },
+      { "foodName": "Ghee", "rawGrams": 5 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Egg Curry with Rice",
+    "ingredients": [
+      { "foodName": "Egg", "rawGrams": 150 },
+      { "foodName": "Onion", "rawGrams": 40 },
+      { "foodName": "Tomato", "rawGrams": 60 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Rice", "rawGrams": 64 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Egg Curry with Roti",
+    "ingredients": [
+      { "foodName": "Egg", "rawGrams": 150 },
+      { "foodName": "Onion", "rawGrams": 40 },
+      { "foodName": "Tomato", "rawGrams": 60 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Chicken Curry with Rice",
+    "ingredients": [
+      { "foodName": "Chicken Breast", "rawGrams": 205 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Rice", "rawGrams": 71 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Chicken Curry with Roti",
+    "ingredients": [
+      { "foodName": "Chicken Breast", "rawGrams": 205 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Chicken Palak with Rice",
+    "ingredients": [
+      { "foodName": "Chicken Breast", "rawGrams": 192 },
+      { "foodName": "Spinach", "rawGrams": 120 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Rice", "rawGrams": 64 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Chicken Potato Curry with Roti",
+    "ingredients": [
+      { "foodName": "Chicken Breast", "rawGrams": 178 },
+      { "foodName": "Potato", "rawGrams": 100 },
+      { "foodName": "Onion", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Mustard Oil", "rawGrams": 10 },
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 60 }
+    ],
+    "mealTypes": ["lunch", "dinner"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Boiled Eggs with Tomato",
+    "ingredients": [
+      { "foodName": "Egg", "rawGrams": 100 },
+      { "foodName": "Tomato", "rawGrams": 50 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Banana with Peanuts",
+    "ingredients": [
+      { "foodName": "Banana", "rawGrams": 100 },
+      { "foodName": "Peanuts", "rawGrams": 20 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Roasted Peanuts",
+    "ingredients": [
+      { "foodName": "Peanuts", "rawGrams": 30 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Chana Chaat",
+    "ingredients": [
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 43 },
+      { "foodName": "Onion", "rawGrams": 20 },
+      { "foodName": "Tomato", "rawGrams": 30 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Peanut Chana Chaat",
+    "ingredients": [
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 26 },
+      { "foodName": "Peanuts", "rawGrams": 15 },
+      { "foodName": "Tomato", "rawGrams": 30 },
+      { "foodName": "Onion", "rawGrams": 15 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Roasted Chana",
+    "ingredients": [
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 48 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Sweet Lassi",
+    "ingredients": [
+      { "foodName": "Curd", "rawGrams": 150 },
+      { "foodName": "Sugar", "rawGrams": 10 },
+      { "foodName": "Milk", "rawGrams": 50 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 cup", "quantity": 1 }
+  },
+  {
+    "name": "Grilled Paneer Cubes",
+    "ingredients": [
+      { "foodName": "Paneer", "rawGrams": 60 },
+      { "foodName": "Mustard Oil", "rawGrams": 2 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["modern"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Paneer Tomato Bowl",
+    "ingredients": [
+      { "foodName": "Paneer", "rawGrams": 50 },
+      { "foodName": "Tomato", "rawGrams": 40 },
+      { "foodName": "Mustard Oil", "rawGrams": 3 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["modern"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 bowl", "quantity": 1 }
+  },
+  {
+    "name": "Banana Milk",
+    "ingredients": [
+      { "foodName": "Milk", "rawGrams": 200 },
+      { "foodName": "Banana", "rawGrams": 80 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["modern"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 cup", "quantity": 1 }
+  },
+  {
+    "name": "Curd with Banana",
+    "ingredients": [
+      { "foodName": "Curd", "rawGrams": 150 },
+      { "foodName": "Banana", "rawGrams": 70 },
+      { "foodName": "Sugar", "rawGrams": 5 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 bowl", "quantity": 1 }
+  },
+  {
+    "name": "Warm Sweet Milk",
+    "ingredients": [
+      { "foodName": "Milk", "rawGrams": 250 },
+      { "foodName": "Sugar", "rawGrams": 5 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 cup", "quantity": 1 }
+  },
+  {
+    "name": "Egg and Banana",
+    "ingredients": [
+      { "foodName": "Egg", "rawGrams": 50 },
+      { "foodName": "Banana", "rawGrams": 100 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Atta Ladoo",
+    "ingredients": [
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 30 },
+      { "foodName": "Ghee", "rawGrams": 8 },
+      { "foodName": "Sugar", "rawGrams": 10 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["north_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Peanut Chikki",
+    "ingredients": [
+      { "foodName": "Peanuts", "rawGrams": 30 },
+      { "foodName": "Sugar", "rawGrams": 12 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["maharashtrian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 katori", "quantity": 1 }
+  },
+  {
+    "name": "Mini Moong Chilla",
+    "ingredients": [
+      { "foodName": "Moong Dal", "rawGrams": 30 },
+      { "foodName": "Tomato", "rawGrams": 20 },
+      { "foodName": "Mustard Oil", "rawGrams": 4 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 plate", "quantity": 1 }
+  },
+  {
+    "name": "Paneer Palak Roll",
+    "ingredients": [
+      { "foodName": "Wheat Flour (Atta)", "rawGrams": 30 },
+      { "foodName": "Paneer", "rawGrams": 30 },
+      { "foodName": "Spinach", "rawGrams": 30 }
+    ],
+    "mealTypes": ["snack"],
+    "regions": ["pan_indian"],
+    "styles": ["modern"],
+    "tags": [],
+    "servingMeasure": { "portionMeasureName": "1 roti", "quantity": 1 }
   }
 ]

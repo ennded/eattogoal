@@ -1,0 +1,684 @@
+import { readFile } from 'node:fs/promises';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import pino from 'pino';
+import { Types } from 'mongoose';
+import { sideFits, type ProteinSide } from '@eat2goal/shared';
+import { createApp } from '../../app.js';
+import { FoodModel } from '../../models/Food.js';
+import { GroceryItemModel } from '../../models/GroceryItem.js';
+import { MealHistoryModel } from '../../models/MealHistory.js';
+import { MealPlanModel } from '../../models/MealPlan.js';
+import { PantryModel } from '../../models/Pantry.js';
+import { ProfileModel } from '../../models/Profile.js';
+import { RecipeModel } from '../../models/Recipe.js';
+import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
+import { UserModel } from '../../models/User.js';
+import { importSampleData } from '../../seed.js';
+import { MockGoalParser } from '../../services/goal/GoalParser.js';
+import { MockGoogleVerifier } from '../../services/google/GoogleVerifier.js';
+import { loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
+import { ConsoleSmsProvider } from '../../services/sms/SmsProvider.js';
+import { startMongoMemory, stopMongoMemory } from '../../test/mongoMemory.js';
+import { signAccessToken } from '../auth/jwtUtils.js';
+
+const JWT_SECRET = 'test-jwt-secret-32-characters-long!!';
+const MONDAY = '2026-06-15';
+let clock = new Date(`${MONDAY}T06:00:00Z`);
+let app: ReturnType<typeof createApp>;
+let phone = 0;
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Json = any;
+
+// The sample recipes, foods and mock prices are loaded once. Tests only read them, or put them back.
+beforeAll(async () => {
+  await startMongoMemory();
+  const read = async (name: string) => JSON.parse(await readFile(new URL(`../../../data/${name}.json`, import.meta.url), 'utf-8')) as unknown[];
+  await importSampleData(
+    { foods: await read('foods'), portionMeasures: await read('portionMeasures'), groceryItems: await read('groceryItems'), recipes: await read('recipes') },
+    { approveRecipes: true },
+  );
+  await Promise.all([MealPlanModel.init(), MealHistoryModel.init()]);
+}, 300_000);
+afterAll(stopMongoMemory);
+
+beforeEach(() => {
+  clock = new Date(`${MONDAY}T06:00:00Z`);
+  app = createApp({
+    webOrigin: 'http://localhost:5173',
+    logger: pino({ level: 'silent' }),
+    isProduction: false,
+    jwtSecret: JWT_SECRET,
+    jwtRefreshSecret: 'test-refresh-secret-32-chars-long!!',
+    otpSecret: 'test-otp-secret-16c',
+    smsProvider: new ConsoleSmsProvider(),
+    goalParser: new MockGoalParser(),
+    googleVerifier: new MockGoogleVerifier(),
+    healthEncryptionKey: 'a'.repeat(64),
+    now: () => clock,
+  });
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await Promise.all([UserModel, ProfileModel, PantryModel, MealPlanModel, MealHistoryModel, RecipeFeedbackModel].map((m) => (m as typeof UserModel).deleteMany({})));
+});
+
+const TARGETS = { calcVersion: '1.0.0', calories: 1800, protein: 70, fat: 50, carbs: 268, bmr: 1300, tdee: 1800 };
+
+async function newUser(extra: Record<string, unknown> = {}) {
+  const user = await UserModel.create({ phone: `+91770${String(++phone).padStart(7, '0')}`, role: 'user', tokenVersion: 0 });
+  await ProfileModel.create({
+    userId: user._id, mainGoal: 'eat_healthy', addOns: [], age: 30, sex: 'female', heightCm: 160, weightKg: 60,
+    activityLevel: 'light', workoutDaysPerWeek: 2, dietType: 'veg', allergens: [], dislikes: [], foodStyle: 'home',
+    region: 'pan_indian', weeklyBudgetInr: 3000, householdSize: 1, treatMealsPerWeek: 0, healthEligible: true,
+    dataProcessingConsent: true, aboutYouComplete: true, targets: TARGETS, ...extra,
+  });
+  const token = signAccessToken(user._id.toString(), 'user', JWT_SECRET);
+  const id = user._id.toString();
+  const call = (method: 'get' | 'post' | 'put', path: string, body?: object) => {
+    const r = request(app)[method](`/api/v1${path}`).set('Authorization', `Bearer ${token}`);
+    return body ? r.send(body) : r;
+  };
+  return {
+    id,
+    call,
+    async plan(body?: object): Promise<Json> {
+      const response = await call('post', '/plans', body);
+      expect(response.status, JSON.stringify(response.body)).toBe(201);
+      return response.body;
+    },
+  };
+}
+
+const mealsOf = (plan: Json): Json[] => plan.days.flatMap((d: Json) => d.meals);
+const recipeIdsOf = (plan: Json): string[] => mealsOf(plan).filter((m) => m.kind === 'recipe').map((m) => m.recipeId);
+const mealAt = (plan: Json, day: number, slot: string): Json => plan.days[day].meals.find((m: Json) => m.slot === slot && m.kind !== 'side');
+const foodId = async (name: string) => (await FoodModel.findOne({ name }))!._id.toString();
+const expectError = (response: { status: number; body: Json }, status: number, code: string) =>
+  expect([response.status, response.body.error?.code]).toEqual([status, code]);
+
+describe('login and eligibility', () => {
+  const id = new Types.ObjectId().toString();
+  it.each([
+    ['post', '/plans'], ['get', '/plans/current'], ['post', `/plans/${id}/swap`], ['post', `/plans/${id}/approve`],
+    ['get', `/plans/${id}/grocery-list`], ['get', '/pantry'], ['put', '/pantry'],
+    ['post', `/recipes/${id}/feedback`], ['put', '/profile/pinned-meals'], ['put', '/profile/avoid-foods'],
+  ] as const)('%s %s needs a login', async (method, path) => {
+    expectError(await request(app)[method](`/api/v1${path}`), 401, 'UNAUTHORIZED');
+  });
+
+  it('an out-of-scope user gets the doctor message, also for an older plan', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    await ProfileModel.updateOne({ userId: user.id }, { healthEligible: false });
+    const tries = [
+      user.call('post', '/plans'), user.call('get', '/plans/current'), user.call('post', `/plans/${plan.id}/approve`),
+      user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch' }), user.call('get', `/plans/${plan.id}/grocery-list`),
+    ];
+    for (const response of await Promise.all(tries)) {
+      expectError(response, 403, 'NOT_ELIGIBLE');
+      expect(response.body.error.message).toMatch(/doctor/);
+    }
+  });
+
+  it('needs the health check, About you and targets', async () => {
+    const cases: Array<[Record<string, unknown>, string]> = [
+      [{ healthEligible: undefined }, 'HEALTH_CHECK_REQUIRED'],
+      [{ aboutYouComplete: false }, 'ABOUT_YOU_INCOMPLETE'],
+      [{ targets: undefined }, 'TARGETS_NOT_COMPUTED'],
+    ];
+    for (const [extra, code] of cases) expectError(await (await newUser(extra)).call('post', '/plans'), 400, code);
+    expect(await MealPlanModel.countDocuments()).toBe(0);
+  });
+});
+
+describe('POST /plans', () => {
+  it('builds a draft of 7 days, with numbers from the database', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    expect(plan).toMatchObject({ weekStart: MONDAY, status: 'draft', approvedAt: null });
+    expect(plan.days.map((d: Json) => d.date)).toEqual(['15', '16', '17', '18', '19', '20', '21'].map((d) => `2026-06-${d}`));
+
+    const recipes = new Map((await RecipeModel.find().lean()).map((r) => [r._id.toString(), r]));
+    expect(recipeIdsOf(plan).length).toBeGreaterThan(20);
+    for (const meal of mealsOf(plan).filter((m) => m.kind === 'recipe')) {
+      const { computed } = recipes.get(meal.recipeId)!;
+      expect(Math.abs(meal.kcal - computed.nutrition.kcal * meal.portion)).toBeLessThan(1);
+      expect(Math.abs(meal.costInr - computed.costPerServing * meal.portion)).toBeLessThan(0.1);
+      expect(meal.homeMeasure).toMatch(/^[\d.½]+ [a-z]+$/); // "1½ katori", never "1½ 1 katori"
+    }
+    for (const day of plan.days) expect(day.totals.kcal).toBe(day.meals.reduce((s: number, m: Json) => s + (m.isTreat ? 0 : m.kcal), 0));
+  });
+
+  it('does not show the seed or the scoring notes', async () => {
+    const text = JSON.stringify(await (await newUser()).plan());
+    for (const word of ['"seed"', '"reasons"', '"failedRules"', '"swappedAway"', '"grocery"', '"userId"', 'score']) expect(text).not.toContain(word);
+  });
+
+  it('uses the date in India', async () => {
+    clock = new Date('2026-06-15T19:00:00Z'); // 00:30 on 16 June in India
+    expect((await (await newUser()).plan()).weekStart).toBe('2026-06-16');
+  });
+
+  it('starts today or up to 7 days ahead', async () => {
+    const user = await newUser();
+    expect((await user.plan({ weekStart: '2026-06-22' })).weekStart).toBe('2026-06-22');
+    for (const weekStart of ['2026-06-14', '2026-06-23']) expectError(await user.call('post', '/plans', { weekStart }), 400, 'INVALID_WEEK_START');
+    expectError(await user.call('post', '/plans', { weekStart: '2026-02-30' }), 400, 'INVALID_BODY');
+  });
+
+  it('rejects numbers from the client', async () => {
+    const user = await newUser();
+    expectError(await user.call('post', '/plans', { calories: 900 }), 400, 'INVALID_BODY');
+    const plan = await user.plan();
+    expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch', recipeId: plan.id }), 400, 'INVALID_BODY');
+    expectError(await user.call('post', `/plans/${plan.id}/approve`, { kcal: 1 }), 400, 'INVALID_BODY');
+  });
+
+  it('uses approved recipes only', async () => {
+    const hidden = (await RecipeModel.find().sort({ _id: 1 }).limit(20)).map((r) => r._id);
+    await RecipeModel.updateMany({ _id: { $in: hidden.slice(0, 10) } }, { status: 'draft' });
+    await RecipeModel.updateMany({ _id: { $in: hidden.slice(10) } }, { status: 'retired' });
+    try {
+      const used = recipeIdsOf(await (await newUser()).plan());
+      expect(used.length).toBeGreaterThan(0);
+      expect(used.filter((id) => hidden.some((h) => h.toString() === id))).toEqual([]);
+
+      await RecipeModel.updateMany({}, { status: 'draft' });
+      expectError(await (await newUser()).call('post', '/plans'), 409, 'NO_RECIPES');
+    } finally {
+      await RecipeModel.updateMany({}, { status: 'approved' });
+    }
+  });
+
+  it('follows pins, "I avoid", typed dislikes and "never"', async () => {
+    const [paneer, potato] = await Promise.all([foodId('Paneer'), foodId('Potato')]);
+    const lunch = (await RecipeModel.findOne({ mealTypes: 'lunch', 'computed.dietType': { $in: ['veg', 'vegan'] }, 'ingredients.foodId': { $nin: [paneer, potato] } }))!;
+    const never = (await RecipeModel.findOne({ mealTypes: 'dinner', _id: { $ne: lunch._id }, 'computed.dietType': { $in: ['veg', 'vegan'] } }))!;
+    const user = await newUser({ dislikes: ['  pOTATO ', 'boring food'] });
+    expect((await user.call('put', '/profile/avoid-foods', { avoidFoodIds: [paneer] })).status).toBe(200);
+    expect((await user.call('put', '/profile/pinned-meals', { pinnedMeals: [{ recipeId: lunch.id, weekday: 2, slot: 'lunch' }] })).status).toBe(200);
+    expect((await user.call('post', `/recipes/${never.id}/feedback`, { rating: 'never' })).status).toBe(201);
+
+    const plan = await user.plan();
+    expect(mealAt(plan, 2, 'lunch')).toMatchObject({ recipeId: lunch.id, isPinned: true });
+    expect(recipeIdsOf(plan)).not.toContain(never.id);
+    const used = await RecipeModel.find({ _id: { $in: recipeIdsOf(plan) } });
+    const foods = used.flatMap((r) => r.ingredients.map((i) => i.foodId.toString()));
+    expect(foods).not.toContain(paneer);
+    expect(foods).not.toContain(potato);
+  });
+});
+
+describe('protein sides follow the diet and allergy rules', () => {
+  // A high protein target, so the planner wants to add sides
+  const hungry = { targets: { ...TARGETS, protein: 125 }, mainGoal: 'build_muscle' };
+  const sideNames = async (extra: Record<string, unknown>) => {
+    const user = await newUser({ ...hungry, ...extra });
+    const names = new Set<string>();
+    for (let i = 0; i < 3; i++) for (const m of mealsOf(await user.plan())) if (m.kind === 'side') names.add(m.name);
+    return [...names].sort();
+  };
+
+  it('veg and Jain: curd and milk, never eggs', async () => {
+    for (const dietType of ['veg', 'jain']) {
+      const names = await sideNames({ dietType });
+      expect(names.length, dietType).toBeGreaterThan(0);
+      expect(names, dietType).not.toContain('Egg');
+    }
+  });
+  it('egg and non-veg: eggs are allowed', async () => {
+    for (const dietType of ['egg', 'nonveg']) expect(await sideNames({ dietType }), dietType).toContain('Egg');
+  });
+  it('vegan: no side at all', async () => {
+    expect(await sideNames({ dietType: 'vegan' })).toEqual([]);
+  });
+  it('milk allergy: no curd and no milk', async () => {
+    expect(await sideNames({ dietType: 'veg', allergens: ['milk'] })).toEqual([]);
+    expect(await sideNames({ dietType: 'egg', allergens: ['milk'] })).toEqual(['Egg']);
+  });
+  it('egg allergy: no eggs', async () => {
+    const names = await sideNames({ dietType: 'nonveg', allergens: ['egg'] });
+    expect(names.length).toBeGreaterThan(0);
+    expect(names).not.toContain('Egg');
+  });
+
+  const loadSides = async (userId: string) => {
+    const context = await loadPlannerContext(await loadEligibleProfile(userId), clock, new Date(`${MONDAY}T00:00:00Z`));
+    return { sides: context.sides!, profile: context.profile };
+  };
+  const byName = (sides: ProteinSide[], name: string) => sides.find((s) => s.name === name)!;
+
+  it('computes the side numbers from the Food table', async () => {
+    const { sides } = await loadSides((await newUser()).id);
+    const curd = (await FoodModel.findOne({ name: 'Curd' }))!;
+    expect(byName(sides, 'Curd').nutrition.protein).toBeCloseTo(curd.per100g.protein * 1.5, 1); // 1 katori = 150 g
+    expect(byName(sides, 'Curd').costPerServing).toBeGreaterThan(0);
+    expect(sides.map((s) => s.homeMeasure)).toEqual(['1 katori curd', '1 cup milk', '2 eggs']);
+  });
+
+  it('eggs and dairy stay out even if the Food row is wrong', async () => {
+    const before = await FoodModel.find({ name: { $in: ['Egg', 'Curd'] } }).lean();
+    await FoodModel.updateMany({ name: { $in: ['Egg', 'Curd'] } }, { dietType: 'vegan', jainSafe: true, allergens: [] });
+    try {
+      for (const dietType of ['vegan', 'veg', 'jain']) {
+        const { sides, profile } = await loadSides((await newUser({ dietType })).id);
+        expect(sideFits(byName(sides, 'Egg'), profile), dietType).toBe(false);
+      }
+      const { sides, profile } = await loadSides((await newUser({ allergens: ['milk'] })).id);
+      expect(sideFits(byName(sides, 'Curd'), profile)).toBe(false);
+    } finally {
+      for (const { _id, dietType, jainSafe, allergens } of before) await FoodModel.updateOne({ _id }, { dietType, jainSafe, allergens });
+    }
+  });
+});
+
+describe('GET /plans/current', () => {
+  it('gives the newest plan that covers today, else the next one', async () => {
+    const user = await newUser();
+    expectError(await user.call('get', '/plans/current'), 404, 'NO_PLAN');
+    const next = await user.plan({ weekStart: '2026-06-22' });
+    expect((await user.call('get', '/plans/current')).body).toEqual(next);
+    await user.plan();
+    const newest = await user.plan();
+    expect((await user.call('get', '/plans/current')).body).toEqual(newest);
+    clock = new Date('2026-06-22T06:00:00Z');
+    expect((await user.call('get', '/plans/current')).body.id).toBe(next.id);
+    clock = new Date('2026-07-10T06:00:00Z');
+    expectError(await user.call('get', '/plans/current'), 404, 'NO_PLAN');
+  });
+
+  it('prefers the approved plan over a newer draft of the same days', async () => {
+    const user = await newUser();
+    const first = await user.plan();
+    await user.plan();
+    await user.call('post', `/plans/${first.id}/approve`);
+    expect((await user.call('get', '/plans/current')).body).toMatchObject({ id: first.id, status: 'approved' });
+  });
+});
+
+describe("another user's plan", () => {
+  it('looks like no plan at all', async () => {
+    const [owner, other] = [await newUser(), await newUser()];
+    const plan = await owner.plan();
+    expectError(await other.call('get', '/plans/current'), 404, 'NO_PLAN');
+    expectError(await other.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch' }), 404, 'NOT_FOUND');
+    expectError(await other.call('post', `/plans/${plan.id}/approve`), 404, 'NOT_FOUND');
+    expect((await owner.call('get', '/plans/current')).body).toEqual(plan);
+    expect(await MealHistoryModel.countDocuments()).toBe(0);
+  });
+  it('a bad id gives 400', async () => {
+    expectError(await (await newUser()).call('post', '/plans/nope/approve'), 400, 'INVALID_ID');
+  });
+});
+
+describe('POST /plans/:id/swap', () => {
+  it('replaces one meal, saves it, and remembers the old recipe', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    const old = mealAt(plan, 1, 'dinner').recipeId;
+    const response = await user.call('post', `/plans/${plan.id}/swap`, { date: '2026-06-16', slot: 'dinner' });
+    expect(response.status).toBe(200);
+    expect(mealAt(response.body, 1, 'dinner').recipeId).not.toBe(old);
+    for (const slot of ['breakfast', 'lunch', 'snack']) expect(mealAt(response.body, 1, slot)).toEqual(mealAt(plan, 1, slot));
+    expect(response.body.days.filter((_: Json, i: number) => i !== 1)).toEqual(plan.days.filter((_: Json, i: number) => i !== 1));
+    expect((await user.call('get', '/plans/current')).body).toEqual(response.body);
+
+    const saved = (await MealPlanModel.findById(plan.id))!;
+    expect(saved.swappedAway.map((s) => s.recipeId.toString())).toEqual([old]);
+    const again = await user.call('post', `/plans/${plan.id}/swap`, { date: '2026-06-16', slot: 'dinner' });
+    expect(mealAt(again.body, 1, 'dinner').recipeId).not.toBe(old);
+  });
+
+  it('two swaps at the same moment never overwrite each other', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    const responses = await Promise.all(
+      ['breakfast', 'lunch', 'dinner'].map((slot) => user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot })),
+    );
+    const done = responses.filter((r) => r.status === 200).length;
+    expect(done).toBeGreaterThan(0);
+    for (const r of responses.filter((x) => x.status !== 200)) expectError(r, 409, 'PLAN_CHANGED');
+    expect((await MealPlanModel.findById(plan.id))!.swappedAway).toHaveLength(done);
+  });
+
+  it('a save on an old copy fails', async () => {
+    const plan = await (await newUser()).plan();
+    const [a, b] = [(await MealPlanModel.findById(plan.id))!, (await MealPlanModel.findById(plan.id))!];
+    a.warnings = ['first'];
+    b.warnings = ['second'];
+    await a.save();
+    await expect(b.save()).rejects.toThrow(/version/i);
+  });
+
+  it('gives clear errors', async () => {
+    const user = await newUser({ treatMealsPerWeek: 1 });
+    const plan = await user.plan();
+    const swap = (body: object) => user.call('post', `/plans/${plan.id}/swap`, body);
+    const treatDay = plan.days.find((d: Json) => d.meals.some((m: Json) => m.isTreat));
+    expectError(await swap({ date: treatDay.date, slot: treatDay.meals.find((m: Json) => m.isTreat).slot }), 400, 'TREAT_MEAL');
+    expectError(await swap({ date: '2026-07-01', slot: 'lunch' }), 404, 'MEAL_NOT_FOUND');
+
+    const recipeMeal = plan.days[0].meals.find((m: Json) => m.kind === 'recipe');
+    const same = await RecipeModel.find({ mealTypes: recipeMeal.slot });
+    await MealPlanModel.updateOne({ _id: plan.id }, { swappedAway: same.map((r) => ({ date: MONDAY, slot: recipeMeal.slot, recipeId: r._id })) });
+    const before = (await user.call('get', '/plans/current')).body;
+    expectError(await swap({ date: MONDAY, slot: recipeMeal.slot }), 409, 'NO_ALTERNATIVE');
+    expect((await user.call('get', '/plans/current')).body).toEqual(before);
+
+    clock = new Date('2026-06-22T06:00:00Z');
+    expectError(await swap({ date: MONDAY, slot: recipeMeal.slot }), 409, 'PLAN_EXPIRED');
+  });
+
+  it('is blocked when another meal no longer fits, but the meal itself may be the problem', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    const ids = recipeIdsOf(plan);
+    const single = plan.days.flatMap((d: Json) => d.meals.map((m: Json) => ({ ...m, date: d.date })))
+      .find((m: Json) => m.kind === 'recipe' && ids.filter((id) => id === m.recipeId).length === 1);
+    await user.call('post', `/recipes/${single.recipeId}/feedback`, { rating: 'never' });
+    const other = plan.days.find((d: Json) => d.date !== single.date);
+    expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: other.date, slot: 'lunch' }), 409, 'PLAN_OUTDATED');
+    expect((await user.call('post', `/plans/${plan.id}/swap`, { date: single.date, slot: single.slot })).status).toBe(200);
+  });
+});
+
+describe('POST /plans/:id/approve', () => {
+  it('approves once, and writes one history row for each recipe meal', async () => {
+    const user = await newUser({ treatMealsPerWeek: 2 });
+    const plan = await user.plan();
+    const first = await user.call('post', `/plans/${plan.id}/approve`);
+    expect(first.body).toMatchObject({ status: 'approved', approvedAt: clock.toISOString() });
+    const count = recipeIdsOf(plan).length;
+    expect(await MealHistoryModel.countDocuments({ userId: user.id, planId: plan.id })).toBe(count);
+
+    clock = new Date('2026-06-15T08:00:00Z');
+    expect((await user.call('post', `/plans/${plan.id}/approve`)).body).toEqual(first.body);
+    expect(await MealHistoryModel.countDocuments()).toBe(count);
+  });
+
+  it('a second call completes the history if the first one failed', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    vi.spyOn(MealHistoryModel, 'bulkWrite').mockRejectedValueOnce(new Error('database down'));
+    expect((await user.call('post', `/plans/${plan.id}/approve`)).status).toBe(500);
+    expect(await MealHistoryModel.countDocuments()).toBe(0);
+    expect((await user.call('post', `/plans/${plan.id}/approve`)).status).toBe(200);
+    expect(await MealHistoryModel.countDocuments()).toBe(recipeIdsOf(plan).length);
+  });
+
+  it('locks the week: no swap, no new plan and no second approval for the same days', async () => {
+    const user = await newUser();
+    const [plan, draft] = [await user.plan(), await user.plan({ weekStart: '2026-06-18' })];
+    await user.call('post', `/plans/${plan.id}/approve`);
+    expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch' }), 409, 'PLAN_APPROVED');
+    expectError(await user.call('post', '/plans'), 409, 'PLAN_ALREADY_APPROVED');
+    expectError(await user.call('post', `/plans/${draft.id}/approve`), 409, 'PLAN_ALREADY_APPROVED');
+    expect((await user.plan({ weekStart: '2026-06-22' })).status).toBe('draft');
+  });
+
+  it.each([
+    ['a new allergy', { allergens: ['gluten', 'milk', 'peanut'] }],
+    ['a stricter diet', { dietType: 'vegan' }],
+  ])('refuses a plan that no longer fits: %s', async (_name, change) => {
+    const user = await newUser();
+    const plan = await user.plan();
+    await ProfileModel.updateOne({ userId: user.id }, change);
+    expectError(await user.call('post', `/plans/${plan.id}/approve`), 409, 'PLAN_OUTDATED');
+    expect(await MealHistoryModel.countDocuments()).toBe(0);
+  });
+
+  it('refuses a recipe that was retired after the plan was built', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    const id = recipeIdsOf(plan)[0];
+    await RecipeModel.updateOne({ _id: id }, { status: 'retired' });
+    try {
+      expectError(await user.call('post', `/plans/${plan.id}/approve`), 409, 'PLAN_OUTDATED');
+    } finally {
+      await RecipeModel.updateOne({ _id: id }, { status: 'approved' });
+    }
+  });
+});
+
+describe('what the planner learns', () => {
+  const contextOf = async (userId: string, weekStart: string) =>
+    loadPlannerContext(await loadEligibleProfile(userId), clock, new Date(`${weekStart}T00:00:00Z`));
+
+  it('counts approved meals before the new week as eaten', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    await user.call('post', `/plans/${plan.id}/approve`);
+    expect((await contextOf(user.id, MONDAY)).recentMeals).toEqual([]);
+    const next = await contextOf(user.id, '2026-06-22');
+    expect(next.recentMeals).toHaveLength(recipeIdsOf(plan).length);
+    expect([...next.eatenRecipeIds!].sort()).toEqual([...new Set(recipeIdsOf(plan))].sort());
+    // Sunday 21 June is 6 days after "today", so it is 1 day before the new week
+    expect(Math.min(...next.recentMeals!.map((m) => m.daysAgo))).toBe(-6);
+  });
+
+  it('uses the newest feedback of a recipe, and only from this user', async () => {
+    const [user, other] = [await newUser(), await newUser()];
+    const [a, b] = (await RecipeModel.find().limit(2)).map((r) => r.id as string);
+    for (const rating of ['never', 'like']) await user.call('post', `/recipes/${a}/feedback`, { rating });
+    await user.call('post', `/recipes/${b}/feedback`, { rating: 'dislike', reason: 'taste' });
+    const mine = await contextOf(user.id, MONDAY);
+    expect(mine.likedRecipeIds).toEqual([a]);
+    expect(mine.profile.neverRecipeIds).toEqual([]);
+    expect(mine.profile.dislikes.map((d) => d.recipeId)).toEqual([b]);
+    const theirs = await contextOf(other.id, MONDAY);
+    expect([theirs.likedRecipeIds, theirs.profile.dislikes]).toEqual([[], []]);
+  });
+});
+
+describe('POST /recipes/:id/feedback', () => {
+  it('saves a reason and an ingredient of the recipe', async () => {
+    const user = await newUser();
+    const recipe = (await RecipeModel.findOne())!;
+    const ingredientId = recipe.ingredients[0]!.foodId.toString();
+    const response = await user.call('post', `/recipes/${recipe.id}/feedback`, { rating: 'dislike', reason: 'ingredient', ingredientId });
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ recipeId: recipe.id, rating: 'dislike', reason: 'ingredient', ingredientId });
+    expect(await RecipeFeedbackModel.countDocuments({ userId: user.id })).toBe(1);
+  });
+
+  it('rejects bad feedback', async () => {
+    const user = await newUser();
+    const recipe = (await RecipeModel.findOne())!;
+    const send = (body: object, id = recipe.id as string) => user.call('post', `/recipes/${id}/feedback`, body);
+    expectError(await send({ rating: 'love' }), 400, 'INVALID_BODY');
+    expectError(await send({ rating: 'dislike', reason: 'ingredient' }), 400, 'INVALID_BODY');
+    expectError(await send({ rating: 'dislike', reason: 'ingredient', ingredientId: new Types.ObjectId().toString() }), 400, 'UNKNOWN_INGREDIENT');
+    expectError(await send({ rating: 'like' }, new Types.ObjectId().toString()), 404, 'NOT_FOUND');
+    await RecipeModel.updateOne({ _id: recipe._id }, { status: 'draft' });
+    try {
+      expectError(await send({ rating: 'like' }), 404, 'NOT_FOUND');
+    } finally {
+      await RecipeModel.updateOne({ _id: recipe._id }, { status: 'approved' });
+    }
+    expect(await RecipeFeedbackModel.countDocuments()).toBe(0);
+  });
+});
+
+describe('PUT /profile/pinned-meals and /profile/avoid-foods', () => {
+  it('replace the whole list of this user only', async () => {
+    const [user, other] = [await newUser(), await newUser()];
+    const recipe = (await RecipeModel.findOne({ mealTypes: 'lunch' }))!;
+    const pin = { recipeId: recipe.id as string, weekday: 0, slot: 'lunch' };
+    expect((await user.call('put', '/profile/pinned-meals', { pinnedMeals: [pin] })).body.pinnedMeals).toEqual([pin]);
+    const avoid = [await foodId('Onion')];
+    expect((await user.call('put', '/profile/avoid-foods', { avoidFoodIds: avoid })).body).toMatchObject({ avoidFoodIds: avoid, pinnedMeals: [pin] });
+    expect((await other.call('get', '/profile')).body).toMatchObject({ avoidFoodIds: [], pinnedMeals: [] });
+    expect((await user.call('put', '/profile/pinned-meals', { pinnedMeals: [] })).body.pinnedMeals).toEqual([]);
+  });
+
+  it('reject what does not exist or does not fit', async () => {
+    const user = await newUser();
+    const recipe = (await RecipeModel.findOne({ mealTypes: ['lunch'] })) ?? (await RecipeModel.findOne({ mealTypes: { $ne: 'breakfast' } }))!;
+    const pin = (extra: object) => user.call('put', '/profile/pinned-meals', { pinnedMeals: [{ recipeId: recipe.id, weekday: 0, slot: recipe.mealTypes[0], ...extra }] });
+    expectError(await pin({ slot: 'breakfast' }), 400, 'WRONG_SLOT');
+    expectError(await pin({ recipeId: new Types.ObjectId().toString() }), 400, 'UNKNOWN_RECIPE');
+    expectError(await pin({ kcal: 5 }), 400, 'INVALID_BODY');
+    await RecipeModel.updateOne({ _id: recipe._id }, { status: 'draft' });
+    try {
+      expectError(await pin({}), 400, 'UNKNOWN_RECIPE');
+    } finally {
+      await RecipeModel.updateOne({ _id: recipe._id }, { status: 'approved' });
+    }
+    const onion = await foodId('Onion');
+    expectError(await user.call('put', '/profile/avoid-foods', { avoidFoodIds: [new Types.ObjectId().toString()] }), 400, 'UNKNOWN_FOOD');
+    expectError(await user.call('put', '/profile/avoid-foods', { avoidFoodIds: [onion, onion] }), 400, 'INVALID_BODY');
+  });
+});
+
+describe('GET /plans/:id/grocery-list', () => {
+  type User = Awaited<ReturnType<typeof newUser>>;
+  async function approvedPlan(user: User) {
+    const plan = await user.plan();
+    expect((await user.call('post', `/plans/${plan.id}/approve`)).status).toBe(200);
+    return plan;
+  }
+  async function listOf(user: User, planId: string): Promise<Json> {
+    const response = await user.call('get', `/plans/${planId}/grocery-list`);
+    expect(response.status, JSON.stringify(response.body)).toBe(200);
+    return response.body;
+  }
+  const line = (list: Json, name: string): Json => list.items.find((i: Json) => i.name === name);
+
+  it('is raw grams x portion x household size, sides included, in packs that cover it', async () => {
+    const user = await newUser({ householdSize: 3, weeklyBudgetInr: 9000, targets: { ...TARGETS, protein: 125 }, treatMealsPerWeek: 1 });
+    const plan = await approvedPlan(user);
+    const list = await listOf(user, plan.id);
+    expect(list).toMatchObject({ planId: plan.id, weekStart: MONDAY, householdSize: 3, unpricedCount: 0, hasEstimates: true });
+
+    // Work it out again from the plan the user sees
+    const recipes = new Map((await RecipeModel.find().lean()).map((r) => [r._id.toString(), r]));
+    const foods = new Map((await FoodModel.find().lean()).map((f) => [f._id.toString(), f.name]));
+    const expected = new Map<string, number>();
+    const add = (id: string, grams: number) => expected.set(id, (expected.get(id) ?? 0) + grams * 3);
+    for (const meal of mealsOf(plan)) {
+      if (meal.kind === 'recipe') for (const i of recipes.get(meal.recipeId)!.ingredients) add(i.foodId.toString(), i.rawGrams * meal.portion);
+      if (meal.kind === 'side') add(meal.foodId, { Curd: 150, Milk: 240, Egg: 100 }[meal.name as string]!);
+    }
+    expect(mealsOf(plan).some((m) => m.kind === 'side')).toBe(true);
+    expect(list.items.map((i: Json) => i.foodId).sort()).toEqual([...expected.keys()].sort());
+
+    let total = 0;
+    for (const item of list.items) {
+      expect(item.name).toBe(foods.get(item.foodId));
+      expect(Math.abs(item.neededGrams - expected.get(item.foodId)!)).toBeLessThan(0.11);
+      expect(item.packGrams).toBeGreaterThanOrEqual(item.toBuyGrams);
+      expect(item.isEstimate).toBe(true);
+      const shop = (await GroceryItemModel.findOne({ foodIds: item.foodId }))!;
+      expect(item.costInr).toBeCloseTo((item.packGrams / 100) * shop.pricePer100g, 2);
+      total += item.costInr;
+    }
+    expect(list.totalCostInr).toBeCloseTo(total, 2);
+    expect(list.usedCostInr).toBeLessThanOrEqual(list.totalCostInr);
+  });
+
+  it('subtracts the pantry, as it is when the list is opened', async () => {
+    const user = await newUser();
+    const plan = await approvedPlan(user);
+    const before = await listOf(user, plan.id);
+    const [first, second] = before.items;
+    await user.call('put', '/pantry', { items: [{ foodId: first.foodId, grams: 90_000 }, { foodId: second.foodId, grams: 10 }] });
+    const after = await listOf(user, plan.id);
+    expect(line(after, first.name)).toMatchObject({ neededGrams: first.neededGrams, pantryGrams: 90_000, toBuyGrams: 0, packs: [], costInr: 0, isEstimate: false });
+    expect(line(after, second.name).toBuyGrams).toBeCloseTo(Math.max(0, second.neededGrams - 10), 1);
+    expect(after.totalCostInr).toBeLessThan(before.totalCostInr);
+  });
+
+  it('keeps the approved grams when recipes or the household change later, but uses the new price', async () => {
+    const user = await newUser();
+    const plan = await approvedPlan(user);
+    const before = await listOf(user, plan.id);
+    const recipeId = recipeIdsOf(plan)[0];
+    const saved = (await RecipeModel.findById(recipeId))!.toObject();
+    const shop = (await GroceryItemModel.findOne({ foodIds: before.items[0].foodId }))!;
+    await RecipeModel.deleteOne({ _id: recipeId });
+    await ProfileModel.updateOne({ userId: user.id }, { householdSize: 5 });
+    await GroceryItemModel.updateOne({ _id: shop._id }, { pricePer100g: shop.pricePer100g * 2, priceSource: 'manual' });
+    try {
+      const after = await listOf(user, plan.id);
+      expect(after.items.map((i: Json) => i.neededGrams)).toEqual(before.items.map((i: Json) => i.neededGrams));
+      expect(after.householdSize).toBe(1);
+      expect(after.items[0]).toMatchObject({ costInr: before.items[0].costInr * 2, isEstimate: false });
+    } finally {
+      await RecipeModel.create(saved);
+      await GroceryItemModel.updateOne({ _id: shop._id }, { pricePer100g: shop.pricePer100g, priceSource: 'mock' });
+    }
+  });
+
+  it('shows a food without a price, and counts it', async () => {
+    const user = await newUser();
+    const plan = await approvedPlan(user);
+    const target = (await listOf(user, plan.id)).items[0];
+    const shop = (await GroceryItemModel.findOne({ foodIds: target.foodId }))!.toObject();
+    await GroceryItemModel.deleteOne({ _id: shop._id });
+    try {
+      const list = await listOf(user, plan.id);
+      expect(list.unpricedCount).toBe(1);
+      expect(line(list, target.name)).toMatchObject({ toBuyGrams: target.toBuyGrams, itemName: null, costInr: null });
+    } finally {
+      await GroceryItemModel.create(shop);
+    }
+  });
+
+  it('is only for the owner, and only for an approved plan', async () => {
+    const [owner, other] = [await newUser(), await newUser()];
+    const plan = await owner.plan();
+    expectError(await owner.call('get', `/plans/${plan.id}/grocery-list`), 409, 'PLAN_NOT_APPROVED');
+    await owner.call('post', `/plans/${plan.id}/approve`);
+    expectError(await other.call('get', `/plans/${plan.id}/grocery-list`), 404, 'NOT_FOUND');
+    expectError(await owner.call('get', '/plans/nope/grocery-list'), 400, 'INVALID_ID');
+  });
+
+  it('a plan approved before this step says to build a new plan, and does not block that', async () => {
+    const user = await newUser();
+    const old = await approvedPlan(user);
+    await MealPlanModel.updateOne({ _id: old.id }, { $unset: { grocery: 1 } });
+    const response = await user.call('get', `/plans/${old.id}/grocery-list`);
+    expectError(response, 409, 'GROCERY_LIST_UNAVAILABLE');
+    expect(response.body.error.message).toMatch(/build a new plan/i);
+
+    const fresh = await user.plan();
+    expect((await user.call('get', '/plans/current')).body.id).toBe(fresh.id);
+    expect((await user.call('post', `/plans/${fresh.id}/approve`)).status).toBe(200);
+    expect((await listOf(user, fresh.id)).items.length).toBeGreaterThan(0);
+    expectError(await user.call('post', '/plans'), 409, 'PLAN_ALREADY_APPROVED');
+  });
+});
+
+describe('/pantry', () => {
+  it('starts empty, is replaced as a whole, and belongs to one user', async () => {
+    const [user, other] = [await newUser(), await newUser()];
+    const [rice, ghee] = await Promise.all([foodId('Rice'), foodId('Ghee')]);
+    expect((await user.call('get', '/pantry')).body).toEqual({ items: [] });
+    await user.call('put', '/pantry', { items: [{ foodId: rice, grams: 500 }] });
+    const saved = await user.call('put', '/pantry', { items: [{ foodId: ghee, grams: 40.5 }] });
+    expect(saved.body).toEqual({ items: [{ foodId: ghee, name: 'Ghee', grams: 40.5 }] });
+    expect((await user.call('get', '/pantry')).body).toEqual(saved.body);
+    expect((await other.call('get', '/pantry')).body).toEqual({ items: [] });
+  });
+
+  it('is not changed by approving a plan', async () => {
+    const user = await newUser();
+    const items = [{ foodId: await foodId('Rice'), grams: 500 }];
+    await user.call('put', '/pantry', { items });
+    const plan = await user.plan();
+    await user.call('post', `/plans/${plan.id}/approve`);
+    expect((await user.call('get', '/pantry')).body.items).toMatchObject(items);
+  });
+
+  it('rejects bad items', async () => {
+    const user = await newUser();
+    const rice = await foodId('Rice');
+    const put = (items: object[]) => user.call('put', '/pantry', { items });
+    expectError(await put([{ foodId: new Types.ObjectId().toString(), grams: 5 }]), 400, 'UNKNOWN_FOOD');
+    expectError(await put([{ foodId: rice, grams: 0 }]), 400, 'INVALID_BODY');
+    expectError(await put([{ foodId: rice, grams: 5 }, { foodId: rice, grams: 6 }]), 400, 'INVALID_BODY');
+    expectError(await put([{ foodId: rice, grams: 5, userId: rice }]), 400, 'INVALID_BODY');
+  });
+});

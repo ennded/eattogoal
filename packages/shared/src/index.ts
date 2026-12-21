@@ -94,12 +94,14 @@ export type {
 
 export {
   packSizeSchema,
+  priceSourceSchema,
   groceryItemInputSchema,
   groceryItemUpdateSchema,
   groceryItemSchema,
 } from './schemas/groceryItem.js';
 export type {
   PackSize,
+  PriceSource,
   GroceryItemInput,
   GroceryItemUpdate,
   GroceryItem,
@@ -119,6 +121,8 @@ export type {
 } from './schemas/appProduct.js';
 
 export { computeRecipeNutrition } from './nutrition/computeRecipeNutrition.js';
+export { rawToCookedGrams, cookedToRawGrams } from './nutrition/yield.js';
+export { isJainExcludedFood, jainExclusionFor, JAIN_EXCLUDED_FOODS } from './nutrition/jainGuard.js';
 export type {
   ComputedRecipeNutrition,
   FoodNutritionSource,
@@ -224,3 +228,29 @@ export type {
 
 export { healthCheckSchema, isEligible } from './profile/healthCheck.js';
 export type { HealthCheck } from './profile/healthCheck.js';
+
+export * from './planner/index.js';
+
+export {
+  MAX_PINNED_MEALS,
+  MAX_AVOID_FOODS,
+  feedbackRatingSchema,
+  feedbackReasonSchema,
+  planStatusSchema,
+  planMealKindSchema,
+  pinnedMealSchema,
+  avoidFoodIdsSchema,
+  pinnedMealsSchema,
+  savePinnedMealsRequestSchema,
+  saveAvoidFoodsRequestSchema,
+  createPlanRequestSchema,
+  swapMealRequestSchema,
+  approvePlanRequestSchema,
+  recipeFeedbackRequestSchema,
+} from './plans/schema.js';
+export type { FeedbackRating, FeedbackReason, PlanStatus, PlanMealKind, PinnedMeal } from './plans/schema.js';
+
+export { sumNeeds, subtractPantry, choosePacks, buildGroceryList } from './grocery/groceryList.js';
+export type { FoodGrams, GroceryNeed, ShopItem, PackCount, GroceryLine, GroceryList } from './grocery/groceryList.js';
+export { MAX_PANTRY_ITEMS, MAX_PANTRY_GRAMS, pantryItemSchema, savePantryRequestSchema } from './grocery/schema.js';
+export type { PantryItem } from './grocery/schema.js';

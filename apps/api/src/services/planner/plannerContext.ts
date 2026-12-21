@@ -1,0 +1,155 @@
+import {
+  CALORIE_FLOOR,
+  DISLIKE_COOLDOWN_DAYS,
+  type AddOnCard,
+  type Allergen,
+  type FoodLookup,
+  type MainGoalCard,
+  type PlanContext,
+  type PlannerRecipe,
+  type RecipeStyle,
+  type Region,
+  type Sex,
+  type UserDietType,
+} from '@eat2goal/shared';
+import { FoodModel } from '../../models/Food.js';
+import { MealHistoryModel } from '../../models/MealHistory.js';
+import { MealPlanModel } from '../../models/MealPlan.js';
+import { PortionMeasureModel } from '../../models/PortionMeasure.js';
+import { ProfileModel, type IProfile } from '../../models/Profile.js';
+import { RecipeModel } from '../../models/Recipe.js';
+import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
+import { ApiError } from '../../middleware/errorHandler.js';
+import { addDays, daysBetween, indiaToday, toIndiaClock } from './planDates.js';
+import { SIDE_FOOD_NAMES, loadProteinSides } from './proteinSides.js';
+
+const RECENT_DAYS = 14;
+
+export function notEligibleError(): ApiError {
+  return new ApiError(403, 'NOT_ELIGIBLE', 'Not eligible for a meal plan. Please consult a doctor.');
+}
+
+/** The profile of a user who may have a plan. Throws the doctor message, or a clear error when something is missing. */
+export async function loadEligibleProfile(userId: string): Promise<IProfile> {
+  const profile = await ProfileModel.findOne({ userId });
+  if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
+  if (profile.healthEligible === false) throw notEligibleError();
+  if (profile.healthEligible !== true) throw new ApiError(400, 'HEALTH_CHECK_REQUIRED', 'Complete the health check first.');
+  if (!profile.aboutYouComplete || !profile.sex || !profile.dietType || !profile.weeklyBudgetInr || !profile.householdSize) {
+    throw new ApiError(400, 'ABOUT_YOU_INCOMPLETE', 'Complete the About you flow first.');
+  }
+  if (!profile.targets) throw new ApiError(400, 'TARGETS_NOT_COMPUTED', 'Targets not yet computed. Complete all steps.');
+  return profile;
+}
+
+/** Reads the newest feedback of each recipe: an older one no longer counts. */
+async function loadFeedback(userId: string) {
+  const rows = await RecipeFeedbackModel.find({ userId }).sort({ createdAt: -1, _id: -1 }).lean();
+  const likedRecipeIds: string[] = [];
+  const neverRecipeIds: string[] = [];
+  const dislikes: { recipeId: string; dislikedAt: Date }[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const recipeId = row.recipeId.toString();
+    if (seen.has(recipeId)) continue;
+    seen.add(recipeId);
+    if (row.rating === 'like') likedRecipeIds.push(recipeId);
+    else if (row.rating === 'never') neverRecipeIds.push(recipeId);
+    else dislikes.push({ recipeId, dislikedAt: toIndiaClock(row.createdAt) }); // same clock as `now` below
+  }
+  return { likedRecipeIds, neverRecipeIds, dislikes };
+}
+
+/** Approved recipes only, as plain planner data. */
+async function loadRecipes(): Promise<PlannerRecipe[]> {
+  const docs = await RecipeModel.find({ status: 'approved' }).sort({ _id: 1 }).lean();
+  const measures = await PortionMeasureModel.find({ _id: { $in: docs.map((d) => d.servingMeasure.portionMeasureId) } }).lean();
+  // Measures are named "1 katori": the planner wants the unit without the number.
+  const unitById = new Map(measures.map((m) => [m._id.toString(), m.name.replace(/^1\s+/, '')]));
+  return docs.map((doc) => {
+    const unit = unitById.get(doc.servingMeasure.portionMeasureId.toString());
+    return {
+      id: doc._id.toString(),
+      name: doc.name,
+      ingredients: doc.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })),
+      mealTypes: doc.mealTypes,
+      regions: doc.regions,
+      styles: doc.styles,
+      tags: doc.tags,
+      status: doc.status,
+      dietType: doc.computed.dietType,
+      jainSafe: doc.computed.jainSafe,
+      allergens: doc.computed.allergens,
+      costPerServing: doc.computed.costPerServing,
+      ...(unit ? { serving: { unit, quantity: doc.servingMeasure.quantity } } : {}),
+      nutrition: doc.computed.nutrition,
+    };
+  });
+}
+
+/**
+ * Everything the planner needs, read from the database. Health answers are never read here.
+ * `weekStart` is the first day of the plan: meals of an approved plan before that day count as eaten.
+ */
+export async function loadPlannerContext(profile: IProfile, now: Date, weekStart: Date): Promise<PlanContext> {
+  const userId = profile.userId.toString();
+  const today = indiaToday(now);
+
+  const recipes = await loadRecipes();
+  const ingredientIds = [...new Set(recipes.flatMap((r) => r.ingredients.map((i) => i.foodId)))];
+  const [foodDocs, feedback, recentRows, eatenIds, recentPlans] = await Promise.all([
+    FoodModel.find({ $or: [{ _id: { $in: ingredientIds } }, { name: { $in: SIDE_FOOD_NAMES } }] }).sort({ _id: 1 }).lean(),
+    loadFeedback(userId),
+    MealHistoryModel.find({ userId, date: { $gte: addDays(weekStart, -RECENT_DAYS), $lt: weekStart } }).lean(),
+    MealHistoryModel.distinct('recipeId', { userId, date: { $lt: weekStart } }),
+    MealPlanModel.find({ userId, weekStart: { $gte: addDays(today, -DISLIKE_COOLDOWN_DAYS) } }).select('swappedAway').lean(),
+  ]);
+
+  const foodSources = foodDocs.map((doc) => ({
+    id: doc._id.toString(),
+    name: doc.name,
+    per100g: doc.per100g,
+    dietType: doc.dietType,
+    jainSafe: doc.jainSafe,
+    allergens: doc.allergens,
+  }));
+  const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, proteinPer100g: f.per100g.protein }]));
+
+  // Dislikes typed in About you: an exact food name (or local name) counts as "I avoid". Other words have no effect.
+  const typed = new Set((profile.dislikes ?? []).map((text) => text.trim().toLowerCase()));
+  const typedFoodIds = foodDocs
+    .filter((doc) => [doc.name, ...(doc.localNames ?? [])].some((name) => typed.has(name.trim().toLowerCase())))
+    .map((doc) => doc._id.toString());
+
+  return {
+    recipes,
+    foods,
+    sides: await loadProteinSides(foodSources),
+    profile: {
+      dietType: profile.dietType as UserDietType,
+      allergens: (profile.allergens ?? []) as Allergen[],
+      avoidFoodIds: [...new Set([...profile.avoidFoodIds.map((id) => id.toString()), ...typedFoodIds])],
+      neverRecipeIds: feedback.neverRecipeIds,
+      dislikes: feedback.dislikes,
+      weeklyBudgetInr: profile.weeklyBudgetInr!,
+      householdSize: profile.householdSize!,
+      foodStyle: profile.foodStyle as RecipeStyle | undefined,
+      region: profile.region as Region | undefined,
+    },
+    targets: {
+      calories: profile.targets!.calories,
+      protein: profile.targets!.protein,
+      fat: profile.targets!.fat,
+      carbs: profile.targets!.carbs,
+    },
+    calorieFloor: CALORIE_FLOOR[profile.sex as Sex],
+    mainGoal: profile.mainGoal as MainGoalCard,
+    addOns: profile.addOns as AddOnCard[],
+    now: toIndiaClock(now),
+    likedRecipeIds: feedback.likedRecipeIds,
+    skippedRecipeIds: [...new Set(recentPlans.flatMap((p) => p.swappedAway.map((s) => s.recipeId.toString())))],
+    // Can be below 0 for a meal planned between today and weekStart: the planner counts from the plan day.
+    recentMeals: recentRows.map((row) => ({ recipeId: row.recipeId.toString(), daysAgo: daysBetween(row.date, today) })),
+    eatenRecipeIds: eatenIds.map(String),
+  };
+}

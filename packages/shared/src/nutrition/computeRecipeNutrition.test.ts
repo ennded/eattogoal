@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { computeRecipeNutrition, type FoodNutritionSource } from './computeRecipeNutrition.js';
 
 const paneer: FoodNutritionSource = {
+  name: 'Paneer',
   per100g: { kcal: 265, protein: 18, carbs: 1.2, fat: 20.8, fibre: 0 },
   dietType: 'veg',
   jainSafe: true,
@@ -9,6 +10,7 @@ const paneer: FoodNutritionSource = {
 };
 
 const wheatFlour: FoodNutritionSource = {
+  name: 'Wheat Flour (Atta)',
   per100g: { kcal: 341, protein: 12, carbs: 69, fat: 1.7, fibre: 11 },
   dietType: 'vegan',
   jainSafe: false,
@@ -16,6 +18,7 @@ const wheatFlour: FoodNutritionSource = {
 };
 
 const chickenBreast: FoodNutritionSource = {
+  name: 'Chicken Breast',
   per100g: { kcal: 165, protein: 31, carbs: 0, fat: 3.6, fibre: 0 },
   dietType: 'nonveg',
   jainSafe: false,
@@ -23,6 +26,7 @@ const chickenBreast: FoodNutritionSource = {
 };
 
 const egg: FoodNutritionSource = {
+  name: 'Egg',
   per100g: { kcal: 143, protein: 13, carbs: 1.1, fat: 9.5, fibre: 0 },
   dietType: 'egg',
   jainSafe: false,
@@ -155,5 +159,41 @@ describe('computeRecipeNutrition', () => {
     expect(() =>
       computeRecipeNutrition({ ingredients: [{ foodId: 'missing', rawGrams: 10 }] }, foodsById),
     ).toThrow(/unknown foodId/i);
+  });
+});
+
+describe('computeRecipeNutrition: Jain guard', () => {
+  const jainFlagged = (name: string): FoodNutritionSource => ({
+    name,
+    per100g: { kcal: 40, protein: 1, carbs: 9, fat: 0.1, fibre: 2 },
+    dietType: 'vegan',
+    jainSafe: true, // flagged true by hand, maybe by mistake
+    allergens: [],
+  });
+
+  it('stays Jain-safe when the flag is true and the name is fine', () => {
+    const foods = { tomato: jainFlagged('Tomato'), paneer };
+    const result = computeRecipeNutrition({ ingredients: [{ foodId: 'tomato', rawGrams: 100 }, { foodId: 'paneer', rawGrams: 50 }] }, foods);
+    expect(result.jainSafe).toBe(true);
+  });
+
+  it.each(['Onion', 'Garlic', 'Potato', 'Sweet Potato', 'Carrot', 'Beetroot', 'Radish', 'Ginger', 'Fresh turmeric', 'Yam', 'Arbi', 'Mushroom', 'Honey'])(
+    'is NOT Jain-safe with %s even if its flag was set to true',
+    (name) => {
+      const foods = { tomato: jainFlagged('Tomato'), root: jainFlagged(name) };
+      const result = computeRecipeNutrition({ ingredients: [{ foodId: 'tomato', rawGrams: 100 }, { foodId: 'root', rawGrams: 20 }] }, foods);
+      expect(result.jainSafe).toBe(false);
+    },
+  );
+
+  it('the hand-set flag still counts: a fine name with flag false is not Jain-safe', () => {
+    const foods = { rice: { ...jainFlagged('Rice'), jainSafe: false } };
+    expect(computeRecipeNutrition({ ingredients: [{ foodId: 'rice', rawGrams: 100 }] }, foods).jainSafe).toBe(false);
+  });
+
+  it('turmeric powder and dry ginger stay allowed', () => {
+    const foods = { haldi: jainFlagged('Turmeric powder'), sonth: jainFlagged('Dry ginger') };
+    const result = computeRecipeNutrition({ ingredients: [{ foodId: 'haldi', rawGrams: 2 }, { foodId: 'sonth', rawGrams: 2 }] }, foods);
+    expect(result.jainSafe).toBe(true);
   });
 });

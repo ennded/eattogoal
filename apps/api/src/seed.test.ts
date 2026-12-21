@@ -1,5 +1,8 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { importSampleData } from './seed.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { APPROVE_RECIPES_PRODUCTION_ERROR, importSampleData } from './seed.js';
+import { GroceryItemModel } from './models/GroceryItem.js';
 import { FoodModel } from './models/Food.js';
 import { RecipeModel } from './models/Recipe.js';
 import { clearMongoCollections, startMongoMemory, stopMongoMemory } from './test/mongoMemory.js';
@@ -102,5 +105,182 @@ describe('importSampleData', () => {
     expect(summary.inserted.recipes).toBe(0);
     expect(summary.skipped).toHaveLength(1);
     expect(summary.skipped[0]?.reason).toMatch(/unknown food name/);
+  });
+});
+
+function readSampleFile(name: string): unknown[] {
+  return JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'data', name), 'utf-8')) as unknown[];
+}
+
+function sampleData() {
+  return {
+    foods: readSampleFile('foods.json'),
+    portionMeasures: readSampleFile('portionMeasures.json'),
+    groceryItems: readSampleFile('groceryItems.json'),
+    recipes: readSampleFile('recipes.json'),
+  };
+}
+
+describe('importSampleData: the shipped sample data', () => {
+  it('imports every food, portion measure, grocery item and recipe with nothing skipped', async () => {
+    const summary = await importSampleData(sampleData());
+    expect(summary.skipped).toEqual([]);
+    expect(summary.inserted).toEqual({ foods: 20, portionMeasures: 6, groceryItems: 20, recipes: 70 });
+  });
+
+  it('every grocery item is a mock price, and every food has one', async () => {
+    await importSampleData(sampleData());
+    const items = await GroceryItemModel.find();
+    expect(items).toHaveLength(20);
+    expect(items.every((item) => item.priceSource === 'mock')).toBe(true);
+    expect(await GroceryItemModel.countDocuments({ priceSource: 'mock' })).toBe(20);
+    const foods = await FoodModel.find();
+    const priced = new Set(items.flatMap((item) => item.foodIds.map((id) => id.toString())));
+    for (const food of foods) expect(priced.has(food._id.toString()), food.name).toBe(true);
+  });
+
+  it('rice and atta come in 1 kg and 5 kg packs, at a mock price', async () => {
+    await importSampleData(sampleData());
+    for (const name of ['Rice', 'Wheat Flour (Atta)']) {
+      const food = (await FoodModel.findOne({ name }))!;
+      const items = await GroceryItemModel.find({ foodIds: food._id });
+      expect(items).toHaveLength(1);
+      expect(items[0]!.packSizes.map((p) => p.grams)).toEqual([1000, 5000]);
+      expect(items[0]!.priceSource).toBe('mock');
+    }
+  });
+
+  it('computes a cost for every recipe from the grocery prices', async () => {
+    await importSampleData(sampleData());
+    const recipes = await RecipeModel.find();
+    for (const recipe of recipes) expect(recipe.computed.costPerServing, recipe.name).toBeGreaterThan(0);
+    // Raw grams: toor dal 53 g x 12 + onion 20 g x 4 + tomato 20 g x 4 + ghee 8 g x 60 + rice 71 g x 6, all per 100 g
+    const dal = await RecipeModel.findOne({ name: 'Dal Tadka with Rice' });
+    expect(dal?.computed.costPerServing).toBe(17.02);
+  });
+
+  it('food values are raw: dry grains and pulses never have cooked-looking calories', async () => {
+    await importSampleData(sampleData());
+    const dry = await FoodModel.find({ category: { $in: ['grain', 'pulse'] } });
+    expect(dry.length).toBeGreaterThanOrEqual(5);
+    // Dry grains and pulses have about 280 to 400 kcal per 100 g. Cooked ones have about 100 to 170.
+    for (const food of dry) expect(food.per100g.kcal, food.name).toBeGreaterThan(250);
+    expect((await FoodModel.findOne({ name: 'Chicken Breast' }))?.per100g.protein).toBeLessThan(26); // cooked is about 31
+  });
+
+  it('foods that change weight when cooked have a yield factor, and stay unverified', async () => {
+    await importSampleData(sampleData());
+    const foods = await FoodModel.find({ yieldFactor: { $exists: true } });
+    expect(Object.fromEntries(foods.map((f) => [f.name, f.yieldFactor]))).toEqual({
+      Rice: 2.8, 'Toor Dal': 2.85, 'Moong Dal': 3.3, 'Chickpeas (Chana)': 2.3, 'Chicken Breast': 0.73,
+    });
+    expect(foods.every((f) => f.verified === false)).toBe(true);
+  });
+
+  it('a serving of rice is a normal cooked amount when the yield factor is applied', async () => {
+    await importSampleData(sampleData());
+    const rice = (await FoodModel.findOne({ name: 'Rice' }))!;
+    const recipes = await RecipeModel.find({ 'ingredients.foodId': rice._id });
+    expect(recipes).toHaveLength(15);
+    for (const recipe of recipes) {
+      const { rawGrams } = recipe.ingredients.find((i) => i.foodId.equals(rice._id))!;
+      const cooked = rawGrams * rice.yieldFactor!;
+      expect(cooked, recipe.name).toBeGreaterThan(145);
+      expect(cooked, recipe.name).toBeLessThan(255);
+    }
+  });
+
+  it('keeps every recipe in a sensible calorie range, so a day can be built', async () => {
+    await importSampleData(sampleData());
+    for (const recipe of await RecipeModel.find()) {
+      const { kcal } = recipe.computed.nutrition;
+      expect(kcal, recipe.name).toBeGreaterThanOrEqual(130);
+      expect(kcal, recipe.name).toBeLessThanOrEqual(720);
+    }
+  });
+
+  it('has enough recipes for each slot and every diet', async () => {
+    await importSampleData(sampleData());
+    const recipes = await RecipeModel.find();
+    const inSlot = (slot: string) => recipes.filter((r) => r.mealTypes.includes(slot as never)).length;
+    expect(inSlot('breakfast')).toBeGreaterThanOrEqual(16);
+    expect(inSlot('lunch')).toBeGreaterThanOrEqual(33);
+    expect(inSlot('dinner')).toBeGreaterThanOrEqual(35);
+    expect(inSlot('snack')).toBeGreaterThanOrEqual(17);
+    for (const diet of ['vegan', 'veg', 'egg', 'nonveg'] as const) {
+      expect(recipes.some((r) => r.computed.dietType === diet), diet).toBe(true);
+    }
+    expect(recipes.filter((r) => r.computed.jainSafe).length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('works out diet, Jain and allergen flags from the foods, not by hand', async () => {
+    await importSampleData(sampleData());
+    const get = (name: string) => RecipeModel.findOne({ name });
+    expect((await get('Egg Curry with Rice'))?.computed.dietType).toBe('egg');
+    expect((await get('Chicken Curry with Rice'))?.computed.dietType).toBe('nonveg');
+    expect((await get('Varan Bhaat'))?.computed.jainSafe).toBe(true);
+    expect((await get('Aloo Paratha with Curd'))?.computed.jainSafe).toBe(false); // potato
+    expect((await get('Dal Tadka with Rice'))?.computed.jainSafe).toBe(false); // onion
+    expect((await get('Moong Dal with Roti'))?.computed.dietType).toBe('vegan');
+    expect((await get('Roasted Peanuts'))?.computed.allergens).toEqual(['peanut']);
+  });
+
+  it('imports recipes as draft by default', async () => {
+    await importSampleData(sampleData());
+    expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(0);
+    expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(70);
+  });
+});
+
+describe('importSampleData: the dev-only approveRecipes option', () => {
+  it('imports recipes as approved when asked', async () => {
+    const summary = await importSampleData(sampleData(), { approveRecipes: true });
+    expect(summary.skipped).toEqual([]);
+    expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(70);
+    expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(0);
+  });
+
+  it('refuses to run when NODE_ENV=production and imports nothing', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      await expect(importSampleData(sampleData(), { approveRecipes: true })).rejects.toThrow(APPROVE_RECIPES_PRODUCTION_ERROR);
+      expect(await RecipeModel.countDocuments()).toBe(0);
+      expect(await FoodModel.countDocuments()).toBe(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('is not needed in production for a normal import (draft)', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      const summary = await importSampleData(sampleData());
+      expect(summary.inserted.recipes).toBe(70);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('importSampleData: grocery item price source', () => {
+  it('a row without priceSource is saved as manual', async () => {
+    await importSampleData({
+      foods: [{ name: 'Rice', category: 'grain', per100g: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3, fibre: 0.4 }, dietType: 'vegan' }],
+      portionMeasures: [],
+      groceryItems: [{ name: 'Rice 5kg Pack', foodIds: ['Rice'], packSizes: [{ label: '5kg', grams: 5000 }], shelfLifeDays: 365, pricePer100g: 6 }],
+      recipes: [],
+    });
+    expect((await GroceryItemModel.findOne({ name: 'Rice 5kg Pack' }))?.priceSource).toBe('manual');
+  });
+
+  it('skips a grocery item with an unknown priceSource', async () => {
+    const summary = await importSampleData({
+      foods: [],
+      portionMeasures: [],
+      groceryItems: [{ name: 'Mystery', foodIds: [], packSizes: [{ label: '1kg', grams: 1000 }], shelfLifeDays: 30, pricePer100g: 5, priceSource: 'guess' }],
+      recipes: [],
+    });
+    expect(summary.inserted.groceryItems).toBe(0);
+    expect(summary.skipped[0]?.reason).toContain('priceSource');
   });
 });

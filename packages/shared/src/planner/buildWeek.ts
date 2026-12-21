@@ -1,0 +1,431 @@
+import { mealSplit } from '../nutrition/mealSplit.js';
+import type { MealType } from '../schemas/enums.js';
+import { BUDGET_WARNING, SLOTS, buildDay, type BuiltDay, type DayContext, type DayTotals } from './buildDay.js';
+import { filterRecipes, slotCalorieShare } from './filter.js';
+import { mainProteinSource } from './proteinSource.js';
+import { pickWeighted } from './rng.js';
+import type { MealEaten } from './score.js';
+import type { PlannerProfile, PlannerRecipe, ProteinSource, Rng } from './types.js';
+
+export const WEEK_DAYS = 7;
+/** About 1 in 5 meals is a recipe the user has never eaten. */
+export const NEW_MEAL_SHARE = 0.2;
+/** A day keeps at least two real meals: at most this many treats (and new-to-you picks) per day. */
+export const MAX_TREATS_PER_DAY = 2;
+export const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
+export const VARIETY_WARNING = 'Not enough recipes for variety: some meals repeat more than we would like';
+
+/** A pinned meal: this recipe goes on this weekday and slot. weekday 0 = Monday ... 6 = Sunday. */
+export interface WeekPin {
+  recipeId: string;
+  weekday: number;
+  slot: MealType;
+}
+
+export type WeekContext = Omit<DayContext, 'forced' | 'treatSlots' | 'proteinSourcesThisWeek' | 'excludeRecipeIds'> & {
+  /** First day of the plan as YYYY-MM-DD. */
+  weekStart: string;
+  /** Every recipe the user has ever eaten (from meal history). Liked recipes and `recentMeals` count too. */
+  eatenRecipeIds?: string[];
+  pins?: WeekPin[];
+  /** How many meal slots to leave as a treat (no recipe). */
+  treatMealsPerWeek?: number;
+};
+
+export interface WeekMeal {
+  slot: MealType;
+  kind: 'recipe' | 'side' | 'treat';
+  /** null for a treat meal. */
+  recipeId: string | null;
+  name: string;
+  portion: number;
+  homeMeasure: string;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  costInr: number;
+  /** A recipe the user has never eaten. */
+  isNewRecipe: boolean;
+  isTreat: boolean;
+  isPinned: boolean;
+}
+
+export interface WeekDay {
+  /** YYYY-MM-DD */
+  date: string;
+  /** 0 = Monday ... 6 = Sunday */
+  weekday: number;
+  meals: WeekMeal[];
+  /** Totals of the recipes and sides. A treat meal is not in here. */
+  totals: DayTotals;
+  /** Calories set aside for the treat meals of this day. */
+  treatKcal: number;
+  proteinMet: boolean;
+  checkPassed: boolean;
+  failedRules: string[];
+  warnings: string[];
+  reasons: string[];
+}
+
+export interface WeekAverages {
+  /** Per day, recipes and sides only. */
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  costInr: number;
+  /** Per day, calories set aside for treat meals. */
+  treatKcal: number;
+}
+
+export interface BuiltWeek {
+  weekStart: string;
+  days: WeekDay[];
+  averages: WeekAverages;
+  /** What the week's groceries may cost for the whole household. */
+  estimatedGroceryCostInr: number;
+  newMealCount: number;
+  treatCount: number;
+  warnings: string[];
+}
+
+interface Cell {
+  day: number;
+  slot: MealType;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+function shuffle<T>(items: T[], rng: Rng): T[] {
+  const list = [...items];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [list[i], list[j]] = [list[j]!, list[i]!];
+  }
+  return list;
+}
+
+/** Picks `count` cells, spread over the days: first one per day (in a random day order), then a second, and so on. */
+function pickSpread(free: Cell[], count: number, maxPerDay: number, rng: Rng, weight: (slot: MealType) => number): Cell[] {
+  const chosen: Cell[] = [];
+  const perDay = new Array<number>(WEEK_DAYS).fill(0);
+  let pool = [...free];
+  while (chosen.length < count) {
+    const days = shuffle([0, 1, 2, 3, 4, 5, 6], rng).filter((d) => perDay[d]! < maxPerDay && pool.some((c) => c.day === d));
+    if (days.length === 0) break;
+    for (const d of days) {
+      if (chosen.length >= count) break;
+      const options = pool.filter((c) => c.day === d);
+      const cell = pickWeighted(options, options.map((c) => weight(c.slot)), rng);
+      chosen.push(cell);
+      perDay[d] = perDay[d]! + 1;
+      pool = pool.filter((c) => c !== cell);
+    }
+  }
+  return chosen;
+}
+
+/** 0 to 1: how much a recipe looks like something the user liked (shared ingredients, shared style). */
+function similarity(recipe: PlannerRecipe, liked: PlannerRecipe[]): number {
+  let best = 0;
+  const mine = new Set(recipe.ingredients.map((i) => i.foodId));
+  for (const other of liked) {
+    const theirs = new Set(other.ingredients.map((i) => i.foodId));
+    const shared = [...mine].filter((id) => theirs.has(id)).length;
+    const union = new Set([...mine, ...theirs]).size;
+    const jaccard = union === 0 ? 0 : shared / union;
+    const sharedStyle = recipe.styles.some((s) => other.styles.includes(s)) ? 0.2 : 0;
+    best = Math.max(best, jaccard + sharedStyle);
+  }
+  return best;
+}
+
+export type WeekSummary = Pick<BuiltWeek, 'averages' | 'estimatedGroceryCostInr' | 'newMealCount' | 'treatCount'> & {
+  /** Warnings that come from the numbers (budget, targets). */
+  warnings: string[];
+};
+
+/** The week's numbers and the warnings that follow from them. Used after building a week and after swapping a meal. */
+export function summarizeWeek(days: WeekDay[], profile: Pick<PlannerProfile, 'householdSize' | 'weeklyBudgetInr'>): WeekSummary {
+  const warnings: string[] = [];
+  const sum = (pick: (day: WeekDay) => number) => days.reduce((s, day) => s + pick(day), 0);
+  const people = Math.max(1, profile.householdSize);
+  const estimatedGroceryCostInr = Math.round(sum((day) => day.totals.costInr) * people);
+  if (days.some((day) => day.warnings.includes(BUDGET_WARNING))) warnings.push(BUDGET_WARNING);
+  if (estimatedGroceryCostInr > profile.weeklyBudgetInr) {
+    warnings.push(`This week may cost about Rs ${estimatedGroceryCostInr}, over your budget of Rs ${profile.weeklyBudgetInr}`);
+  }
+  const failing = days.filter((day) => !day.checkPassed && day.meals.some((m) => !m.isTreat)).length;
+  if (failing > 0) warnings.push(`${failing} day${failing === 1 ? '' : 's'} do${failing === 1 ? 'es' : ''} not fully meet your targets`);
+  return {
+    averages: {
+      kcal: Math.round(sum((d) => d.totals.kcal) / WEEK_DAYS),
+      protein: round1(sum((d) => d.totals.protein) / WEEK_DAYS),
+      carbs: round1(sum((d) => d.totals.carbs) / WEEK_DAYS),
+      fat: round1(sum((d) => d.totals.fat) / WEEK_DAYS),
+      costInr: Math.round((sum((d) => d.totals.costInr) / WEEK_DAYS) * 100) / 100,
+      treatKcal: Math.round(sum((d) => d.treatKcal) / WEEK_DAYS),
+    },
+    estimatedGroceryCostInr,
+    newMealCount: days.reduce((n, day) => n + day.meals.filter((m) => m.isNewRecipe).length, 0),
+    treatCount: days.reduce((n, day) => n + day.meals.filter((m) => m.isTreat).length, 0),
+    warnings,
+  };
+}
+
+/** True for the warnings that `summarizeWeek` makes. After a swap they are replaced by new ones. */
+export function isNumberWarning(text: string): boolean {
+  return text === BUDGET_WARNING || /^This week may cost about Rs /.test(text) || /^\d+ days? do(es)? not fully meet your targets$/.test(text);
+}
+
+/** Every recipe the user has eaten or liked. An empty set means a brand-new user, for whom nothing is marked "new". */
+export function eatenRecipeSet(context: Pick<WeekContext, 'eatenRecipeIds' | 'recentMeals' | 'likedRecipeIds'>): Set<string> {
+  return new Set([...(context.eatenRecipeIds ?? []), ...(context.recentMeals ?? []).map((m) => m.recipeId), ...(context.likedRecipeIds ?? [])]);
+}
+
+/** Turns a built day into a week day: meals in slot order, with treat meals in their slot. */
+export function toWeekDay(
+  built: BuiltDay,
+  options: {
+    date: string;
+    weekday: number;
+    isNewRecipe: (recipeId: string) => boolean;
+    isPinned: (slot: MealType, recipeId: string) => boolean;
+    extraReasons?: string[];
+  },
+): WeekDay {
+  const meals: WeekMeal[] = [];
+  for (const slot of SLOTS) {
+    const treat = built.treats.find((t) => t.slot === slot);
+    if (treat) {
+      meals.push({ slot, kind: 'treat', recipeId: null, name: 'Treat meal', portion: 1, homeMeasure: 'Your choice', kcal: treat.kcal, protein: 0, carbs: 0, fat: 0, costInr: 0, isNewRecipe: false, isTreat: true, isPinned: false });
+    }
+    for (const m of built.meals.filter((x) => x.slot === slot)) {
+      meals.push({
+        slot,
+        kind: m.kind,
+        recipeId: m.recipeId,
+        name: m.name,
+        portion: m.portion,
+        homeMeasure: m.homeMeasure,
+        kcal: m.kcal,
+        protein: m.protein,
+        carbs: m.carbs,
+        fat: m.fat,
+        costInr: m.costInr,
+        isNewRecipe: m.kind === 'recipe' && options.isNewRecipe(m.recipeId),
+        isTreat: false,
+        isPinned: m.kind === 'recipe' && options.isPinned(slot, m.recipeId),
+      });
+    }
+  }
+  return {
+    date: options.date,
+    weekday: options.weekday,
+    meals,
+    totals: built.totals,
+    treatKcal: built.treats.reduce((s, t) => s + t.kcal, 0),
+    proteinMet: built.proteinMet,
+    checkPassed: built.checkPassed,
+    failedRules: built.failedRules,
+    warnings: built.warnings,
+    reasons: [...built.reasons, ...(options.extraReasons ?? [])],
+  };
+}
+
+function dateText(startMs: number, dayIndex: number): string {
+  return new Date(startMs + dayIndex * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * Builds a 7-day plan from `buildDay`, with variety:
+ * - pinned recipes go on their weekday and slot first;
+ * - a recipe appears at most 2 times a week (liked ones 2, other recipes once when there are enough recipes), never on back-to-back days;
+ * - main protein sources rotate across the week;
+ * - about 1 in 5 meals is "new to you" (never eaten), chosen to look like recipes the user liked;
+ * - `treatMealsPerWeek` slots are left as treat meals (no recipe, calories noted);
+ * - too few recipes gives a warning and a partly empty day, never a crash.
+ * Same seed, same week.
+ */
+export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
+  const startMs = Date.parse(`${context.weekStart}T00:00:00Z`);
+  if (Number.isNaN(startMs)) throw new RangeError('weekStart must be a date like 2026-06-15');
+  const startWeekday = (new Date(startMs).getUTCDay() + 6) % 7; // Monday = 0
+  const weekdayOf = (day: number) => (startWeekday + day) % 7;
+  const dayOfWeekday = (weekday: number) => (weekday - startWeekday + 7) % 7;
+  const nowDay = Date.UTC(context.now.getUTCFullYear(), context.now.getUTCMonth(), context.now.getUTCDate());
+  const startOffset = Math.max(0, Math.round((startMs - nowDay) / DAY_MS));
+
+  const warnings: string[] = [];
+  const warn = (text: string) => {
+    if (!warnings.includes(text)) warnings.push(text);
+  };
+
+  const recipesById = new Map(context.recipes.map((r) => [r.id, r]));
+  const liked = new Set(context.likedRecipeIds ?? []);
+  const likedRecipes = [...liked].map((id) => recipesById.get(id)).filter((r): r is PlannerRecipe => r !== undefined);
+  const history = context.recentMeals ?? [];
+  const eatenEver = eatenRecipeSet(context);
+  // A brand-new user has eaten nothing, so "new to you" would mean every meal. Then there is no "new" at all.
+  const hasHistory = eatenEver.size > 0;
+  const split = mealSplit(context.targets);
+
+  // ---- 1. Pins ----
+  const pinned: Array<Partial<Record<MealType, PlannerRecipe>>> = Array.from({ length: WEEK_DAYS }, () => ({}));
+  const futurePins = new Map<string, number>();
+  const pinOptions = { now: context.now, ignoreBudget: true };
+  for (const pin of context.pins ?? []) {
+    const recipe = recipesById.get(pin.recipeId);
+    if (!Number.isInteger(pin.weekday) || pin.weekday < 0 || pin.weekday > 6) continue;
+    const day = dayOfWeekday(pin.weekday);
+    if (!recipe) {
+      warn('A pinned recipe could not be found, so it was left out');
+      continue;
+    }
+    const fits = filterRecipes([recipe], context.profile, pin.slot, { ...pinOptions, slotCalorieShare: slotCalorieShare(split, pin.slot) }).length === 1;
+    if (!fits) {
+      warn(`Pinned ${recipe.name} on ${WEEKDAY_NAMES[pin.weekday]} was left out because it no longer fits your diet, allergies or dislikes`);
+      continue;
+    }
+    if (pinned[day]![pin.slot]) {
+      warn(`Two pins use ${WEEKDAY_NAMES[pin.weekday]} ${pin.slot}, so only the first was kept`);
+      continue;
+    }
+    pinned[day]![pin.slot] = recipe;
+    futurePins.set(recipe.id, (futurePins.get(recipe.id) ?? 0) + 1);
+  }
+  for (const [id, count] of futurePins) {
+    if (count > 2) warn(`${recipesById.get(id)!.name} is pinned ${count} times, more than twice a week`);
+  }
+  for (let d = 0; d < WEEK_DAYS - 1; d++) {
+    const today = Object.values(pinned[d]!).map((r) => r.id);
+    const tomorrow = Object.values(pinned[d + 1]!).map((r) => r.id);
+    if (today.some((id) => tomorrow.includes(id))) warn('A recipe is pinned on two days in a row');
+  }
+
+  // ---- 2. Treat cells ----
+  const freeCells: Cell[] = [];
+  for (let day = 0; day < WEEK_DAYS; day++) for (const slot of SLOTS) if (!pinned[day]![slot]) freeCells.push({ day, slot });
+  const treatWanted = Math.max(0, Math.floor(context.treatMealsPerWeek ?? 0));
+  const treatWeight: Record<MealType, number> = { dinner: 3, lunch: 2, snack: 2, breakfast: 1 };
+  const treatCells = pickSpread(freeCells, treatWanted, MAX_TREATS_PER_DAY, rng, (slot) => treatWeight[slot]);
+  if (treatCells.length < treatWanted) warn(`Only ${treatCells.length} treat meals fit in the week (you asked for ${treatWanted})`);
+  const treatByDay: MealType[][] = Array.from({ length: WEEK_DAYS }, () => []);
+  for (const cell of treatCells) treatByDay[cell.day]!.push(cell.slot);
+
+  // ---- 3. "New to you" cells ----
+  const treatKey = new Set(treatCells.map((c) => `${c.day}-${c.slot}`));
+  const placeable = freeCells.filter((c) => !treatKey.has(`${c.day}-${c.slot}`));
+  const placeableCount = placeable.length + pinned.reduce((n, p) => n + Object.keys(p).length, 0);
+  const newTarget = hasHistory ? Math.round(placeableCount * NEW_MEAL_SHARE) : 0;
+  const newCells = pickSpread(placeable, newTarget, MAX_TREATS_PER_DAY, rng, () => 1);
+  const newByDay: MealType[][] = Array.from({ length: WEEK_DAYS }, () => []);
+  for (const cell of newCells) newByDay[cell.day]!.push(cell.slot);
+  let newPlaced = 0;
+
+  // ---- 4. Build the days ----
+  const placedCount = new Map<string, number>();
+  const used = (id: string) => (placedCount.get(id) ?? 0) + (futurePins.get(id) ?? 0);
+  const sourcesThisWeek: ProteinSource[] = [];
+  const planned: Array<{ recipeId: string; day: number }> = [];
+  let yesterdayIds: string[] = [];
+  const days: WeekDay[] = [];
+  const poolOf = (stage: 1 | 2 | 3) =>
+    context.recipes.filter((r) => {
+      const cap = stage === 3 ? 2 : liked.has(r.id) ? 2 : 1;
+      if (used(r.id) >= cap) return false;
+      if (stage === 1 && hasHistory && !eatenEver.has(r.id)) return false;
+      return true;
+    });
+
+  for (let d = 0; d < WEEK_DAYS; d++) {
+    const treatToday = treatByDay[d]!;
+    const forced: Partial<Record<MealType, PlannerRecipe>> = { ...pinned[d] };
+    const pinnedSlots = new Set(Object.keys(forced) as MealType[]);
+    const tomorrowPins = Object.values(pinned[d + 1] ?? {}).map((r) => r.id);
+    const exclude = new Set<string>([...yesterdayIds, ...tomorrowPins.filter((id) => !Object.values(forced).some((r) => r.id === id))]);
+    const extraReasons: string[] = [];
+
+    // New-to-you picks for this day
+    const newSlots = new Set<MealType>();
+    for (const slot of newByDay[d]!) {
+      const takenToday = new Set(Object.values(forced).map((r) => r.id));
+      const options = filterRecipes(context.recipes, context.profile, slot, { now: context.now, slotCalorieShare: slotCalorieShare(split, slot) }).filter(
+        (r) => !eatenEver.has(r.id) && used(r.id) === 0 && !exclude.has(r.id) && !takenToday.has(r.id),
+      );
+      if (options.length === 0) continue;
+      const scored = options.map((r) => ({ r, sim: similarity(r, likedRecipes) })).sort((a, b) => b.sim - a.sim || a.r.id.localeCompare(b.r.id));
+      const similar = scored.filter((o) => o.sim > 0);
+      const top = (similar.length > 0 ? similar : scored).slice(0, 5);
+      const choice = pickWeighted(top, top.map((o) => o.sim + 0.05), rng);
+      forced[slot] = choice.r;
+      newSlots.add(slot);
+      extraReasons.push(`${slot}: ${choice.r.name} is new to you${choice.sim > 0 && likedRecipes.length > 0 ? ', and looks like something you liked' : ''}`);
+    }
+
+    const recentMeals: MealEaten[] = [
+      ...history.map((m) => ({ recipeId: m.recipeId, daysAgo: m.daysAgo + startOffset + d })),
+      ...planned.filter((p) => p.day < d).map((p) => ({ recipeId: p.recipeId, daysAgo: d - p.day })),
+    ];
+    const expected = SLOTS.length - treatToday.length;
+    let best: BuiltDay | null = null;
+    let bestFilled = -1;
+    let bestStage: 1 | 2 | 3 = 1;
+    let lastPool: string | null = null;
+    for (const stage of [1, 2, 3] as const) {
+      const pool = poolOf(stage);
+      const key = pool.map((r) => r.id).join(',');
+      if (key === lastPool) continue; // same pool as the stage before: nothing new to try
+      lastPool = key;
+      const built = buildDay(
+        { ...context, recipes: pool, forced, treatSlots: treatToday, proteinSourcesThisWeek: sourcesThisWeek, excludeRecipeIds: [...exclude], recentMeals },
+        rng,
+      );
+      const filled = built.meals.filter((m) => m.kind === 'recipe').length;
+      if (filled > bestFilled) {
+        best = built;
+        bestFilled = filled;
+        bestStage = stage;
+      }
+      if (filled >= expected) break;
+    }
+    const built = best!;
+    if (bestStage === 3) warn(VARIETY_WARNING);
+    if (bestFilled < expected) {
+      warn(VARIETY_WARNING);
+      warn(`Not enough recipes to fill every meal on ${WEEKDAY_NAMES[weekdayOf(d)]}`);
+    }
+
+    // Bookkeeping for the next days
+    const recipeMeals = built.meals.filter((m) => m.kind === 'recipe');
+    for (const meal of recipeMeals) {
+      placedCount.set(meal.recipeId, (placedCount.get(meal.recipeId) ?? 0) + 1);
+      planned.push({ recipeId: meal.recipeId, day: d });
+      const recipe = recipesById.get(meal.recipeId);
+      if (recipe) sourcesThisWeek.push(mainProteinSource(recipe, context.foods));
+    }
+    for (const recipe of Object.values(pinned[d]!)) futurePins.set(recipe.id, (futurePins.get(recipe.id) ?? 1) - 1);
+    newPlaced += [...newSlots].filter((slot) => recipeMeals.some((m) => m.slot === slot && m.recipeId === forced[slot]?.id)).length;
+    yesterdayIds = built.meals.map((m) => m.recipeId);
+
+    days.push(
+      toWeekDay(built, {
+        date: dateText(startMs, d),
+        weekday: weekdayOf(d),
+        isNewRecipe: (id) => hasHistory && !eatenEver.has(id),
+        isPinned: (slot, id) => pinnedSlots.has(slot) && forced[slot]?.id === id,
+        extraReasons,
+      }),
+    );
+  }
+
+  if (newPlaced < newTarget) warn('Not enough new recipes to show you something new in every 5th meal');
+
+  // ---- 5. Week numbers and warnings ----
+  const { warnings: numberWarnings, ...numbers } = summarizeWeek(days, context.profile);
+  numberWarnings.forEach(warn);
+  return { weekStart: context.weekStart, days, ...numbers, warnings };
+}

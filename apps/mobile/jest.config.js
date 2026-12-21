@@ -20,4 +20,6 @@ module.exports = {
   },
   setupFilesAfterEnv: ['<rootDir>/test-utils/setup.tsx'],
   testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/'],
+  // The first slow render of a file can pass 5 seconds when the whole `npm test` runs every workspace at once.
+  testTimeout: 20000,
 };

@@ -8,7 +8,7 @@ import { toggleGoal } from '../src/lib/goalRules';
 import { verifyOtp } from '../src/lib/authService';
 import { useAuthStore } from '../src/stores/authStore';
 import { useGoalStore } from '../src/stores/goalStore';
-import { authBody, errorBody, jsonResponse, testUser } from '../test-utils/helpers';
+import { authBody, errorBody, jsonResponse, profileBody, testUser } from '../test-utils/helpers';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -210,7 +210,7 @@ describe('HomeScreen goal check', () => {
   });
 
   it('skips Goals when the server already has them', async () => {
-    setFetch(async () => jsonResponse(200, { mainGoal: 'lose', addOns: [] }));
+    setFetch(async () => jsonResponse(200, profileBody()));
     await renderWithQuery(<HomeScreen />);
 
     expect(await screen.findByText("You're logged in")).toBeTruthy();
@@ -226,12 +226,26 @@ describe('HomeScreen goal check', () => {
 
   it('retries a failed save: sends the waiting picks, then shows Home', async () => {
     useGoalStore.setState({ mainGoal: 'lose', addOns: ['budget'] });
-    const fetchMock = setFetch(async () => jsonResponse(200, { mainGoal: 'lose', addOns: ['budget'] }));
+    const fetchMock = setFetch(async () => jsonResponse(200, profileBody({ addOns: ['budget'] })));
     await renderWithQuery(<HomeScreen />);
 
     expect(await screen.findByText("You're logged in")).toBeTruthy();
     expect((fetchMock.mock.calls[0]![1] as RequestInit).method).toBe('PUT');
     expect(useGoalStore.getState().mainGoal).toBeNull();
+  });
+
+  it('resumes About you at Body when the server has goals but no body answers', async () => {
+    setFetch(async () => jsonResponse(200, profileBody({ age: null, sex: null, heightCm: null, weightKg: null, activityLevel: null, workoutDaysPerWeek: null })));
+    await renderWithQuery(<HomeScreen />);
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you/body'));
+  });
+
+  it('resumes About you at Activity when body is saved but activity is not', async () => {
+    setFetch(async () => jsonResponse(200, profileBody({ activityLevel: null, workoutDaysPerWeek: null })));
+    await renderWithQuery(<HomeScreen />);
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you/activity'));
   });
 
   it('shows an error with Try again when the server cannot be reached, and does not leave Home', async () => {

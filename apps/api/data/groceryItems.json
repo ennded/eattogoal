@@ -4,20 +4,159 @@
     "foodIds": ["Toor Dal"],
     "packSizes": [{ "label": "1kg", "grams": 1000 }],
     "shelfLifeDays": 365,
-    "pricePer100g": 12
+    "pricePer100g": 12,
+    "priceSource": "mock"
   },
   {
     "name": "Paneer 200g Pack",
     "foodIds": ["Paneer"],
     "packSizes": [{ "label": "200g", "grams": 200 }],
     "shelfLifeDays": 5,
-    "pricePer100g": 40
+    "pricePer100g": 40,
+    "priceSource": "mock"
   },
   {
-    "name": "Rice 5kg Pack",
+    "name": "Rice 1kg or 5kg Pack",
     "foodIds": ["Rice"],
-    "packSizes": [{ "label": "5kg", "grams": 5000 }],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }, { "label": "5kg", "grams": 5000 }],
     "shelfLifeDays": 365,
-    "pricePer100g": 6
+    "pricePer100g": 6,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Wheat Flour (Atta) 1kg or 5kg Pack",
+    "foodIds": ["Wheat Flour (Atta)"],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }, { "label": "5kg", "grams": 5000 }],
+    "shelfLifeDays": 180,
+    "pricePer100g": 5,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Moong Dal 1kg Pack",
+    "foodIds": ["Moong Dal"],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }],
+    "shelfLifeDays": 365,
+    "pricePer100g": 13,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Chickpeas (Chana) 1kg Pack",
+    "foodIds": ["Chickpeas (Chana)"],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }],
+    "shelfLifeDays": 365,
+    "pricePer100g": 10,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Milk 1kg Pack",
+    "foodIds": ["Milk"],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }],
+    "shelfLifeDays": 2,
+    "pricePer100g": 6,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Curd 400g Pack",
+    "foodIds": ["Curd"],
+    "packSizes": [{ "label": "400g", "grams": 400 }],
+    "shelfLifeDays": 5,
+    "pricePer100g": 7,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Ghee 500g Pack",
+    "foodIds": ["Ghee"],
+    "packSizes": [{ "label": "500g", "grams": 500 }],
+    "shelfLifeDays": 180,
+    "pricePer100g": 60,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Mustard Oil 1kg Pack",
+    "foodIds": ["Mustard Oil"],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }],
+    "shelfLifeDays": 365,
+    "pricePer100g": 18,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Potato 1kg Pack",
+    "foodIds": ["Potato"],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }],
+    "shelfLifeDays": 14,
+    "pricePer100g": 3,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Onion 1kg Pack",
+    "foodIds": ["Onion"],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }],
+    "shelfLifeDays": 21,
+    "pricePer100g": 4,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Tomato 500g Pack",
+    "foodIds": ["Tomato"],
+    "packSizes": [{ "label": "500g", "grams": 500 }],
+    "shelfLifeDays": 5,
+    "pricePer100g": 4,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Spinach 250g Bunch",
+    "foodIds": ["Spinach"],
+    "packSizes": [{ "label": "250g", "grams": 250 }],
+    "shelfLifeDays": 3,
+    "pricePer100g": 4,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Cauliflower 500g Piece",
+    "foodIds": ["Cauliflower"],
+    "packSizes": [{ "label": "500g", "grams": 500 }],
+    "shelfLifeDays": 5,
+    "pricePer100g": 5,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Banana 500g Pack",
+    "foodIds": ["Banana"],
+    "packSizes": [{ "label": "500g", "grams": 500 }],
+    "shelfLifeDays": 4,
+    "pricePer100g": 5,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Eggs 12 Pack",
+    "foodIds": ["Egg"],
+    "packSizes": [{ "label": "12 eggs", "grams": 600 }],
+    "shelfLifeDays": 14,
+    "pricePer100g": 12,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Chicken Breast 500g Pack",
+    "foodIds": ["Chicken Breast"],
+    "packSizes": [{ "label": "500g", "grams": 500 }],
+    "shelfLifeDays": 2,
+    "pricePer100g": 25,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Peanuts 500g Pack",
+    "foodIds": ["Peanuts"],
+    "packSizes": [{ "label": "500g", "grams": 500 }],
+    "shelfLifeDays": 180,
+    "pricePer100g": 14,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Sugar 1kg Pack",
+    "foodIds": ["Sugar"],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }],
+    "shelfLifeDays": 365,
+    "pricePer100g": 4.5,
+    "priceSource": "mock"
   }
 ]

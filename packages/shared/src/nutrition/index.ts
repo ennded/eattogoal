@@ -1,4 +1,5 @@
 export { computeRecipeNutrition } from './computeRecipeNutrition.js';
+export { isJainExcludedFood, jainExclusionFor, JAIN_EXCLUDED_FOODS } from './jainGuard.js';
 export type {
   ComputedRecipeNutrition,
   FoodNutritionSource,

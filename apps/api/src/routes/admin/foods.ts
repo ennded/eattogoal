@@ -13,6 +13,7 @@ import { ApiError } from '../../middleware/errorHandler.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { paginationQuerySchema, parseQuery } from './pagination.js';
 import { parseBody } from './validateBody.js';
+import { recomputeRecipesUsingFood } from './recipeComputation.js';
 
 export const adminFoodsRouter = Router();
 adminFoodsRouter.param('id', validateObjectIdParam);
@@ -33,6 +34,7 @@ function toFoodDto(doc: HydratedDocument<FoodDocument>): Food {
     localNames: doc.localNames,
     category: doc.category,
     per100g: doc.per100g,
+    yieldFactor: doc.yieldFactor,
     dietType: doc.dietType,
     jainSafe: doc.jainSafe,
     allergens: doc.allergens,
@@ -101,6 +103,9 @@ adminFoodsRouter.patch('/foods/:id', async (req, res, next) => {
     const doc = await findFoodOrFail(req.params.id);
     doc.set(update);
     await doc.save();
+    // Recipes store computed numbers and allergens: compute them again from the new food values.
+    const { skipped } = await recomputeRecipesUsingFood(doc._id);
+    if (skipped.length > 0) req.log.warn({ foodId: doc._id, skipped }, 'Recipes not recalculated: a food or measure is missing');
     res.json(toFoodDto(doc));
   } catch (error) {
     next(error);

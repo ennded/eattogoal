@@ -1,0 +1,30 @@
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** India time is UTC+5:30, with no summer time. */
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/** The same moment, moved so that its UTC date is the date in India. The planner reads UTC dates. */
+export function toIndiaClock(moment: Date): Date {
+  return new Date(moment.getTime() + IST_OFFSET_MS);
+}
+
+/** UTC midnight of today's date in India. */
+export function indiaToday(now: Date): Date {
+  return parseDay(dayText(toIndiaClock(now)));
+}
+
+/** YYYY-MM-DD of a date stored as UTC midnight. */
+export function dayText(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export function parseDay(text: string): Date {
+  return new Date(`${text}T00:00:00Z`);
+}
+
+export function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * DAY_MS);
+}
+
+export function daysBetween(from: Date, to: Date): number {
+  return Math.round((to.getTime() - from.getTime()) / DAY_MS);
+}

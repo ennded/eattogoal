@@ -12,6 +12,7 @@ export const colors = {
   line: '#D5DED7',
   ink: '#14201A',
   inkSoft: '#55635B',
+  muted: '#9AA59F',
   protein: '#3BAF7A',
   carbs: '#F2C94C',
   fat: '#F2994A',

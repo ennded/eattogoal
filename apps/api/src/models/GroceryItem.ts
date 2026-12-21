@@ -1,4 +1,5 @@
 import { Schema, model, Types } from 'mongoose';
+import type { PriceSource } from '@eat2goal/shared';
 
 export interface GroceryItemDocument {
   name: string;
@@ -6,6 +7,7 @@ export interface GroceryItemDocument {
   packSizes: { label: string; grams: number }[];
   shelfLifeDays: number;
   pricePer100g: number;
+  priceSource: PriceSource;
 }
 
 const groceryItemSchema = new Schema<GroceryItemDocument>(
@@ -21,6 +23,7 @@ const groceryItemSchema = new Schema<GroceryItemDocument>(
     ],
     shelfLifeDays: { type: Number, required: true },
     pricePer100g: { type: Number, required: true },
+    priceSource: { type: String, enum: ['mock', 'manual'], required: true, default: 'manual' },
   },
   { timestamps: true },
 );
