@@ -412,3 +412,58 @@ describe('admin CRUD for portion measures and grocery items', () => {
     expect(bad.status).toBe(400);
   });
 });
+
+describe('PATCH /admin/foods/:id', () => {
+  async function patchFood(id: string, body: object) {
+    return request(buildTestApp())
+      .patch(`/api/v1/admin/foods/${id}`)
+      .set('Authorization', `Bearer ${await adminToken()}`)
+      .send(body);
+  }
+
+  it('recalculates the recipes that use the food, and keeps their status and raw grams', async () => {
+    const recipe = await seedOneDraftRecipe();
+    await RecipeModel.updateOne({ _id: recipe._id }, { status: 'approved' });
+    const foodId = recipe.ingredients[0]!.foodId.toString();
+
+    const response = await patchFood(foodId, {
+      per100g: { kcal: 365, protein: 7.1, carbs: 80, fat: 0.7, fibre: 1.3 },
+      yieldFactor: 2.8,
+      allergens: ['gluten'],
+    });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ yieldFactor: 2.8, per100g: { kcal: 365 } });
+
+    const saved = await RecipeModel.findById(recipe._id);
+    expect(saved?.computed.nutrition.kcal).toBe(548); // 150 g raw x 3.65
+    expect(saved?.computed.allergens).toEqual(['gluten']);
+    expect(saved?.status).toBe('approved');
+    expect(saved?.ingredients[0]?.rawGrams).toBe(150);
+  });
+
+  it('does not touch recipes without the food', async () => {
+    const recipe = await seedOneDraftRecipe();
+    const other = await FoodModel.create({ name: 'Curd', category: 'dairy', per100g: { kcal: 60, protein: 3.5, carbs: 4.7, fat: 3.3, fibre: 0 }, dietType: 'veg' });
+    expect((await patchFood(other.id, { per100g: { kcal: 61, protein: 3.5, carbs: 4.7, fat: 3.3, fibre: 0 } })).status).toBe(200);
+    expect((await RecipeModel.findById(recipe._id))?.computed.nutrition.kcal).toBe(195);
+  });
+
+  it('keeps the fields that are not sent, such as allergens', async () => {
+    const food = await FoodModel.create({ name: 'Milk', localNames: ['Doodh'], category: 'dairy', per100g: { kcal: 61, protein: 3.2, carbs: 4.8, fat: 3.3, fibre: 0 }, dietType: 'veg', jainSafe: true, allergens: ['milk'], verified: true });
+    const response = await patchFood(food.id, { name: 'Cow Milk' });
+    expect(response.body).toMatchObject({ name: 'Cow Milk', localNames: ['Doodh'], jainSafe: true, allergens: ['milk'], verified: true });
+  });
+
+  it('still saves the food when a recipe points to a deleted measure', async () => {
+    const recipe = await seedOneDraftRecipe();
+    await PortionMeasureModel.deleteMany({});
+    const response = await patchFood(recipe.ingredients[0]!.foodId.toString(), { yieldFactor: 3 });
+    expect(response.status).toBe(200);
+    expect((await RecipeModel.findById(recipe._id))?.computed.nutrition.kcal).toBe(195);
+  });
+
+  it('rejects a yield factor of 0', async () => {
+    const recipe = await seedOneDraftRecipe();
+    expect((await patchFood(recipe.ingredients[0]!.foodId.toString(), { yieldFactor: 0 })).status).toBe(400);
+  });
+});

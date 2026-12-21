@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
   computeRecipeNutrition,
+  cookedToRawGrams,
   mealTypeSchema,
+  rawToCookedGrams,
   recipeStyleSchema,
   regionSchema,
   type Food,
@@ -20,7 +22,21 @@ const STYLES = recipeStyleSchema.options;
 
 interface IngredientRow {
   foodId: string;
-  rawGrams: number;
+  /** The number as typed: raw or cooked grams, see `state`. */
+  grams: number;
+  state: 'raw' | 'cooked';
+}
+
+const EMPTY_ROW: IngredientRow = { foodId: '', grams: 0, state: 'raw' };
+
+/** Cooked grams can only be typed for a food with a yield factor. Any other food is always raw. */
+function isCooked(row: IngredientRow, food: Food | undefined): boolean {
+  return row.state === 'cooked' && food?.yieldFactor !== undefined;
+}
+
+/** What is saved: always raw grams. */
+function rawGramsOf(row: IngredientRow, food: Food | undefined): number {
+  return isCooked(row, food) ? cookedToRawGrams(row.grams, food!.yieldFactor!) : row.grams;
 }
 
 function ChipToggle<T extends string>({
@@ -71,7 +87,7 @@ export function RecipeBuilder({
   isSubmitting,
 }: RecipeBuilderProps) {
   const [name, setName] = useState('');
-  const [ingredients, setIngredients] = useState<IngredientRow[]>([{ foodId: '', rawGrams: 0 }]);
+  const [ingredients, setIngredients] = useState<IngredientRow[]>([EMPTY_ROW]);
   const [mealTypes, setMealTypes] = useState<MealType[]>([]);
   const [regions, setRegions] = useState<Region[]>([]);
   const [styles, setStyles] = useState<RecipeStyle[]>([]);
@@ -86,9 +102,9 @@ export function RecipeBuilder({
   }, [foods]);
 
   const livePreview = useMemo(() => {
-    const validIngredients = ingredients.filter(
-      (ingredient) => ingredient.foodId && foodsById[ingredient.foodId],
-    );
+    const validIngredients = ingredients
+      .filter((row) => row.foodId && foodsById[row.foodId])
+      .map((row) => ({ foodId: row.foodId, rawGrams: rawGramsOf(row, foodsById[row.foodId]) }));
     if (validIngredients.length === 0) return null;
     return computeRecipeNutrition(
       { ingredients: validIngredients },
@@ -101,7 +117,7 @@ export function RecipeBuilder({
   }
 
   function addIngredientRow() {
-    setIngredients((rows) => [...rows, { foodId: '', rawGrams: 0 }]);
+    setIngredients((rows) => [...rows, EMPTY_ROW]);
   }
 
   function removeIngredientRow(index: number) {
@@ -110,9 +126,9 @@ export function RecipeBuilder({
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    const validIngredients = ingredients.filter(
-      (ingredient) => ingredient.foodId && ingredient.rawGrams > 0,
-    );
+    const validIngredients = ingredients
+      .map((row) => ({ foodId: row.foodId, rawGrams: rawGramsOf(row, foodsById[row.foodId]) }))
+      .filter((ingredient) => ingredient.foodId && ingredient.rawGrams > 0);
 
     onSubmit({
       name,
@@ -149,43 +165,67 @@ export function RecipeBuilder({
 
       <div className="flex flex-col gap-2">
         <span className="text-sm font-semibold text-ink-soft">
-          Ingredients (raw grams per serving)
+          Ingredients (grams per serving, saved as raw)
         </span>
-        {ingredients.map((ingredient, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <select
-              value={ingredient.foodId}
-              onChange={(event) => updateIngredient(index, { foodId: event.target.value })}
-              className="flex-1 rounded-lg border border-line px-3 py-2 text-sm text-ink"
-            >
-              <option value="">Select a food</option>
-              {foods.map((food) => (
-                <option key={food.id} value={food.id}>
-                  {food.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              min={0}
-              step="any"
-              aria-label={`Raw grams for ingredient ${index + 1}`}
-              value={ingredient.rawGrams}
-              onChange={(event) =>
-                updateIngredient(index, { rawGrams: Number(event.target.value) })
-              }
-              className="w-24 rounded-lg border border-line px-3 py-2 text-sm text-ink"
-            />
-            <span className="text-xs text-ink-soft">g</span>
-            <button
-              type="button"
-              onClick={() => removeIngredientRow(index)}
-              className="text-xs font-semibold text-danger"
-            >
-              Remove
-            </button>
-          </div>
-        ))}
+        {ingredients.map((ingredient, index) => {
+          const food = foodsById[ingredient.foodId];
+          const cooked = isCooked(ingredient, food);
+          return (
+            <div key={index} className="flex flex-wrap items-center gap-2">
+              <select
+                value={ingredient.foodId}
+                onChange={(event) => updateIngredient(index, { foodId: event.target.value })}
+                className="flex-1 rounded-lg border border-line px-3 py-2 text-sm text-ink"
+              >
+                <option value="">Select a food</option>
+                {foods.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min={0}
+                step="any"
+                aria-label={`${cooked ? 'Cooked' : 'Raw'} grams for ingredient ${index + 1}`}
+                value={ingredient.grams}
+                onChange={(event) =>
+                  updateIngredient(index, { grams: Number(event.target.value) })
+                }
+                className="w-24 rounded-lg border border-line px-3 py-2 text-sm text-ink"
+              />
+              <span className="text-xs text-ink-soft">g</span>
+              {food?.yieldFactor !== undefined ? (
+                <>
+                  <select
+                    aria-label={`Raw or cooked for ingredient ${index + 1}`}
+                    value={ingredient.state}
+                    onChange={(event) =>
+                      updateIngredient(index, { state: event.target.value as IngredientRow['state'] })
+                    }
+                    className="rounded-lg border border-line px-2 py-2 text-sm text-ink"
+                  >
+                    <option value="raw">raw</option>
+                    <option value="cooked">cooked</option>
+                  </select>
+                  <span className="text-xs text-ink-soft">
+                    {cooked
+                      ? `= ${rawGramsOf(ingredient, food)} g raw`
+                      : `= ${rawToCookedGrams(ingredient.grams, food.yieldFactor)} g cooked`}
+                  </span>
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => removeIngredientRow(index)}
+                className="text-xs font-semibold text-danger"
+              >
+                Remove
+              </button>
+            </div>
+          );
+        })}
         <Button type="button" variant="text" onClick={addIngredientRow}>
           + Add ingredient
         </Button>

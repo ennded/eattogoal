@@ -1,0 +1,31 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { FoodForm } from './FoodForm';
+
+describe('FoodForm: yield factor', () => {
+  it('saves it, clears it, and may be left empty', async () => {
+    const onSubmit = vi.fn();
+    render(<FoodForm onSubmit={onSubmit} isSubmitting={false} />);
+    const add = async (name: string, factor: string) => {
+      fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: name } });
+      fireEvent.change(screen.getByLabelText(/yield factor/i), { target: { value: factor } });
+      const calls = onSubmit.mock.calls.length;
+      fireEvent.click(screen.getByRole('button', { name: /add food/i }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(calls + 1));
+      return onSubmit.mock.calls[calls]![0] as { yieldFactor?: number };
+    };
+    expect((await add('Rice', '2.8')).yieldFactor).toBe(2.8);
+    await waitFor(() => expect(screen.getByLabelText(/yield factor/i)).toHaveValue(null));
+    expect((await add('Banana', '')).yieldFactor).toBeUndefined();
+  });
+
+  it('refuses 0', async () => {
+    const onSubmit = vi.fn();
+    render(<FoodForm onSubmit={onSubmit} isSubmitting={false} />);
+    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: 'Rice' } });
+    fireEvent.change(screen.getByLabelText(/yield factor/i), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: /add food/i }));
+    expect(await screen.findByText(/>0/)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

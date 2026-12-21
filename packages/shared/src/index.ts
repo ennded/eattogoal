@@ -121,6 +121,7 @@ export type {
 } from './schemas/appProduct.js';
 
 export { computeRecipeNutrition } from './nutrition/computeRecipeNutrition.js';
+export { rawToCookedGrams, cookedToRawGrams } from './nutrition/yield.js';
 export { isJainExcludedFood, jainExclusionFor, JAIN_EXCLUDED_FOODS } from './nutrition/jainGuard.js';
 export type {
   ComputedRecipeNutrition,

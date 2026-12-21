@@ -12,6 +12,8 @@ export interface FoodDocument {
     fat: number;
     fibre: number;
   };
+  /** Cooked grams from 1 g raw. per100g is always raw. */
+  yieldFactor?: number;
   dietType: DietType;
   jainSafe: boolean;
   allergens: Allergen[];
@@ -31,6 +33,7 @@ const foodSchema = new Schema<FoodDocument>(
       fat: { type: Number, required: true },
       fibre: { type: Number, required: true },
     },
+    yieldFactor: { type: Number, min: 0 },
     dietType: { type: String, required: true },
     jainSafe: { type: Boolean, default: false },
     allergens: { type: [String], default: [] },

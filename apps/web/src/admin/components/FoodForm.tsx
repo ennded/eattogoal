@@ -57,6 +57,8 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
 
   function submit(values: FoodInput) {
     onSubmit(values);
+    // Clear it first: reset() alone keeps a field whose default is empty, so the next food would get this factor.
+    setValue('yieldFactor', undefined);
     reset(DEFAULT_VALUES);
   }
 
@@ -116,7 +118,7 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
       </div>
 
       <div>
-        <span className="text-sm font-semibold text-ink-soft">Per 100 g</span>
+        <span className="text-sm font-semibold text-ink-soft">Per 100 g (raw, before cooking)</span>
         <div className="mt-1.5 grid grid-cols-5 gap-2">
           {(['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const).map((field) => (
             <label key={field} className="flex flex-col gap-1 text-xs text-ink-soft">
@@ -131,6 +133,22 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
           ))}
         </div>
       </div>
+
+      <label className="flex flex-col gap-1 text-sm text-ink-soft">
+        Yield factor (optional): cooked grams from 1 g raw, e.g. 2.8 for rice
+        <input
+          type="number"
+          step="any"
+          {...register('yieldFactor', {
+            setValueAs: (value: unknown) =>
+              value === '' || value === undefined || value === null ? undefined : Number(value),
+          })}
+          className="w-32 rounded-lg border border-line px-3 py-2 text-ink"
+        />
+        {errors.yieldFactor ? (
+          <span className="text-xs text-danger">{errors.yieldFactor.message}</span>
+        ) : null}
+      </label>
 
       <div className="flex flex-wrap gap-2">
         {ALLERGENS.map((allergen) => {

@@ -143,9 +143,40 @@ describe('importSampleData: the shipped sample data', () => {
     await importSampleData(sampleData());
     const recipes = await RecipeModel.find();
     for (const recipe of recipes) expect(recipe.computed.costPerServing, recipe.name).toBeGreaterThan(0);
-    // Toor dal 150 g x 12 + onion 20 g x 4 + tomato 20 g x 4 + ghee 8 g x 60 + rice 200 g x 6, all per 100 g
+    // Raw grams: toor dal 53 g x 12 + onion 20 g x 4 + tomato 20 g x 4 + ghee 8 g x 60 + rice 71 g x 6, all per 100 g
     const dal = await RecipeModel.findOne({ name: 'Dal Tadka with Rice' });
-    expect(dal?.computed.costPerServing).toBe(36.4);
+    expect(dal?.computed.costPerServing).toBe(17.02);
+  });
+
+  it('food values are raw: dry grains and pulses never have cooked-looking calories', async () => {
+    await importSampleData(sampleData());
+    const dry = await FoodModel.find({ category: { $in: ['grain', 'pulse'] } });
+    expect(dry.length).toBeGreaterThanOrEqual(5);
+    // Dry grains and pulses have about 280 to 400 kcal per 100 g. Cooked ones have about 100 to 170.
+    for (const food of dry) expect(food.per100g.kcal, food.name).toBeGreaterThan(250);
+    expect((await FoodModel.findOne({ name: 'Chicken Breast' }))?.per100g.protein).toBeLessThan(26); // cooked is about 31
+  });
+
+  it('foods that change weight when cooked have a yield factor, and stay unverified', async () => {
+    await importSampleData(sampleData());
+    const foods = await FoodModel.find({ yieldFactor: { $exists: true } });
+    expect(Object.fromEntries(foods.map((f) => [f.name, f.yieldFactor]))).toEqual({
+      Rice: 2.8, 'Toor Dal': 2.85, 'Moong Dal': 3.3, 'Chickpeas (Chana)': 2.3, 'Chicken Breast': 0.73,
+    });
+    expect(foods.every((f) => f.verified === false)).toBe(true);
+  });
+
+  it('a serving of rice is a normal cooked amount when the yield factor is applied', async () => {
+    await importSampleData(sampleData());
+    const rice = (await FoodModel.findOne({ name: 'Rice' }))!;
+    const recipes = await RecipeModel.find({ 'ingredients.foodId': rice._id });
+    expect(recipes).toHaveLength(15);
+    for (const recipe of recipes) {
+      const { rawGrams } = recipe.ingredients.find((i) => i.foodId.equals(rice._id))!;
+      const cooked = rawGrams * rice.yieldFactor!;
+      expect(cooked, recipe.name).toBeGreaterThan(145);
+      expect(cooked, recipe.name).toBeLessThan(255);
+    }
   });
 
   it('keeps every recipe in a sensible calorie range, so a day can be built', async () => {

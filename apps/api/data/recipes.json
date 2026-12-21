@@ -2,7 +2,7 @@
   {
     "name": "Dal Tadka",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Toor Dal", "rawGrams": 53 },
       { "foodName": "Onion", "rawGrams": 20 },
       { "foodName": "Tomato", "rawGrams": 20 },
       { "foodName": "Ghee", "rawGrams": 5 }
@@ -44,7 +44,7 @@
   {
     "name": "Chicken Curry",
     "ingredients": [
-      { "foodName": "Chicken Breast", "rawGrams": 150 },
+      { "foodName": "Chicken Breast", "rawGrams": 205 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Mustard Oil", "rawGrams": 10 }
@@ -58,7 +58,7 @@
   {
     "name": "Chana Masala",
     "ingredients": [
-      { "foodName": "Chickpeas (Chana)", "rawGrams": 150 },
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Mustard Oil", "rawGrams": 10 }
@@ -184,7 +184,7 @@
   {
     "name": "Moong Dal Chilla",
     "ingredients": [
-      { "foodName": "Moong Dal", "rawGrams": 260 },
+      { "foodName": "Moong Dal", "rawGrams": 79 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 40 },
       { "foodName": "Mustard Oil", "rawGrams": 10 }
@@ -198,7 +198,7 @@
   {
     "name": "Paneer Stuffed Moong Chilla",
     "ingredients": [
-      { "foodName": "Moong Dal", "rawGrams": 200 },
+      { "foodName": "Moong Dal", "rawGrams": 61 },
       { "foodName": "Paneer", "rawGrams": 60 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Mustard Oil", "rawGrams": 8 }
@@ -282,8 +282,8 @@
   {
     "name": "Dal Khichdi with Ghee",
     "ingredients": [
-      { "foodName": "Rice", "rawGrams": 150 },
-      { "foodName": "Moong Dal", "rawGrams": 100 },
+      { "foodName": "Rice", "rawGrams": 54 },
+      { "foodName": "Moong Dal", "rawGrams": 30 },
       { "foodName": "Ghee", "rawGrams": 10 },
       { "foodName": "Curd", "rawGrams": 100 }
     ],
@@ -296,11 +296,11 @@
   {
     "name": "Dal Tadka with Rice",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Toor Dal", "rawGrams": 53 },
       { "foodName": "Onion", "rawGrams": 20 },
       { "foodName": "Tomato", "rawGrams": 20 },
       { "foodName": "Ghee", "rawGrams": 8 },
-      { "foodName": "Rice", "rawGrams": 200 }
+      { "foodName": "Rice", "rawGrams": 71 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["north_indian"],
@@ -311,7 +311,7 @@
   {
     "name": "Dal Tadka with Roti",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Toor Dal", "rawGrams": 53 },
       { "foodName": "Onion", "rawGrams": 20 },
       { "foodName": "Tomato", "rawGrams": 20 },
       { "foodName": "Ghee", "rawGrams": 8 },
@@ -326,9 +326,9 @@
   {
     "name": "Varan Bhaat",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Toor Dal", "rawGrams": 53 },
       { "foodName": "Ghee", "rawGrams": 10 },
-      { "foodName": "Rice", "rawGrams": 200 }
+      { "foodName": "Rice", "rawGrams": 71 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["maharashtrian"],
@@ -339,10 +339,10 @@
   {
     "name": "Aamti with Rice",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Toor Dal", "rawGrams": 53 },
       { "foodName": "Tomato", "rawGrams": 40 },
       { "foodName": "Mustard Oil", "rawGrams": 8 },
-      { "foodName": "Rice", "rawGrams": 200 }
+      { "foodName": "Rice", "rawGrams": 71 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["maharashtrian"],
@@ -353,8 +353,8 @@
   {
     "name": "Moong Dal Khichdi with Curd",
     "ingredients": [
-      { "foodName": "Rice", "rawGrams": 150 },
-      { "foodName": "Moong Dal", "rawGrams": 100 },
+      { "foodName": "Rice", "rawGrams": 54 },
+      { "foodName": "Moong Dal", "rawGrams": 30 },
       { "foodName": "Ghee", "rawGrams": 10 },
       { "foodName": "Curd", "rawGrams": 150 },
       { "foodName": "Tomato", "rawGrams": 30 }
@@ -368,8 +368,8 @@
   {
     "name": "Cauliflower Khichdi with Curd",
     "ingredients": [
-      { "foodName": "Rice", "rawGrams": 150 },
-      { "foodName": "Moong Dal", "rawGrams": 100 },
+      { "foodName": "Rice", "rawGrams": 54 },
+      { "foodName": "Moong Dal", "rawGrams": 30 },
       { "foodName": "Cauliflower", "rawGrams": 100 },
       { "foodName": "Ghee", "rawGrams": 10 },
       { "foodName": "Curd", "rawGrams": 100 }
@@ -383,11 +383,11 @@
   {
     "name": "Toor Dal Palak with Rice",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Toor Dal", "rawGrams": 53 },
       { "foodName": "Spinach", "rawGrams": 100 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Mustard Oil", "rawGrams": 8 },
-      { "foodName": "Rice", "rawGrams": 200 }
+      { "foodName": "Rice", "rawGrams": 71 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["north_indian"],
@@ -398,7 +398,7 @@
   {
     "name": "Toor Dal Palak with Roti",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Toor Dal", "rawGrams": 53 },
       { "foodName": "Spinach", "rawGrams": 100 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Mustard Oil", "rawGrams": 8 },
@@ -413,12 +413,12 @@
   {
     "name": "Mixed Dal with Rice",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 80 },
-      { "foodName": "Moong Dal", "rawGrams": 80 },
+      { "foodName": "Toor Dal", "rawGrams": 28 },
+      { "foodName": "Moong Dal", "rawGrams": 24 },
       { "foodName": "Onion", "rawGrams": 20 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Mustard Oil", "rawGrams": 8 },
-      { "foodName": "Rice", "rawGrams": 200 }
+      { "foodName": "Rice", "rawGrams": 71 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["pan_indian"],
@@ -429,7 +429,7 @@
   {
     "name": "Moong Dal with Roti",
     "ingredients": [
-      { "foodName": "Moong Dal", "rawGrams": 200 },
+      { "foodName": "Moong Dal", "rawGrams": 61 },
       { "foodName": "Tomato", "rawGrams": 40 },
       { "foodName": "Mustard Oil", "rawGrams": 10 },
       { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
@@ -443,7 +443,7 @@
   {
     "name": "Tomato Dal with Roti",
     "ingredients": [
-      { "foodName": "Toor Dal", "rawGrams": 150 },
+      { "foodName": "Toor Dal", "rawGrams": 53 },
       { "foodName": "Tomato", "rawGrams": 60 },
       { "foodName": "Ghee", "rawGrams": 8 },
       { "foodName": "Wheat Flour (Atta)", "rawGrams": 90 }
@@ -457,7 +457,7 @@
   {
     "name": "Chana Masala with Roti",
     "ingredients": [
-      { "foodName": "Chickpeas (Chana)", "rawGrams": 150 },
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 40 },
       { "foodName": "Mustard Oil", "rawGrams": 10 },
@@ -472,11 +472,11 @@
   {
     "name": "Chana Masala with Rice",
     "ingredients": [
-      { "foodName": "Chickpeas (Chana)", "rawGrams": 150 },
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 40 },
       { "foodName": "Mustard Oil", "rawGrams": 10 },
-      { "foodName": "Rice", "rawGrams": 200 }
+      { "foodName": "Rice", "rawGrams": 71 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["north_indian"],
@@ -487,7 +487,7 @@
   {
     "name": "Chana Usal with Poli",
     "ingredients": [
-      { "foodName": "Chickpeas (Chana)", "rawGrams": 150 },
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 40 },
       { "foodName": "Mustard Oil", "rawGrams": 10 },
@@ -502,7 +502,7 @@
   {
     "name": "Jain Chana with Roti",
     "ingredients": [
-      { "foodName": "Chickpeas (Chana)", "rawGrams": 150 },
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 65 },
       { "foodName": "Tomato", "rawGrams": 60 },
       { "foodName": "Mustard Oil", "rawGrams": 10 },
       { "foodName": "Wheat Flour (Atta)", "rawGrams": 75 }
@@ -537,7 +537,7 @@
       { "foodName": "Onion", "rawGrams": 20 },
       { "foodName": "Tomato", "rawGrams": 20 },
       { "foodName": "Ghee", "rawGrams": 8 },
-      { "foodName": "Rice", "rawGrams": 200 }
+      { "foodName": "Rice", "rawGrams": 71 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["north_indian"],
@@ -638,7 +638,7 @@
   {
     "name": "Masale Bhaat",
     "ingredients": [
-      { "foodName": "Rice", "rawGrams": 220 },
+      { "foodName": "Rice", "rawGrams": 79 },
       { "foodName": "Cauliflower", "rawGrams": 100 },
       { "foodName": "Peanuts", "rawGrams": 20 },
       { "foodName": "Mustard Oil", "rawGrams": 10 }
@@ -668,7 +668,7 @@
   {
     "name": "Curd Rice with Peanuts",
     "ingredients": [
-      { "foodName": "Rice", "rawGrams": 250 },
+      { "foodName": "Rice", "rawGrams": 89 },
       { "foodName": "Curd", "rawGrams": 150 },
       { "foodName": "Peanuts", "rawGrams": 20 },
       { "foodName": "Ghee", "rawGrams": 5 }
@@ -686,7 +686,7 @@
       { "foodName": "Onion", "rawGrams": 40 },
       { "foodName": "Tomato", "rawGrams": 60 },
       { "foodName": "Mustard Oil", "rawGrams": 10 },
-      { "foodName": "Rice", "rawGrams": 180 }
+      { "foodName": "Rice", "rawGrams": 64 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["north_indian"],
@@ -712,11 +712,11 @@
   {
     "name": "Chicken Curry with Rice",
     "ingredients": [
-      { "foodName": "Chicken Breast", "rawGrams": 150 },
+      { "foodName": "Chicken Breast", "rawGrams": 205 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 40 },
       { "foodName": "Mustard Oil", "rawGrams": 10 },
-      { "foodName": "Rice", "rawGrams": 200 }
+      { "foodName": "Rice", "rawGrams": 71 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["north_indian"],
@@ -727,7 +727,7 @@
   {
     "name": "Chicken Curry with Roti",
     "ingredients": [
-      { "foodName": "Chicken Breast", "rawGrams": 150 },
+      { "foodName": "Chicken Breast", "rawGrams": 205 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 40 },
       { "foodName": "Mustard Oil", "rawGrams": 10 },
@@ -742,11 +742,11 @@
   {
     "name": "Chicken Palak with Rice",
     "ingredients": [
-      { "foodName": "Chicken Breast", "rawGrams": 140 },
+      { "foodName": "Chicken Breast", "rawGrams": 192 },
       { "foodName": "Spinach", "rawGrams": 120 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Mustard Oil", "rawGrams": 10 },
-      { "foodName": "Rice", "rawGrams": 180 }
+      { "foodName": "Rice", "rawGrams": 64 }
     ],
     "mealTypes": ["lunch", "dinner"],
     "regions": ["north_indian"],
@@ -757,7 +757,7 @@
   {
     "name": "Chicken Potato Curry with Roti",
     "ingredients": [
-      { "foodName": "Chicken Breast", "rawGrams": 130 },
+      { "foodName": "Chicken Breast", "rawGrams": 178 },
       { "foodName": "Potato", "rawGrams": 100 },
       { "foodName": "Onion", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 30 },
@@ -808,7 +808,7 @@
   {
     "name": "Chana Chaat",
     "ingredients": [
-      { "foodName": "Chickpeas (Chana)", "rawGrams": 100 },
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 43 },
       { "foodName": "Onion", "rawGrams": 20 },
       { "foodName": "Tomato", "rawGrams": 30 }
     ],
@@ -821,7 +821,7 @@
   {
     "name": "Peanut Chana Chaat",
     "ingredients": [
-      { "foodName": "Chickpeas (Chana)", "rawGrams": 60 },
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 26 },
       { "foodName": "Peanuts", "rawGrams": 15 },
       { "foodName": "Tomato", "rawGrams": 30 },
       { "foodName": "Onion", "rawGrams": 15 }
@@ -835,7 +835,7 @@
   {
     "name": "Roasted Chana",
     "ingredients": [
-      { "foodName": "Chickpeas (Chana)", "rawGrams": 110 }
+      { "foodName": "Chickpeas (Chana)", "rawGrams": 48 }
     ],
     "mealTypes": ["snack"],
     "regions": ["pan_indian"],
@@ -958,7 +958,7 @@
   {
     "name": "Mini Moong Chilla",
     "ingredients": [
-      { "foodName": "Moong Dal", "rawGrams": 100 },
+      { "foodName": "Moong Dal", "rawGrams": 30 },
       { "foodName": "Tomato", "rawGrams": 20 },
       { "foodName": "Mustard Oil", "rawGrams": 4 }
     ],
