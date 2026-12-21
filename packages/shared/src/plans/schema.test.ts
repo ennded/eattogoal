@@ -3,6 +3,10 @@ import {
   MAX_AVOID_FOODS,
   MAX_PINNED_MEALS,
   avoidFoodIdsSchema,
+  createPlanRequestSchema,
+  pinnedMealsSchema,
+  recipeFeedbackRequestSchema,
+  swapMealRequestSchema,
   feedbackRatingSchema,
   feedbackReasonSchema,
   pinnedMealSchema,
@@ -48,5 +52,30 @@ describe('plan enums and limits', () => {
     expect(repeated.success).toBe(false);
     expect(repeated.error?.issues[0]?.message).toBe('The avoid list has a food twice');
     expect(avoidFoodIdsSchema.safeParse([ID, ID.toUpperCase()]).success).toBe(false);
+  });
+});
+
+describe('request schemas', () => {
+  const pin = { recipeId: ID, weekday: 0, slot: 'lunch' };
+  it('one pin for each weekday and slot', () => {
+    expect(pinnedMealsSchema.safeParse([pin, { ...pin, slot: 'dinner' }, { ...pin, weekday: 1 }]).success).toBe(true);
+    expect(pinnedMealsSchema.safeParse([pin, pin]).success).toBe(false);
+  });
+  it('reject fields they do not know, such as numbers', () => {
+    expect(pinnedMealsSchema.safeParse([{ ...pin, kcal: 100 }]).success).toBe(false);
+    expect(createPlanRequestSchema.safeParse({ calories: 1200 }).success).toBe(false);
+    expect(swapMealRequestSchema.safeParse({ date: '2026-06-15', slot: 'lunch', grams: 1 }).success).toBe(false);
+  });
+  it('weekStart is a real date, and optional', () => {
+    expect(createPlanRequestSchema.safeParse({}).success).toBe(true);
+    expect(createPlanRequestSchema.safeParse({ weekStart: '2026-06-15' }).success).toBe(true);
+    expect(createPlanRequestSchema.safeParse({ weekStart: '2026-02-30' }).success).toBe(false);
+  });
+  it('an ingredient goes together with reason "ingredient"', () => {
+    const ok = (body: object) => recipeFeedbackRequestSchema.safeParse(body).success;
+    expect(ok({ rating: 'like' })).toBe(true);
+    expect(ok({ rating: 'dislike', reason: 'ingredient', ingredientId: ID })).toBe(true);
+    expect(ok({ rating: 'dislike', reason: 'ingredient' })).toBe(false);
+    expect(ok({ rating: 'dislike', reason: 'taste', ingredientId: ID })).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import { CHECK_PLAN_CALORIE_TOLERANCE_PERCENT, CHECK_PLAN_PROTEIN_MIN_PERCENT } 
 import { mealSplit } from '../nutrition/mealSplit.js';
 import type { MacroTargets, PlannedDay, WeekPlan } from '../nutrition/schema.js';
 import type { DietType, MealType } from '../schemas/enums.js';
-import { BUDGET_SLACK, dietFits, filterRecipes, isDislikeActive, slotCalorieShare } from './filter.js';
+import { BUDGET_SLACK, filterRecipes, isDislikeActive, sideFits, slotCalorieShare } from './filter.js';
 import { fitPortion, formatQuantity, type FittedPortion } from './portion.js';
 import { mainProteinSource } from './proteinSource.js';
 import { pickWeighted } from './rng.js';
@@ -310,12 +310,7 @@ function swapLowestProteinMeal(context: DayContext, attempt: Attempt): void {
 
 /** Step B of the protein fix: add simple protein sides that fit the diet, until protein is enough. */
 function addProteinSides(context: DayContext, attempt: Attempt): void {
-  const sides = (context.sides ?? []).filter(
-    (side) =>
-      dietFits(side, context.profile) &&
-      !side.allergens.some((a) => context.profile.allergens.includes(a)) &&
-      !side.foodIds.some((id) => context.profile.avoidFoodIds.includes(id)),
-  );
+  const sides = (context.sides ?? []).filter((side) => sideFits(side, context.profile));
   while (attempt.sides.length < MAX_SIDES) {
     const items = [...attempt.picks.map((p) => p.item), ...attempt.sides];
     const totals = totalsOf(items);

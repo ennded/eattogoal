@@ -174,7 +174,8 @@ const mealPlanSchema = new Schema<MealPlanDocument>(
       default: [],
     },
   },
-  { timestamps: true },
+  // optimisticConcurrency: a save fails if the plan changed since it was read, so two swaps cannot overwrite each other.
+  { timestamps: true, optimisticConcurrency: true },
 );
 
 // Plan-level rules: weekStart is UTC midnight, the 7 days follow it one by one, approved plans have approvedAt.

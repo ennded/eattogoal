@@ -1,6 +1,6 @@
 import { DIET_TYPE_RANK, type MealType } from '../schemas/enums.js';
 import type { MealSplit } from '../nutrition/mealSplit.js';
-import type { PlannerProfile, PlannerRecipe, RecipeDislike } from './types.js';
+import type { PlannerProfile, PlannerRecipe, ProteinSide, RecipeDislike } from './types.js';
 
 /** A disliked recipe stays out for this many days. After that it may come back. */
 export const DISLIKE_COOLDOWN_DAYS = 42;
@@ -57,6 +57,18 @@ export function dietFits(recipe: Pick<PlannerRecipe, 'dietType' | 'jainSafe'>, p
     case 'nonveg':
       return true;
   }
+}
+
+/**
+ * True when a protein side passes the same diet, allergy and "I avoid" rules as a recipe:
+ * eggs only for egg and non-veg diets, curd and milk never with a milk allergy.
+ */
+export function sideFits(side: Pick<ProteinSide, 'dietType' | 'jainSafe' | 'allergens' | 'foodIds'>, profile: PlannerProfile): boolean {
+  return (
+    dietFits(side, profile) &&
+    !side.allergens.some((a) => profile.allergens.includes(a)) &&
+    !side.foodIds.some((id) => profile.avoidFoodIds.includes(id))
+  );
 }
 
 /** A dislike still counts for 42 days. A dislike exactly 42 days old is over. */

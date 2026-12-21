@@ -4,6 +4,7 @@ export {
   perMealBudget,
   slotCalorieShare,
   dietFits,
+  sideFits,
   isDislikeActive,
   DISLIKE_COOLDOWN_DAYS,
   BUDGET_SLACK,
@@ -17,8 +18,10 @@ export { fitPortion, formatQuantity, MIN_PORTION, MAX_PORTION } from './portion.
 export type { FittedPortion } from './portion.js';
 export { buildDay, SLOTS, TOP_CHOICES, MAX_RETRIES, MAX_SIDES, BUDGET_WARNING } from './buildDay.js';
 export type { DayContext, BuiltDay, PlannedMealItem, DayTotals } from './buildDay.js';
-export { buildWeek, WEEK_DAYS, NEW_MEAL_SHARE, MAX_TREATS_PER_DAY, WEEKDAY_NAMES, VARIETY_WARNING } from './buildWeek.js';
-export type { WeekContext, WeekPin, WeekMeal, WeekDay, WeekAverages, BuiltWeek } from './buildWeek.js';
+export { swapMeal, findOutdatedMeals, MAX_SWAP_TRIES } from './swapMeal.js';
+export type { PlanContext, MealRef, SwapResult } from './swapMeal.js';
+export { buildWeek, summarizeWeek, isNumberWarning, WEEK_DAYS, NEW_MEAL_SHARE, MAX_TREATS_PER_DAY, WEEKDAY_NAMES, VARIETY_WARNING } from './buildWeek.js';
+export type { WeekContext, WeekPin, WeekMeal, WeekDay, WeekAverages, WeekSummary, BuiltWeek } from './buildWeek.js';
 export type {
   PlannerRecipe,
   PlannerProfile,

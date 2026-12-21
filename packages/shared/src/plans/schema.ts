@@ -28,6 +28,14 @@ export const pinnedMealSchema = z.object({
 });
 export type PinnedMeal = z.infer<typeof pinnedMealSchema>;
 
+/** All pinned meals: one for each weekday and slot. */
+export const pinnedMealsSchema = z
+  .array(pinnedMealSchema.strict())
+  .max(MAX_PINNED_MEALS)
+  .refine((pins) => new Set(pins.map((p) => `${p.weekday}-${p.slot}`)).size === pins.length, {
+    message: 'Only one pinned meal for each weekday and slot',
+  });
+
 /** The "I avoid" list: Food ids with no repeats. */
 export const avoidFoodIdsSchema = z
   .array(objectIdString)
@@ -35,4 +43,33 @@ export const avoidFoodIdsSchema = z
   // The same id in upper or lower case is the same food.
   .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, {
     message: 'The avoid list has a food twice',
+  });
+
+// ---- Requests. Strict: a client can never send calories, grams or prices. ----
+
+/** PUT /profile/pinned-meals: replaces the whole list. */
+export const savePinnedMealsRequestSchema = z.strictObject({ pinnedMeals: pinnedMealsSchema });
+
+/** PUT /profile/avoid-foods: replaces the whole list. */
+export const saveAvoidFoodsRequestSchema = z.strictObject({ avoidFoodIds: avoidFoodIdsSchema });
+
+/** POST /plans. Without weekStart the plan starts today. */
+export const createPlanRequestSchema = z.strictObject({ weekStart: z.iso.date().optional() });
+
+/** POST /plans/:id/swap */
+export const swapMealRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema });
+
+/** POST /plans/:id/approve has no body. */
+export const approvePlanRequestSchema = z.strictObject({});
+
+/** POST /recipes/:id/feedback */
+export const recipeFeedbackRequestSchema = z
+  .strictObject({
+    rating: feedbackRatingSchema,
+    reason: feedbackReasonSchema.optional(),
+    ingredientId: objectIdString.optional(),
+  })
+  .refine((f) => (f.reason === 'ingredient') === (f.ingredientId !== undefined), {
+    path: ['ingredientId'],
+    message: 'ingredientId goes together with reason "ingredient"',
   });

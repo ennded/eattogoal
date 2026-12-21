@@ -239,5 +239,12 @@ export {
   planMealKindSchema,
   pinnedMealSchema,
   avoidFoodIdsSchema,
+  pinnedMealsSchema,
+  savePinnedMealsRequestSchema,
+  saveAvoidFoodsRequestSchema,
+  createPlanRequestSchema,
+  swapMealRequestSchema,
+  approvePlanRequestSchema,
+  recipeFeedbackRequestSchema,
 } from './plans/schema.js';
 export type { FeedbackRating, FeedbackReason, PlanStatus, PlanMealKind, PinnedMeal } from './plans/schema.js';

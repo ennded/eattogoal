@@ -5,7 +5,7 @@ import { filterRecipes, slotCalorieShare } from './filter.js';
 import { mainProteinSource } from './proteinSource.js';
 import { pickWeighted } from './rng.js';
 import type { MealEaten } from './score.js';
-import type { PlannerRecipe, ProteinSource, Rng } from './types.js';
+import type { PlannerProfile, PlannerRecipe, ProteinSource, Rng } from './types.js';
 
 export const WEEK_DAYS = 7;
 /** About 1 in 5 meals is a recipe the user has never eaten. */
@@ -143,6 +143,99 @@ function similarity(recipe: PlannerRecipe, liked: PlannerRecipe[]): number {
   return best;
 }
 
+export type WeekSummary = Pick<BuiltWeek, 'averages' | 'estimatedGroceryCostInr' | 'newMealCount' | 'treatCount'> & {
+  /** Warnings that come from the numbers (budget, targets). */
+  warnings: string[];
+};
+
+/** The week's numbers and the warnings that follow from them. Used after building a week and after swapping a meal. */
+export function summarizeWeek(days: WeekDay[], profile: Pick<PlannerProfile, 'householdSize' | 'weeklyBudgetInr'>): WeekSummary {
+  const warnings: string[] = [];
+  const sum = (pick: (day: WeekDay) => number) => days.reduce((s, day) => s + pick(day), 0);
+  const people = Math.max(1, profile.householdSize);
+  const estimatedGroceryCostInr = Math.round(sum((day) => day.totals.costInr) * people);
+  if (days.some((day) => day.warnings.includes(BUDGET_WARNING))) warnings.push(BUDGET_WARNING);
+  if (estimatedGroceryCostInr > profile.weeklyBudgetInr) {
+    warnings.push(`This week may cost about Rs ${estimatedGroceryCostInr}, over your budget of Rs ${profile.weeklyBudgetInr}`);
+  }
+  const failing = days.filter((day) => !day.checkPassed && day.meals.some((m) => !m.isTreat)).length;
+  if (failing > 0) warnings.push(`${failing} day${failing === 1 ? '' : 's'} do${failing === 1 ? 'es' : ''} not fully meet your targets`);
+  return {
+    averages: {
+      kcal: Math.round(sum((d) => d.totals.kcal) / WEEK_DAYS),
+      protein: round1(sum((d) => d.totals.protein) / WEEK_DAYS),
+      carbs: round1(sum((d) => d.totals.carbs) / WEEK_DAYS),
+      fat: round1(sum((d) => d.totals.fat) / WEEK_DAYS),
+      costInr: Math.round((sum((d) => d.totals.costInr) / WEEK_DAYS) * 100) / 100,
+      treatKcal: Math.round(sum((d) => d.treatKcal) / WEEK_DAYS),
+    },
+    estimatedGroceryCostInr,
+    newMealCount: days.reduce((n, day) => n + day.meals.filter((m) => m.isNewRecipe).length, 0),
+    treatCount: days.reduce((n, day) => n + day.meals.filter((m) => m.isTreat).length, 0),
+    warnings,
+  };
+}
+
+/** True for the warnings that `summarizeWeek` makes. After a swap they are replaced by new ones. */
+export function isNumberWarning(text: string): boolean {
+  return text === BUDGET_WARNING || /^This week may cost about Rs /.test(text) || /^\d+ days? do(es)? not fully meet your targets$/.test(text);
+}
+
+/** Every recipe the user has eaten or liked. An empty set means a brand-new user, for whom nothing is marked "new". */
+export function eatenRecipeSet(context: Pick<WeekContext, 'eatenRecipeIds' | 'recentMeals' | 'likedRecipeIds'>): Set<string> {
+  return new Set([...(context.eatenRecipeIds ?? []), ...(context.recentMeals ?? []).map((m) => m.recipeId), ...(context.likedRecipeIds ?? [])]);
+}
+
+/** Turns a built day into a week day: meals in slot order, with treat meals in their slot. */
+export function toWeekDay(
+  built: BuiltDay,
+  options: {
+    date: string;
+    weekday: number;
+    isNewRecipe: (recipeId: string) => boolean;
+    isPinned: (slot: MealType, recipeId: string) => boolean;
+    extraReasons?: string[];
+  },
+): WeekDay {
+  const meals: WeekMeal[] = [];
+  for (const slot of SLOTS) {
+    const treat = built.treats.find((t) => t.slot === slot);
+    if (treat) {
+      meals.push({ slot, kind: 'treat', recipeId: null, name: 'Treat meal', portion: 1, homeMeasure: 'Your choice', kcal: treat.kcal, protein: 0, carbs: 0, fat: 0, costInr: 0, isNewRecipe: false, isTreat: true, isPinned: false });
+    }
+    for (const m of built.meals.filter((x) => x.slot === slot)) {
+      meals.push({
+        slot,
+        kind: m.kind,
+        recipeId: m.recipeId,
+        name: m.name,
+        portion: m.portion,
+        homeMeasure: m.homeMeasure,
+        kcal: m.kcal,
+        protein: m.protein,
+        carbs: m.carbs,
+        fat: m.fat,
+        costInr: m.costInr,
+        isNewRecipe: m.kind === 'recipe' && options.isNewRecipe(m.recipeId),
+        isTreat: false,
+        isPinned: m.kind === 'recipe' && options.isPinned(slot, m.recipeId),
+      });
+    }
+  }
+  return {
+    date: options.date,
+    weekday: options.weekday,
+    meals,
+    totals: built.totals,
+    treatKcal: built.treats.reduce((s, t) => s + t.kcal, 0),
+    proteinMet: built.proteinMet,
+    checkPassed: built.checkPassed,
+    failedRules: built.failedRules,
+    warnings: built.warnings,
+    reasons: [...built.reasons, ...(options.extraReasons ?? [])],
+  };
+}
+
 function dateText(startMs: number, dayIndex: number): string {
   return new Date(startMs + dayIndex * DAY_MS).toISOString().slice(0, 10);
 }
@@ -175,7 +268,7 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
   const liked = new Set(context.likedRecipeIds ?? []);
   const likedRecipes = [...liked].map((id) => recipesById.get(id)).filter((r): r is PlannerRecipe => r !== undefined);
   const history = context.recentMeals ?? [];
-  const eatenEver = new Set<string>([...(context.eatenRecipeIds ?? []), ...history.map((m) => m.recipeId), ...liked]);
+  const eatenEver = eatenRecipeSet(context);
   // A brand-new user has eaten nothing, so "new to you" would mean every meal. Then there is no "new" at all.
   const hasHistory = eatenEver.size > 0;
   const split = mealSplit(context.targets);
@@ -318,73 +411,21 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
     newPlaced += [...newSlots].filter((slot) => recipeMeals.some((m) => m.slot === slot && m.recipeId === forced[slot]?.id)).length;
     yesterdayIds = built.meals.map((m) => m.recipeId);
 
-    // Turn the built day into week meals, in slot order, with treats in their slot
-    const meals: WeekMeal[] = [];
-    for (const slot of SLOTS) {
-      const treat = built.treats.find((t) => t.slot === slot);
-      if (treat) {
-        meals.push({ slot, kind: 'treat', recipeId: null, name: 'Treat meal', portion: 1, homeMeasure: 'Your choice', kcal: treat.kcal, protein: 0, carbs: 0, fat: 0, costInr: 0, isNewRecipe: false, isTreat: true, isPinned: false });
-      }
-      for (const m of built.meals.filter((x) => x.slot === slot)) {
-        meals.push({
-          slot,
-          kind: m.kind,
-          recipeId: m.recipeId,
-          name: m.name,
-          portion: m.portion,
-          homeMeasure: m.homeMeasure,
-          kcal: m.kcal,
-          protein: m.protein,
-          carbs: m.carbs,
-          fat: m.fat,
-          costInr: m.costInr,
-          isNewRecipe: m.kind === 'recipe' && hasHistory && !eatenEver.has(m.recipeId),
-          isTreat: false,
-          isPinned: m.kind === 'recipe' && pinnedSlots.has(slot) && forced[slot]?.id === m.recipeId,
-        });
-      }
-    }
-    days.push({
-      date: dateText(startMs, d),
-      weekday: weekdayOf(d),
-      meals,
-      totals: built.totals,
-      treatKcal: built.treats.reduce((s, t) => s + t.kcal, 0),
-      proteinMet: built.proteinMet,
-      checkPassed: built.checkPassed,
-      failedRules: built.failedRules,
-      warnings: built.warnings,
-      reasons: [...built.reasons, ...extraReasons],
-    });
+    days.push(
+      toWeekDay(built, {
+        date: dateText(startMs, d),
+        weekday: weekdayOf(d),
+        isNewRecipe: (id) => hasHistory && !eatenEver.has(id),
+        isPinned: (slot, id) => pinnedSlots.has(slot) && forced[slot]?.id === id,
+        extraReasons,
+      }),
+    );
   }
 
   if (newPlaced < newTarget) warn('Not enough new recipes to show you something new in every 5th meal');
 
   // ---- 5. Week numbers and warnings ----
-  const sum = (pick: (day: WeekDay) => number) => days.reduce((s, day) => s + pick(day), 0);
-  const people = Math.max(1, context.profile.householdSize);
-  const estimatedGroceryCostInr = Math.round(sum((day) => day.totals.costInr) * people);
-  if (days.some((day) => day.warnings.includes(BUDGET_WARNING))) warn(BUDGET_WARNING);
-  if (estimatedGroceryCostInr > context.profile.weeklyBudgetInr) {
-    warn(`This week may cost about Rs ${estimatedGroceryCostInr}, over your budget of Rs ${context.profile.weeklyBudgetInr}`);
-  }
-  const failing = days.filter((day) => !day.checkPassed && day.meals.some((m) => !m.isTreat)).length;
-  if (failing > 0) warn(`${failing} day${failing === 1 ? '' : 's'} do${failing === 1 ? 'es' : ''} not fully meet your targets`);
-
-  return {
-    weekStart: context.weekStart,
-    days,
-    averages: {
-      kcal: Math.round(sum((d) => d.totals.kcal) / WEEK_DAYS),
-      protein: round1(sum((d) => d.totals.protein) / WEEK_DAYS),
-      carbs: round1(sum((d) => d.totals.carbs) / WEEK_DAYS),
-      fat: round1(sum((d) => d.totals.fat) / WEEK_DAYS),
-      costInr: Math.round((sum((d) => d.totals.costInr) / WEEK_DAYS) * 100) / 100,
-      treatKcal: Math.round(sum((d) => d.treatKcal) / WEEK_DAYS),
-    },
-    estimatedGroceryCostInr,
-    newMealCount: days.reduce((n, day) => n + day.meals.filter((m) => m.isNewRecipe).length, 0),
-    treatCount: treatCells.length,
-    warnings,
-  };
+  const { warnings: numberWarnings, ...numbers } = summarizeWeek(days, context.profile);
+  numberWarnings.forEach(warn);
+  return { weekStart: context.weekStart, days, ...numbers, warnings };
 }
