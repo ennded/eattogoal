@@ -52,6 +52,7 @@ export async function loadProteinSides(foods: Array<FoodNutritionSource & { id: 
       jainSafe: computed.jainSafe,
       allergens: [...new Set([...computed.allergens, allergen])],
       foodIds: [food.id],
+      rawGrams: grams,
       nutrition: { kcal: computed.kcal, protein: computed.protein, carbs: computed.carbs, fat: computed.fat },
       costPerServing: await computeCostPerServing(ingredients),
       homeMeasure: label,

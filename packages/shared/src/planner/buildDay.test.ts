@@ -85,6 +85,7 @@ const side = (id: string, kcal: number, protein: number, overrides: Partial<Prot
   nutrition: { kcal, protein, carbs: 5, fat: 2 },
   costPerServing: 10,
   homeMeasure: '1 katori',
+  rawGrams: 150,
   ...overrides,
 });
 

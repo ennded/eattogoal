@@ -139,6 +139,17 @@ describe('importSampleData: the shipped sample data', () => {
     for (const food of foods) expect(priced.has(food._id.toString()), food.name).toBe(true);
   });
 
+  it('rice and atta come in 1 kg and 5 kg packs, at a mock price', async () => {
+    await importSampleData(sampleData());
+    for (const name of ['Rice', 'Wheat Flour (Atta)']) {
+      const food = (await FoodModel.findOne({ name }))!;
+      const items = await GroceryItemModel.find({ foodIds: food._id });
+      expect(items).toHaveLength(1);
+      expect(items[0]!.packSizes.map((p) => p.grams)).toEqual([1000, 5000]);
+      expect(items[0]!.priceSource).toBe('mock');
+    }
+  });
+
   it('computes a cost for every recipe from the grocery prices', async () => {
     await importSampleData(sampleData());
     const recipes = await RecipeModel.find();

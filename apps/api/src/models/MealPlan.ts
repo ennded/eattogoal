@@ -47,6 +47,13 @@ export interface PlanDayDocument {
   reasons: string[];
 }
 
+/** What the approved week needs for the whole household. */
+export interface PlanGrocery {
+  householdSize: number;
+  /** One row for each food, in raw grams. */
+  needs: { foodId: Types.ObjectId; name: string; rawGrams: number }[];
+}
+
 export interface MealPlanDocument {
   userId: Types.ObjectId;
   /** UTC midnight of the first day of the plan. */
@@ -65,6 +72,8 @@ export interface MealPlanDocument {
   days: PlanDayDocument[];
   /** Recipes the user swapped away from this plan. They count as "skipped" when scoring. */
   swappedAway: { date: Date; slot: MealType; recipeId: Types.ObjectId }[];
+  /** Saved on approval. Missing on drafts, and on plans that were approved before the grocery list existed. */
+  grocery?: PlanGrocery;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -131,6 +140,21 @@ const daySchema = new Schema<PlanDayDocument>(
   { _id: false },
 );
 
+const grocerySchema = new Schema<PlanGrocery>(
+  {
+    householdSize: { type: Number, required: true, min: 1 },
+    needs: [
+      {
+        _id: false,
+        foodId: { type: Schema.Types.ObjectId, ref: 'Food', required: true },
+        name: { type: String, required: true },
+        rawGrams: { type: Number, required: true, min: 0 },
+      },
+    ],
+  },
+  { _id: false },
+);
+
 const mealPlanSchema = new Schema<MealPlanDocument>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -173,6 +197,7 @@ const mealPlanSchema = new Schema<MealPlanDocument>(
       ],
       default: [],
     },
+    grocery: { type: grocerySchema },
   },
   // optimisticConcurrency: a save fails if the plan changed since it was read, so two swaps cannot overwrite each other.
   { timestamps: true, optimisticConcurrency: true },

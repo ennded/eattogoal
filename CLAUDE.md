@@ -52,4 +52,3 @@ primary #17734B · primary-tint #E4F2EA · accent #F08A24 · accent-text #9A4D0A
 
 - AI helper: after code picks the top options, AI may choose between them to make the week feel natural and write one-line reasons. It never changes numbers. If AI fails, the rule-based plan is used.
 - Weekly loop: use `weeklyAdjustment` and weigh-ins to update targets for the next plan.
-- Grocery list: sum the approved plan, subtract pantry with `subtractPantry`, round to pack sizes.

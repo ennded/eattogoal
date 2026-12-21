@@ -9,6 +9,7 @@ import { healthRouter } from './routes/health.js';
 import { adminRouter } from './routes/admin/index.js';
 import { createAuthRouter } from './routes/auth/index.js';
 import { createProfileRouter } from './routes/profile/index.js';
+import { createPantryRouter } from './routes/pantry/index.js';
 import { createPlansRouter } from './routes/plans/index.js';
 import { createRecipesRouter } from './routes/recipes/index.js';
 import { notFoundHandler } from './middleware/notFound.js';
@@ -83,6 +84,7 @@ export function createApp(opts: AppOptions): Express {
     createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey }),
   );
   app.use('/api/v1/plans', createPlansRouter({ jwtSecret, now }));
+  app.use('/api/v1/pantry', createPantryRouter({ jwtSecret }));
   app.use('/api/v1/recipes', createRecipesRouter({ jwtSecret }));
 
   app.use(notFoundHandler);

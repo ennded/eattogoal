@@ -69,6 +69,8 @@ export interface ProteinSide {
   allergens: Allergen[];
   /** Food ids it is made of, so "I avoid" can be checked. */
   foodIds: string[];
+  /** Raw grams of ONE serving, for the grocery list. A side is one food, and `id` is its Food id. */
+  rawGrams: number;
   /** Numbers for ONE serving, computed by code from the Food table. */
   nutrition: { kcal: number; protein: number; carbs: number; fat: number };
   costPerServing: number;

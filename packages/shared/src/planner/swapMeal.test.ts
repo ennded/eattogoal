@@ -64,11 +64,11 @@ function context(overrides: Partial<PlanContext> = {}): PlanContext {
 
 const curd: ProteinSide = {
   id: 'curd', name: 'Curd', dietType: 'veg', jainSafe: true, allergens: ['milk'], foodIds: ['f-curd'],
-  nutrition: { kcal: 90, protein: 11, carbs: 7, fat: 5 }, costPerServing: 12, homeMeasure: '1 katori curd',
+  nutrition: { kcal: 90, protein: 11, carbs: 7, fat: 5 }, costPerServing: 12, homeMeasure: '1 katori curd', rawGrams: 150,
 };
 const eggs: ProteinSide = {
   id: 'egg', name: 'Egg', dietType: 'egg', jainSafe: false, allergens: ['egg'], foodIds: ['f-egg'],
-  nutrition: { kcal: 143, protein: 13, carbs: 1, fat: 10 }, costPerServing: 14, homeMeasure: '2 eggs',
+  nutrition: { kcal: 143, protein: 13, carbs: 1, fat: 10 }, costPerServing: 14, homeMeasure: '2 eggs', rawGrams: 100,
 };
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;

@@ -249,3 +249,8 @@ export {
   recipeFeedbackRequestSchema,
 } from './plans/schema.js';
 export type { FeedbackRating, FeedbackReason, PlanStatus, PlanMealKind, PinnedMeal } from './plans/schema.js';
+
+export { sumNeeds, subtractPantry, choosePacks, buildGroceryList } from './grocery/groceryList.js';
+export type { FoodGrams, GroceryNeed, ShopItem, PackCount, GroceryLine, GroceryList } from './grocery/groceryList.js';
+export { MAX_PANTRY_ITEMS, MAX_PANTRY_GRAMS, pantryItemSchema, savePantryRequestSchema } from './grocery/schema.js';
+export type { PantryItem } from './grocery/schema.js';

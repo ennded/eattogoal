@@ -20,6 +20,7 @@ import { ProfileModel } from '../../models/Profile.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
+import { loadGroceryList, planGrocery } from '../../services/grocery/groceryList.js';
 import { addDays, dayText, daysBetween, indiaToday, parseDay } from '../../services/planner/planDates.js';
 import { loadEligibleProfile, loadPlannerContext, notEligibleError } from '../../services/planner/plannerContext.js';
 import { parseBody } from '../admin/validateBody.js';
@@ -43,9 +44,20 @@ async function findOwnPlan(userId: string, planId: string): Promise<PlanDoc> {
   return plan;
 }
 
+/** Someone who is out of scope gets the doctor message, never a plan (also not an older one). */
+async function assertNotOutOfScope(userId: string): Promise<void> {
+  if (await ProfileModel.exists({ userId, healthEligible: false })) throw notEligibleError();
+}
+
+/**
+ * Approved plans that hold their days. A plan approved before the grocery list existed has no saved grams:
+ * the user is told to build a new plan, so the old one must not block that.
+ */
+const LOCKED = { status: 'approved', grocery: { $exists: true } } as const;
+
 async function assertNoApprovedOverlap(userId: string, weekStart: Date): Promise<void> {
   const overlapping = { $gt: addDays(weekStart, -WEEK_DAYS), $lt: addDays(weekStart, WEEK_DAYS) };
-  if (await MealPlanModel.exists({ userId, status: 'approved', weekStart: overlapping })) {
+  if (await MealPlanModel.exists({ userId, ...LOCKED, weekStart: overlapping })) {
     throw new ApiError(409, 'PLAN_ALREADY_APPROVED', 'You already approved a plan for these days.');
   }
 }
@@ -98,9 +110,9 @@ async function writeHistory(plan: PlanDoc): Promise<void> {
 async function findCurrentPlan(userId: string, today: Date): Promise<PlanDoc | null> {
   const plans = await MealPlanModel.find({ userId, weekStart: { $gt: addDays(today, -WEEK_DAYS) } })
     .sort({ weekStart: 1, createdAt: -1, _id: -1 })
-    .select('weekStart status createdAt')
+    .select('weekStart status createdAt grocery.householdSize')
     .lean();
-  const approved = plans.filter((p) => p.status === 'approved');
+  const approved = plans.filter((p) => p.status === 'approved' && p.grocery);
   const usable = plans.filter(
     (p) => p.status === 'approved' || !approved.some((a) => Math.abs(daysBetween(a.weekStart, p.weekStart)) < WEEK_DAYS),
   );
@@ -168,11 +180,31 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
   router.get('/current', async (req, res, next) => {
     try {
       const userId = req.user!.sub;
-      // Someone who is out of scope gets the doctor message, never a plan (also not an older one).
-      if (await ProfileModel.exists({ userId, healthEligible: false })) throw notEligibleError();
+      await assertNotOutOfScope(userId);
       const plan = await findCurrentPlan(userId, indiaToday(now()));
       if (!plan) throw new ApiError(404, 'NO_PLAN', 'You have no plan yet');
       res.json(toPlanDto(plan));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // GET /plans/:id/grocery-list: only for an approved plan
+  router.get('/:id/grocery-list', async (req, res, next) => {
+    try {
+      const userId = req.user!.sub;
+      await assertNotOutOfScope(userId);
+      const plan = await findOwnPlan(userId, req.params.id);
+      if (plan.status !== 'approved') throw new ApiError(409, 'PLAN_NOT_APPROVED', 'Approve the plan to see its grocery list.');
+      if (!plan.grocery) {
+        throw new ApiError(409, 'GROCERY_LIST_UNAVAILABLE', 'This plan is too old for a grocery list. Build a new plan.');
+      }
+      res.json({
+        planId: plan._id.toString(),
+        weekStart: dayText(plan.weekStart),
+        householdSize: plan.grocery.householdSize,
+        ...(await loadGroceryList(userId, plan.grocery)),
+      });
     } catch (err) {
       next(err);
     }
@@ -228,7 +260,9 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       if (plan.status !== 'approved') {
         assertNotOver(plan, indiaToday(moment));
         await assertNoApprovedOverlap(userId, plan.weekStart);
-        assertUpToDate(plan, await loadPlannerContext(profile, moment, plan.weekStart));
+        const context = await loadPlannerContext(profile, moment, plan.weekStart);
+        assertUpToDate(plan, context);
+        plan.grocery = planGrocery(toWeekDays(plan), context);
         plan.status = 'approved';
         plan.approvedAt = moment;
         await savePlan(plan);

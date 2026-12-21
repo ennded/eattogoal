@@ -16,17 +16,17 @@
     "priceSource": "mock"
   },
   {
-    "name": "Rice 5kg Pack",
+    "name": "Rice 1kg or 5kg Pack",
     "foodIds": ["Rice"],
-    "packSizes": [{ "label": "5kg", "grams": 5000 }],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }, { "label": "5kg", "grams": 5000 }],
     "shelfLifeDays": 365,
     "pricePer100g": 6,
     "priceSource": "mock"
   },
   {
-    "name": "Wheat Flour (Atta) 5kg Pack",
+    "name": "Wheat Flour (Atta) 1kg or 5kg Pack",
     "foodIds": ["Wheat Flour (Atta)"],
-    "packSizes": [{ "label": "5kg", "grams": 5000 }],
+    "packSizes": [{ "label": "1kg", "grams": 1000 }, { "label": "5kg", "grams": 5000 }],
     "shelfLifeDays": 180,
     "pricePer100g": 5,
     "priceSource": "mock"
