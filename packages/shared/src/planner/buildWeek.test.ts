@@ -265,7 +265,7 @@ describe('buildWeek: new to you', () => {
       expect(week.newMealCount).toBeLessThanOrEqual(8);
       for (const meal of week.days.flatMap((d) => d.meals)) {
         if (meal.kind !== 'recipe') continue;
-        expect(meal.isNew).toBe(never.has(meal.recipeId!));
+        expect(meal.isNewRecipe).toBe(never.has(meal.recipeId!));
       }
     }
   });
@@ -275,7 +275,7 @@ describe('buildWeek: new to you', () => {
     let checked = 0;
     for (const seed of SEEDS) {
       const week = buildWeek(context({ eatenRecipeIds: eaten, likedRecipeIds: ['l1'] }, base), createRng(seed));
-      const newLunches = week.days.map((d, i) => mealOn(week, i, 'lunch')!).filter((m) => m.isNew);
+      const newLunches = week.days.map((d, i) => mealOn(week, i, 'lunch')!).filter((m) => m.isNewRecipe);
       if (newLunches.length > 0) {
         expect(newLunches[0]!.recipeId).toBe('l9');
         checked += 1;
@@ -289,7 +289,7 @@ describe('buildWeek: new to you', () => {
     let checked = 0;
     for (const seed of SEEDS) {
       const week = buildWeek(context({ eatenRecipeIds: eaten, likedRecipeIds: ['d1'] }, base), createRng(seed));
-      const newDinners = week.days.map((d, i) => mealOn(week, i, 'dinner')!).filter((m) => m.isNew);
+      const newDinners = week.days.map((d, i) => mealOn(week, i, 'dinner')!).filter((m) => m.isNewRecipe);
       if (newDinners.length > 0) {
         expect(newDinners[0]!.recipeId).toBe('d9');
         checked += 1;
@@ -301,7 +301,7 @@ describe('buildWeek: new to you', () => {
     for (const seed of SEEDS) {
       const week = buildWeek(context(), createRng(seed));
       expect(week.newMealCount).toBe(0);
-      expect(week.days.flatMap((d) => d.meals).some((m) => m.isNew)).toBe(false);
+      expect(week.days.flatMap((d) => d.meals).some((m) => m.isNewRecipe)).toBe(false);
     }
   });
   it('warns when there are no new recipes to show', () => {
@@ -312,7 +312,7 @@ describe('buildWeek: new to you', () => {
   it('never makes a pin or treat cell a new-to-you cell', () => {
     const week = buildWeek(context({ eatenRecipeIds: eaten, treatMealsPerWeek: 3, pins: [{ recipeId: 'b1', weekday: 0, slot: 'breakfast' }] }), createRng(2));
     expect(mealOn(week, 0, 'breakfast')!.recipeId).toBe('b1');
-    expect(week.days.flatMap((d) => d.meals).filter((m) => m.isTreat && m.isNew)).toEqual([]);
+    expect(week.days.flatMap((d) => d.meals).filter((m) => m.isTreat && m.isNewRecipe)).toEqual([]);
   });
 });
 

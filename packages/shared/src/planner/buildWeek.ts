@@ -47,7 +47,7 @@ export interface WeekMeal {
   fat: number;
   costInr: number;
   /** A recipe the user has never eaten. */
-  isNew: boolean;
+  isNewRecipe: boolean;
   isTreat: boolean;
   isPinned: boolean;
 }
@@ -323,7 +323,7 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
     for (const slot of SLOTS) {
       const treat = built.treats.find((t) => t.slot === slot);
       if (treat) {
-        meals.push({ slot, kind: 'treat', recipeId: null, name: 'Treat meal', portion: 1, homeMeasure: 'Your choice', kcal: treat.kcal, protein: 0, carbs: 0, fat: 0, costInr: 0, isNew: false, isTreat: true, isPinned: false });
+        meals.push({ slot, kind: 'treat', recipeId: null, name: 'Treat meal', portion: 1, homeMeasure: 'Your choice', kcal: treat.kcal, protein: 0, carbs: 0, fat: 0, costInr: 0, isNewRecipe: false, isTreat: true, isPinned: false });
       }
       for (const m of built.meals.filter((x) => x.slot === slot)) {
         meals.push({
@@ -338,7 +338,7 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
           carbs: m.carbs,
           fat: m.fat,
           costInr: m.costInr,
-          isNew: m.kind === 'recipe' && hasHistory && !eatenEver.has(m.recipeId),
+          isNewRecipe: m.kind === 'recipe' && hasHistory && !eatenEver.has(m.recipeId),
           isTreat: false,
           isPinned: m.kind === 'recipe' && pinnedSlots.has(slot) && forced[slot]?.id === m.recipeId,
         });
@@ -383,7 +383,7 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
       treatKcal: Math.round(sum((d) => d.treatKcal) / WEEK_DAYS),
     },
     estimatedGroceryCostInr,
-    newMealCount: days.reduce((n, day) => n + day.meals.filter((m) => m.isNew).length, 0),
+    newMealCount: days.reduce((n, day) => n + day.meals.filter((m) => m.isNewRecipe).length, 0),
     treatCount: treatCells.length,
     warnings,
   };

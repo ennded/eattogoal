@@ -45,6 +45,7 @@ primary #17734B · primary-tint #E4F2EA · accent #F08A24 · accent-text #9A4D0A
 
 - Mobile tests sometimes failed in a full `npm test` run with `Exceeded timeout of 5000 ms` (the first slow render of a file while all workspaces ran at once, mostly when the Android emulator and Expo were also running). `testTimeout: 20000` is now set in `apps/mobile/jest.config.js`. Two later full runs passed, but two earlier runs on a heavily loaded machine still failed (mobile timeouts, and api tests when Mongo started slowly). If it happens again, close the emulator and Expo, rerun, and note which tests failed.
 - `jainSafe` on a recipe needs BOTH the hand-set flag on every food AND the name guard in `packages/shared/src/nutrition/jainGuard.ts` (onion, garlic, potato, sweet potato, carrot, beetroot, radish, fresh ginger, turmeric root, yam, arbi, mushroom and honey are never Jain-safe). The guard works on food names, so a root vegetable with an unusual name still needs its flag set to `false`. `name` is required in `FoodNutritionSource`.
+- Cooked vs raw food values must be fixed before Step 7 (grocery list). Rice (130 kcal per 100 g) and the dals look like cooked values, but atta is raw, and food nutrition is meant to be per 100 g of raw food. Meal plans are consistent either way; grocery quantities would not be (200 g of cooked rice is only about 75 g of rice to buy).
 
 ## Planned features (not built yet)
 

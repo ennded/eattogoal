@@ -334,6 +334,8 @@ function toProfileDto(p: {
   healthEligible?: boolean;
   dataProcessingConsent?: boolean;
   aboutYouComplete?: boolean;
+  pinnedMeals?: { recipeId: { toString(): string }; weekday: number; slot: string }[];
+  avoidFoodIds?: { toString(): string }[];
   targets?: {
     calcVersion: string;
     calories: number;
@@ -367,6 +369,8 @@ function toProfileDto(p: {
     healthEligible: p.healthEligible,
     dataProcessingConsent: p.dataProcessingConsent,
     aboutYouComplete: p.aboutYouComplete,
+    pinnedMeals: (p.pinnedMeals ?? []).map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
+    avoidFoodIds: (p.avoidFoodIds ?? []).map((id) => id.toString()),
     targets: p.targets,
   };
 }

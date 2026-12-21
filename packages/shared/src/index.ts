@@ -229,3 +229,15 @@ export { healthCheckSchema, isEligible } from './profile/healthCheck.js';
 export type { HealthCheck } from './profile/healthCheck.js';
 
 export * from './planner/index.js';
+
+export {
+  MAX_PINNED_MEALS,
+  MAX_AVOID_FOODS,
+  feedbackRatingSchema,
+  feedbackReasonSchema,
+  planStatusSchema,
+  planMealKindSchema,
+  pinnedMealSchema,
+  avoidFoodIdsSchema,
+} from './plans/schema.js';
+export type { FeedbackRating, FeedbackReason, PlanStatus, PlanMealKind, PinnedMeal } from './plans/schema.js';

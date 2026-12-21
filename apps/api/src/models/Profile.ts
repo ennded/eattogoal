@@ -1,4 +1,5 @@
 import { Schema, model, type Document, type Types } from 'mongoose';
+import { MAX_AVOID_FOODS, MAX_PINNED_MEALS, type MealType } from '@eat2goal/shared';
 
 export interface IWeighIn {
   date: Date;
@@ -13,6 +14,13 @@ export interface ITargets {
   carbs: number;
   bmr: number;
   tdee: number;
+}
+
+export interface IPinnedMeal {
+  recipeId: Types.ObjectId;
+  /** 0 = Monday ... 6 = Sunday */
+  weekday: number;
+  slot: MealType;
 }
 
 export interface IProfile extends Document {
@@ -47,6 +55,9 @@ export interface IProfile extends Document {
   // Consents (step 6)
   dataProcessingConsent?: boolean;
   consentedAt?: Date;
+  // Meal planner: pinned meals and the "I avoid" list (Food ids)
+  pinnedMeals: IPinnedMeal[];
+  avoidFoodIds: Types.ObjectId[];
   // About-you completion flag
   aboutYouComplete?: boolean;
   // Computed targets
@@ -72,6 +83,15 @@ const weighInSchema = new Schema<IWeighIn>(
   {
     date: { type: Date, required: true },
     weightKg: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
+const pinnedMealSchema = new Schema<IPinnedMeal>(
+  {
+    recipeId: { type: Schema.Types.ObjectId, ref: 'Recipe', required: true },
+    weekday: { type: Number, required: true, min: 0, max: 6, validate: Number.isInteger },
+    slot: { type: String, enum: ['breakfast', 'lunch', 'snack', 'dinner'], required: true },
   },
   { _id: false },
 );
@@ -107,6 +127,27 @@ const profileSchema = new Schema<IProfile>({
   // Consents
   dataProcessingConsent: { type: Boolean },
   consentedAt: { type: Date },
+  // Meal planner
+  pinnedMeals: {
+    type: [pinnedMealSchema],
+    default: [],
+    validate: [
+      { validator: (pins: IPinnedMeal[]) => pins.length <= MAX_PINNED_MEALS, message: `At most ${MAX_PINNED_MEALS} pinned meals` },
+      {
+        // One pin for each weekday and slot
+        validator: (pins: IPinnedMeal[]) => new Set(pins.map((p) => `${p.weekday}-${p.slot}`)).size === pins.length,
+        message: 'Only one pinned meal for each weekday and slot',
+      },
+    ],
+  },
+  avoidFoodIds: {
+    type: [{ type: Schema.Types.ObjectId, ref: 'Food' }],
+    default: [],
+    validate: [
+      { validator: (ids: Types.ObjectId[]) => ids.length <= MAX_AVOID_FOODS, message: `At most ${MAX_AVOID_FOODS} foods in the avoid list` },
+      { validator: (ids: Types.ObjectId[]) => new Set(ids.map(String)).size === ids.length, message: 'The avoid list has a food twice' },
+    ],
+  },
   // Completion
   aboutYouComplete: { type: Boolean, default: false },
   // Targets
