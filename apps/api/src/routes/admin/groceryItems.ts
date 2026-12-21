@@ -9,6 +9,7 @@ import { GroceryItemModel, type GroceryItemDocument } from '../../models/Grocery
 import { ApiError } from '../../middleware/errorHandler.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { paginationQuerySchema, parseQuery } from './pagination.js';
+import { recomputeRecipeCosts } from './recipeComputation.js';
 import { parseBody } from './validateBody.js';
 
 export const adminGroceryItemsRouter = Router();
@@ -77,8 +78,11 @@ adminGroceryItemsRouter.patch('/grocery-items/:id', async (req, res, next) => {
   try {
     const update = parseBody(groceryItemUpdateSchema, req.body);
     const doc = await findGroceryItemOrFail(req.params.id);
+    const foodIdsBefore = [...doc.foodIds];
     doc.set(update);
     await doc.save();
+    // Recipes store their cost. Foods that were just unlinked from this item count too: their price changed as well.
+    await recomputeRecipeCosts([...foodIdsBefore, ...doc.foodIds]);
     res.json(toGroceryItemDto(doc));
   } catch (error) {
     next(error);

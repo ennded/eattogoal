@@ -112,3 +112,14 @@ export async function recomputeRecipesUsingFood(foodId: Types.ObjectId): Promise
   }
   return { updated: recipes.length - skipped.length, skipped };
 }
+
+/** Computes costPerServing again for every recipe that uses one of these foods. Nothing else in the recipe changes. */
+export async function recomputeRecipeCosts(foodIds: Types.ObjectId[]): Promise<void> {
+  const recipes = await RecipeModel.find({ 'ingredients.foodId': { $in: foodIds } }).select('ingredients').lean();
+  for (const recipe of recipes) {
+    const costPerServing = await computeCostPerServing(
+      recipe.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })),
+    );
+    await RecipeModel.updateOne({ _id: recipe._id }, { $set: { 'computed.costPerServing': costPerServing } });
+  }
+}

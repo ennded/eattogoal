@@ -21,7 +21,13 @@ export const groceryItemInputSchema = z.object({
 });
 export type GroceryItemInput = z.infer<typeof groceryItemInputSchema>;
 
-export const groceryItemUpdateSchema = groceryItemInputSchema.partial();
+/** No defaults here: a field that is not sent must stay as it is (a default would unlink the foods on every price change). */
+export const groceryItemUpdateSchema = groceryItemInputSchema
+  .extend({
+    foodIds: groceryItemInputSchema.shape.foodIds.unwrap(),
+    priceSource: groceryItemInputSchema.shape.priceSource.unwrap(),
+  })
+  .partial();
 export type GroceryItemUpdate = z.infer<typeof groceryItemUpdateSchema>;
 
 export const groceryItemSchema = groceryItemInputSchema.extend({

@@ -52,7 +52,13 @@ export const recipeInputSchema = z.object({
 });
 export type RecipeInput = z.infer<typeof recipeInputSchema>;
 
-export const recipeUpdateSchema = recipeInputSchema.partial();
+/**
+ * Fields that are not sent stay as they are, so `tags` has no default here.
+ * `status` keeps its default on purpose: an edited recipe goes back to draft, because it needs review again.
+ */
+export const recipeUpdateSchema = recipeInputSchema
+  .extend({ tags: recipeInputSchema.shape.tags.unwrap() })
+  .partial();
 export type RecipeUpdate = z.infer<typeof recipeUpdateSchema>;
 
 export const recipeSchema = recipeInputSchema.extend({
