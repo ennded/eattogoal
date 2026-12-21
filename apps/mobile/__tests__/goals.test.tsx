@@ -209,12 +209,12 @@ describe('HomeScreen goal check', () => {
     useAuthStore.getState().setSession('access-1', testUser);
   });
 
-  it('skips Goals when the server already has them', async () => {
+  it('skips Goals and opens the Plan tab when the server already has them', async () => {
     setFetch(async () => jsonResponse(200, profileBody()));
     await renderWithQuery(<HomeScreen />);
 
-    expect(await screen.findByText("You're logged in")).toBeTruthy();
-    expect(mockReplace).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/plan'));
+    expect(mockReplace).toHaveBeenCalledTimes(1);
   });
 
   it('sends the user to Goals when the server has none (404)', async () => {
@@ -224,12 +224,12 @@ describe('HomeScreen goal check', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/goals'));
   });
 
-  it('retries a failed save: sends the waiting picks, then shows Home', async () => {
+  it('retries a failed save: sends the waiting picks, then opens the Plan tab', async () => {
     useGoalStore.setState({ mainGoal: 'lose', addOns: ['budget'] });
     const fetchMock = setFetch(async () => jsonResponse(200, profileBody({ addOns: ['budget'] })));
     await renderWithQuery(<HomeScreen />);
 
-    expect(await screen.findByText("You're logged in")).toBeTruthy();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/plan'));
     expect((fetchMock.mock.calls[0]![1] as RequestInit).method).toBe('PUT');
     expect(useGoalStore.getState().mainGoal).toBeNull();
   });

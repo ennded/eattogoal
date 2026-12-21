@@ -5,13 +5,17 @@ import * as GoalsRoute from '../app/goals';
 import * as IndexRoute from '../app/index';
 import * as AppLayout from '../app/(app)/_layout';
 import * as HomeRoute from '../app/(app)/home';
+import * as TabsLayout from '../app/(app)/(tabs)/_layout';
+import * as PlanRoute from '../app/(app)/(tabs)/plan';
+import * as GroceryRoute from '../app/(app)/(tabs)/grocery';
+import * as ProfileRoute from '../app/(app)/(tabs)/profile';
 import * as AuthLayout from '../app/(auth)/_layout';
 import * as LoginRoute from '../app/(auth)/login';
 import * as SpikeRoute from '../app/spike';
 import { saveRefreshToken, getRefreshToken } from '../src/lib/secureStore';
 import { useAuthStore } from '../src/stores/authStore';
 import { useGoalStore } from '../src/stores/goalStore';
-import { jsonResponse, profileBody, testUser } from '../test-utils/helpers';
+import { errorBody, jsonResponse, profileBody, testUser } from '../test-utils/helpers';
 
 // The real layout and the real auth gate (Stack.Protected) run here. Only the startup network
 // check, the fonts and the native splash are replaced.
@@ -43,6 +47,10 @@ const routes = {
   '(auth)/login': LoginRoute,
   '(app)/_layout': AppLayout,
   '(app)/home': HomeRoute,
+  '(app)/(tabs)/_layout': TabsLayout,
+  '(app)/(tabs)/plan': PlanRoute,
+  '(app)/(tabs)/grocery': GroceryRoute,
+  '(app)/(tabs)/profile': ProfileRoute,
 };
 
 beforeEach(async () => {
@@ -55,17 +63,17 @@ afterEach(() => {
 });
 
 describe('logout route', () => {
-  it('Home -> Log out lands on the Goals screen (no blank screen)', async () => {
+  it('Profile tab -> Log out lands on the Goals screen (no blank screen)', async () => {
     useAuthStore.getState().setSession('access-1', testUser);
     await saveRefreshToken('refresh-1');
     globalThis.fetch = jest.fn(async (url: string) =>
-      String(url).endsWith('/profile')
-        ? jsonResponse(200, profileBody())
+      String(url).endsWith('/plans/current')
+        ? jsonResponse(404, errorBody('NO_PLAN', 'You have no plan yet'))
         : jsonResponse(204, null),
     ) as unknown as typeof fetch;
 
-    await renderRouter(routes, { initialUrl: '/home' });
-    expect(await screen.findByText("You're logged in")).toBeTruthy();
+    await renderRouter(routes, { initialUrl: '/profile' });
+    expect(await screen.findByText(/Signed in as/)).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Log out'));
 
@@ -77,10 +85,14 @@ describe('logout route', () => {
 
   it('also lands on Goals when the session ends by itself (for example an expired refresh token)', async () => {
     useAuthStore.getState().setSession('access-1', testUser);
-    globalThis.fetch = jest.fn(async () => jsonResponse(200, profileBody())) as unknown as typeof fetch;
+    globalThis.fetch = jest.fn(async (url: string) =>
+      String(url).endsWith('/plans/current')
+        ? jsonResponse(404, errorBody('NO_PLAN', 'You have no plan yet'))
+        : jsonResponse(200, profileBody()),
+    ) as unknown as typeof fetch;
 
     await renderRouter(routes, { initialUrl: '/home' });
-    expect(await screen.findByText("You're logged in")).toBeTruthy();
+    expect(await screen.findByText('Build my week')).toBeTruthy();
 
     await act(async () => {
       useAuthStore.getState().clearSession(); // what api.ts does when the server rejects the refresh token

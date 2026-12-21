@@ -10,5 +10,8 @@ export function reanimatedStandIn() {
     useAnimatedStyle: (factory: () => object) => factory(),
     withSpring: (to: unknown) => to,
     withTiming: (to: unknown) => to,
+    withRepeat: (animation: unknown) => animation,
+    FadeInLeft: { duration: () => undefined },
+    FadeInRight: { duration: () => undefined },
   };
 }

@@ -9,3 +9,6 @@ export const useSharedValue = mock.useSharedValue;
 export const useAnimatedStyle = mock.useAnimatedStyle;
 export const withSpring = mock.withSpring;
 export const withTiming = mock.withTiming;
+export const withRepeat = mock.withRepeat;
+export const FadeInLeft = mock.FadeInLeft;
+export const FadeInRight = mock.FadeInRight;

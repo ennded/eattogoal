@@ -40,7 +40,7 @@ jest.mock('lucide-react-native', () => {
     Icon.displayName = name;
     return Icon;
   };
-  const names = ['Armchair', 'Footprints', 'Activity', 'ArrowLeft', 'Lock', 'CheckCircle2', 'Ban', 'Check', 'Clock', 'Dumbbell', 'Egg', 'IndianRupee', 'Info', 'Salad', 'TrendingDown', 'TrendingUp', 'UtensilsCrossed', 'Leaf', 'Sprout', 'Stethoscope', 'RefreshCw', 'Minus', 'Plus'];
+  const names = ['Armchair', 'Footprints', 'Activity', 'ArrowLeft', 'Lock', 'CheckCircle2', 'Ban', 'Check', 'Clock', 'Dumbbell', 'Egg', 'IndianRupee', 'Info', 'Salad', 'TrendingDown', 'TrendingUp', 'UtensilsCrossed', 'Leaf', 'Sprout', 'Stethoscope', 'RefreshCw', 'Minus', 'Plus', 'CalendarDays', 'ShoppingBasket', 'User', 'Coffee', 'Soup', 'Cookie', 'Moon', 'WifiOff', 'CircleAlert'];
   return Object.fromEntries(names.map((name) => [name, icon(name)]));
 });
 
