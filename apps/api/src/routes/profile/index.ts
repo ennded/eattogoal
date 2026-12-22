@@ -10,6 +10,8 @@ import {
   healthCheckSchema,
   isEligible,
   calculateTargets,
+  proteinAddOnSchema,
+  type ProteinAddOn,
   mealSplit,
   savePinnedMealsRequestSchema,
   saveAvoidFoodsRequestSchema,
@@ -229,7 +231,10 @@ export function createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey
           weightKg: profile.weightKg,
           activity: profile.activityLevel as 'sitting' | 'light' | 'active' | 'very_active',
           mainGoal: profile.mainGoal as 'lose' | 'gain' | 'build_muscle' | 'eat_healthy',
-          addOns: (profile.addOns ?? []) as ('more_protein')[],
+          // Only protein add-ons change the targets. Budget, quick meals and home style stay on the profile for the planner.
+          addOns: (profile.addOns ?? []).filter(
+            (addOn): addOn is ProteinAddOn => proteinAddOnSchema.safeParse(addOn).success,
+          ),
           indianAdjustment: false,
         });
         update.targets = targets;

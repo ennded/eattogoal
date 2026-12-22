@@ -287,6 +287,28 @@ describe('PUT /profile/consents', () => {
     expect(res.body.targets.protein).toBeGreaterThan(0);
   });
 
+  it('computes real targets when the goal has add-ons that do not change protein', async () => {
+    const app = buildTestApp();
+    const { user, token } = await seedUser('+916610000015');
+    await seedFullProfile(user._id.toString());
+    await ProfileModel.updateOne(
+      { userId: user._id },
+      { $set: { addOns: ['budget', 'quick_meals', 'home_style', 'more_protein'] } },
+    );
+
+    const res = await request(app)
+      .put('/api/v1/profile/consents')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ dataProcessing: true });
+
+    expect(res.status).toBe(200);
+    // Same as more_protein alone (72 kg, 170 cm, build muscle + 0.2 g/kg = 1.8 g/kg).
+    expect(res.body.targets.protein).toBe(Math.round(1.8 * 72));
+    expect(Number.isFinite(res.body.targets.carbs)).toBe(true);
+    // The other add-ons are kept for the planner.
+    expect(res.body.addOns).toEqual(['budget', 'quick_meals', 'home_style', 'more_protein']);
+  });
+
   it('returns 403 when user is not eligible', async () => {
     const app = buildTestApp();
     const { user, token } = await seedUser('+916610000013');
