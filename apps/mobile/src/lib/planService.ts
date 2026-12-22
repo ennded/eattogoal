@@ -1,4 +1,11 @@
-import { planResponseSchema, targetsResponseSchema, type PlanResponse, type TargetsResponse } from '@eat2goal/shared';
+import {
+  planResponseSchema,
+  targetsResponseSchema,
+  type MealType,
+  type PlanMealResponse,
+  type PlanResponse,
+  type TargetsResponse,
+} from '@eat2goal/shared';
 import { ApiError, NetworkError, apiRequest } from './api';
 
 /** GET /plans/current. Returns null when there is no plan yet (the API answers 404 NO_PLAN). */
@@ -21,6 +28,77 @@ export function approvePlan(planId: string): Promise<PlanResponse> {
   return apiRequest(`/plans/${planId}/approve`, planResponseSchema, { method: 'POST', body: {} });
 }
 
+export interface SwapRequest {
+  date: string;
+  slot: MealType;
+}
+
+/** POST /plans/:id/swap: the server picks the new recipe and answers with the whole updated plan. */
+export function swapMeal(planId: string, ref: SwapRequest): Promise<PlanResponse> {
+  return apiRequest(`/plans/${planId}/swap`, planResponseSchema, { method: 'POST', body: ref });
+}
+
+/** The dish a slot shows: the main dish, not an added protein side. */
+export function mainMeal(meals: PlanMealResponse[]): PlanMealResponse | undefined {
+  return meals.find((meal) => meal.kind !== 'side') ?? meals[0];
+}
+
+/** The main dish of one day and slot of a plan. */
+export function findMainMeal(plan: PlanResponse, ref: SwapRequest): PlanMealResponse | undefined {
+  const day = plan.days.find((d) => d.date === ref.date);
+  return mainMeal(day?.meals.filter((meal) => meal.slot === ref.slot) ?? []);
+}
+
+/** Tells two dishes apart, so a changed meal can be noticed. */
+export function mealKey(meal: PlanMealResponse | undefined): string {
+  return meal ? `${meal.kind}:${meal.recipeId ?? meal.foodId ?? ''}:${meal.name}` : 'none';
+}
+
+export interface SwapOutcome {
+  /** The plan to show: the swap answer, or the plan loaded again. */
+  plan: PlanResponse | null;
+  /** False when the reloaded plan showed the meal had already changed, so no swap was sent. */
+  swapped: boolean;
+}
+
+/**
+ * Swaps one meal. With `recheck` (after an offline, timeout or server error) the current plan is loaded
+ * first: the first swap may have reached the server even though its answer was lost. If the meal already
+ * changed, that plan is shown and no second swap is sent.
+ */
+export async function swapMealSafely(
+  planId: string,
+  ref: SwapRequest,
+  shownMeal: PlanMealResponse,
+  recheck: boolean,
+): Promise<SwapOutcome> {
+  if (recheck) {
+    const fresh = await fetchCurrentPlan();
+    if (!fresh || fresh.id !== planId || mealKey(findMainMeal(fresh, ref)) !== mealKey(shownMeal)) {
+      return { plan: fresh, swapped: false };
+    }
+  }
+  return { plan: await swapMeal(planId, ref), swapped: true };
+}
+
+/**
+ * What the swap sheet does with an error:
+ * - retry: offline, timeout or server fault. "Try again" is offered (it reloads the plan first).
+ * - final: the same answer would come again (no other recipe, a treat meal). Only Close.
+ * - reload: the plan changed or can no longer be swapped. The sheet closes, a message shows, the plan is loaded again.
+ * - redirect: the user belongs on another screen (doctor message, About you).
+ */
+export type SwapErrorKind = 'retry' | 'final' | 'reload' | 'redirect';
+
+const RELOAD_CODES = new Set(['PLAN_CHANGED', 'PLAN_OUTDATED', 'PLAN_EXPIRED', 'PLAN_APPROVED', 'NOT_FOUND', 'MEAL_NOT_FOUND']);
+
+export function swapErrorKind(err: unknown): SwapErrorKind {
+  if (!(err instanceof ApiError)) return 'retry';
+  if (redirectForPlanError(err, 'swap')) return 'redirect';
+  if (RELOAD_CODES.has(err.code)) return 'reload';
+  return err.status >= 500 ? 'retry' : 'final';
+}
+
 /** GET /profile/targets: the daily numbers the plan is compared to. */
 export function fetchTargets(): Promise<TargetsResponse> {
   return apiRequest('/profile/targets', targetsResponseSchema);
@@ -31,7 +109,7 @@ export function shouldRetry(failureCount: number, err: Error): boolean {
   return failureCount < 1 && !(err instanceof ApiError && err.status < 500);
 }
 
-export type PlanAction = 'load' | 'build' | 'approve';
+export type PlanAction = 'load' | 'build' | 'approve' | 'swap';
 
 /**
  * Some answers mean the user belongs on another screen: the doctor message (out of scope), or
@@ -87,10 +165,32 @@ const KNOWN_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
   },
 };
 
+/** After a failed swap the plan is loaded again by itself, so these messages say so instead of asking for Reload. */
+const SWAP_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
+  NO_ALTERNATIVE: {
+    title: 'No other meal fits',
+    message: 'We could not find another dish for this meal that fits your targets and food choices. Your plan stays the same.',
+    fix: 'retry',
+  },
+  PLAN_CHANGED: {
+    title: 'Your plan was just changed',
+    message: 'It was updated somewhere else at the same time, so we loaded the latest version. Check the meal, then swap again if you like.',
+    fix: 'retry',
+  },
+  PLAN_APPROVED: {
+    title: 'This plan is already approved',
+    message: "Meals can't be swapped after you approve. We loaded your latest plan.",
+    fix: 'retry',
+  },
+  NOT_FOUND: { title: 'This plan was replaced', message: 'We loaded your current plan.', fix: 'retry' },
+  MEAL_NOT_FOUND: { title: 'This meal is no longer in your plan', message: 'We loaded your latest plan.', fix: 'retry' },
+};
+
 const FALLBACK_TITLE: Record<PlanAction, string> = {
   load: "We couldn't load your plan",
   build: "We couldn't build your plan",
   approve: "We couldn't approve your plan",
+  swap: "We couldn't swap this meal",
 };
 
 /** A clear title, message and next step for every failure. */
@@ -98,7 +198,8 @@ export function describePlanError(err: unknown, action: PlanAction): PlanProblem
   if (err instanceof NetworkError) {
     return { title: "Can't reach Eat2Goal", message: err.message, offline: true, fix: 'retry' };
   }
-  const known = err instanceof ApiError ? KNOWN_PROBLEMS[err.code] : undefined;
+  const code = err instanceof ApiError ? err.code : '';
+  const known = (action === 'swap' ? SWAP_PROBLEMS[code] : undefined) ?? KNOWN_PROBLEMS[code];
   if (known) return { ...known, offline: false };
   // Messages in the 400s are written for the user. A server fault gets our own text.
   const message =

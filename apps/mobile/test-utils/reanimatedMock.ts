@@ -12,3 +12,6 @@ export const withTiming = mock.withTiming;
 export const withRepeat = mock.withRepeat;
 export const FadeInLeft = mock.FadeInLeft;
 export const FadeInRight = mock.FadeInRight;
+export const FadeIn = mock.FadeIn;
+export const FadeOut = mock.FadeOut;
+export const SlideInDown = mock.SlideInDown;

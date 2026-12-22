@@ -1,20 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { CalendarDays, Check, CircleAlert, WifiOff } from 'lucide-react-native';
 import Animated, { FadeInLeft, FadeInRight } from 'react-native-reanimated';
-import { mealTypeSchema, type MacroTargets, type PlanResponse } from '@eat2goal/shared';
+import {
+  mealTypeSchema,
+  type MacroTargets,
+  type MealType,
+  type PlanMealResponse,
+  type PlanResponse,
+} from '@eat2goal/shared';
 import { Button } from '../../../src/components/Button';
 import { CenterMessage } from '../../../src/components/CenterMessage';
 import { Screen } from '../../../src/components/Screen';
 import { TabTitle } from '../../../src/components/TabTitle';
+import { Toast } from '../../../src/components/Toast';
 import { DayPicker } from '../../../src/components/plan/DayPicker';
 import { DayTotals } from '../../../src/components/plan/DayTotals';
 import { MealCard } from '../../../src/components/plan/MealCard';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../../src/components/plan/PlanSkeleton';
+import { SwapSheet } from '../../../src/components/plan/SwapSheet';
 import { indiaToday, weekLabel } from '../../../src/lib/planDates';
 import {
   approvePlan,
@@ -22,16 +30,33 @@ import {
   describePlanError,
   fetchCurrentPlan,
   fetchTargets,
+  findMainMeal,
   redirectForPlanError,
   shouldRetry,
+  swapErrorKind,
+  swapMealSafely,
+  type PlanProblem,
 } from '../../../src/lib/planService';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../../src/theme/tokens';
 
 const EDGES = ['top', 'left', 'right'] as const;
 const ICON = { size: 40, color: colors.primary, strokeWidth: 2 } as const;
+/** The toast sits just above the pinned footer (button plus the short note above it). */
+const TOAST_ABOVE_FOOTER = 124;
 
-/** The week plan (mockup 15): build it, look at each day, approve it. */
+interface SwapTarget {
+  date: string;
+  slot: MealType;
+  /** The meal as the user saw it when they tapped Swap. */
+  meal: PlanMealResponse;
+}
+
+const successHaptic = () => {
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+};
+
+/** The week plan (mockup 15): build it, look at each day, swap a meal, approve it. */
 export default function PlanScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -47,31 +72,105 @@ export default function PlanScreen() {
     enabled: Boolean(plan),
   });
 
-  const showPlan = (next: PlanResponse) => queryClient.setQueryData(planKey, next);
+  const showPlan = (next: PlanResponse | null) => queryClient.setQueryData(planKey, next);
   const build = useMutation({ mutationFn: buildPlan, onSuccess: showPlan });
   const approve = useMutation({
     mutationFn: approvePlan,
     onSuccess: (next) => {
       showPlan(next);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      successHaptic();
     },
   });
 
+  // Swap. The sheet may be closed while a swap runs: the card keeps its spinner until the answer comes.
+  const [swapTarget, setSwapTarget] = useState<SwapTarget | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [swapError, setSwapError] = useState<unknown>(null);
+  /** A swap failure that changed the plan under us. Shown above the plan, which is loaded again. */
+  const [swapNotice, setSwapNotice] = useState<PlanProblem | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const hideToast = useCallback(() => setToast(null), []);
+  // Set before mutate, so a second tap in the same frame sends nothing.
+  const swapLock = useRef(false);
+
+  const endSwap = () => {
+    setSwapTarget(null);
+    setSheetOpen(false);
+    setSwapError(null);
+  };
+  const swap = useMutation({
+    mutationFn: ({ planId, target, recheck }: { planId: string; target: SwapTarget; recheck: boolean }) =>
+      swapMealSafely(planId, { date: target.date, slot: target.slot }, target.meal, recheck),
+    onSuccess: (outcome, { target }) => {
+      showPlan(outcome.plan);
+      const now = outcome.plan ? findMainMeal(outcome.plan, target) : undefined;
+      if (outcome.swapped) setToast(now ? `Meal swapped to ${now.name}` : 'Meal swapped');
+      else setToast(now ? `This meal was already swapped to ${now.name}` : 'Your plan was updated');
+      successHaptic();
+      endSwap();
+    },
+    onError: (err) => {
+      const kind = swapErrorKind(err);
+      if (kind === 'reload') {
+        setSwapNotice(describePlanError(err, 'swap'));
+        endSwap();
+        void current.refetch();
+      } else if (kind === 'redirect') {
+        endSwap();
+      } else {
+        // Shown in the sheet, which opens again if the user closed it while waiting.
+        setSwapError(err);
+        setSheetOpen(true);
+      }
+    },
+    onSettled: () => {
+      swapLock.current = false;
+    },
+  });
+  const busy = swap.isPending || approve.isPending || build.isPending;
+
+  const openSwap = (date: string, slot: MealType, meal: PlanMealResponse) => {
+    if (busy || swapLock.current) return;
+    swap.reset();
+    approve.reset();
+    build.reset();
+    setSwapNotice(null);
+    setSwapError(null);
+    setSwapTarget({ date, slot, meal });
+    setSheetOpen(true);
+  };
+  const sendSwap = (recheck: boolean) => {
+    if (!plan || !swapTarget || swapLock.current) return;
+    swapLock.current = true;
+    swap.mutate({ planId: plan.id, target: swapTarget, recheck });
+  };
+  const closeSheet = () => {
+    setSheetOpen(false);
+    if (!swap.isPending) endSwap();
+  };
+
   const startBuild = () => {
     approve.reset();
+    setSwapNotice(null);
     build.mutate();
+  };
+  const startApprove = (planId: string) => {
+    setSwapNotice(null);
+    approve.mutate(planId);
   };
   const reload = async () => {
     await current.refetch();
     approve.reset();
     build.reset();
+    setSwapNotice(null);
   };
 
   // A load error from an earlier visit stays until the new answer is in, so it may only redirect when idle.
   const redirect =
     redirectForPlanError(current.isFetching ? null : current.error, 'load') ??
     redirectForPlanError(build.error, 'build') ??
-    redirectForPlanError(approve.error, 'approve');
+    redirectForPlanError(approve.error, 'approve') ??
+    redirectForPlanError(swap.error, 'swap');
   useEffect(() => {
     if (redirect) router.replace(redirect);
   }, [redirect, router]);
@@ -89,7 +188,7 @@ export default function PlanScreen() {
     ? describePlanError(build.error, 'build')
     : approve.error
       ? describePlanError(approve.error, 'approve')
-      : null;
+      : swapNotice;
   const loadProblem = current.error ? describePlanError(current.error, 'load') : null;
   const problem = actionProblem ?? loadProblem;
 
@@ -134,49 +233,94 @@ export default function PlanScreen() {
   }
 
   const isDraft = plan.status === 'draft';
-  // One main button: what fixes the problem, else Approve.
+  // One main button: what fixes the problem, else Approve. The API refuses swaps once a plan is approved.
   let footer = isDraft ? (
-    <Button title="Approve plan" onPress={() => approve.mutate(plan.id)} loading={approve.isPending} testID="plan-approve" />
+    <>
+      <Text style={styles.footnote} testID="swap-footnote">
+        {"You can't swap meals after you approve."}
+      </Text>
+      <Button
+        title="Approve plan"
+        onPress={() => startApprove(plan.id)}
+        loading={approve.isPending}
+        disabled={swap.isPending}
+        testID="plan-approve"
+      />
+    </>
   ) : undefined;
   if (actionProblem?.fix === 'reload') footer = reloadButton('Reload');
   else if (build.isPending || build.isError || actionProblem?.fix === 'rebuild') footer = buildButton('Build a new plan');
 
   return (
-    <Screen edges={EDGES} gap={14} footer={footer}>
-      <View style={styles.heading}>
-        <TabTitle>Your plan</TabTitle>
-        <View style={styles.meta}>
-          <Text style={text.small}>{weekLabel(plan.days)}</Text>
-          <View style={[styles.badge, isDraft ? styles.badgeDraft : styles.badgeApproved]} testID="plan-status">
-            {isDraft ? null : <Check size={14} color={colors.primary} strokeWidth={3} />}
-            <Text style={[styles.badgeText, { color: isDraft ? colors.accentText : colors.primary }]}>
-              {isDraft ? 'Draft' : 'Approved'}
-            </Text>
+    <View style={styles.flex}>
+      <Screen edges={EDGES} gap={14} footer={footer}>
+        <View style={styles.heading}>
+          <TabTitle>Your plan</TabTitle>
+          <View style={styles.meta}>
+            <Text style={text.small}>{weekLabel(plan.days)}</Text>
+            <View style={[styles.badge, isDraft ? styles.badgeDraft : styles.badgeApproved]} testID="plan-status">
+              {isDraft ? null : <Check size={14} color={colors.primary} strokeWidth={3} />}
+              <Text style={[styles.badgeText, { color: isDraft ? colors.accentText : colors.primary }]}>
+                {isDraft ? 'Draft' : 'Approved'}
+              </Text>
+            </View>
           </View>
         </View>
-      </View>
 
-      {problem ? <PlanNotice problem={problem}>{actionProblem ? null : reloadButton('Try again', 'secondary')}</PlanNotice> : null}
+        {problem ? <PlanNotice problem={problem}>{actionProblem ? null : reloadButton('Try again', 'secondary')}</PlanNotice> : null}
 
-      <PlanWeek plan={plan} targets={targets.data?.targets} />
+        <PlanWeek
+          plan={plan}
+          targets={targets.data?.targets}
+          onSwap={isDraft ? openSwap : undefined}
+          swapping={swap.isPending && swapTarget ? `${swapTarget.date}:${swapTarget.slot}` : null}
+          swapDisabled={busy}
+        />
 
-      {targets.isError ? (
-        <Text style={text.small} testID="targets-error">
-          Your daily targets could not be loaded, so only the plan's own numbers are shown.
-        </Text>
+        {targets.isError ? (
+          <Text style={text.small} testID="targets-error">
+            Your daily targets could not be loaded, so only the plan's own numbers are shown.
+          </Text>
+        ) : null}
+        {plan.warnings.map((warning) => (
+          <Text key={warning} style={text.small}>
+            {`Note: ${warning}`}
+          </Text>
+        ))}
+        <Text style={styles.disclaimer}>General wellness guidance, not medical advice.</Text>
+      </Screen>
+
+      {toast ? <Toast message={toast} bottom={footer ? TOAST_ABOVE_FOOTER : spacing.md} onHide={hideToast} /> : null}
+
+      {swapTarget && sheetOpen ? (
+        <SwapSheet
+          slot={swapTarget.slot}
+          meal={swapTarget.meal}
+          pending={swap.isPending}
+          problem={swapError ? describePlanError(swapError, 'swap') : null}
+          errorKind={swapError ? swapErrorKind(swapError) : null}
+          onSwap={() => sendSwap(false)}
+          onRetry={() => sendSwap(true)}
+          onClose={closeSheet}
+        />
       ) : null}
-      {plan.warnings.map((warning) => (
-        <Text key={warning} style={text.small}>
-          {`Note: ${warning}`}
-        </Text>
-      ))}
-      <Text style={styles.disclaimer}>General wellness guidance, not medical advice.</Text>
-    </Screen>
+    </View>
   );
 }
 
+interface PlanWeekProps {
+  plan: PlanResponse;
+  targets: MacroTargets | undefined;
+  /** Given on a draft plan only. */
+  onSwap?: (date: string, slot: MealType, meal: PlanMealResponse) => void;
+  /** "date:slot" of the meal being swapped. */
+  swapping: string | null;
+  /** Another action runs, so the Swap buttons wait. */
+  swapDisabled: boolean;
+}
+
 /** Day picker, day totals and the 4 meals of the chosen day. Opens on today, else on the first day. */
-function PlanWeek({ plan, targets }: { plan: PlanResponse; targets: MacroTargets | undefined }) {
+function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled }: PlanWeekProps) {
   const [picked, setPicked] = useState<{ date: string; forward: boolean } | null>(null);
   const today = indiaToday();
   const day = plan.days.find((d) => d.date === picked?.date) ?? plan.days.find((d) => d.date === today) ?? plan.days[0];
@@ -190,7 +334,14 @@ function PlanWeek({ plan, targets }: { plan: PlanResponse; targets: MacroTargets
       <Animated.View key={day.date} entering={entering} style={styles.day}>
         <DayTotals day={day} targets={targets} />
         {mealTypeSchema.options.map((slot) => (
-          <MealCard key={slot} slot={slot} meals={day.meals.filter((meal) => meal.slot === slot)} />
+          <MealCard
+            key={slot}
+            slot={slot}
+            meals={day.meals.filter((meal) => meal.slot === slot)}
+            onSwap={onSwap ? (meal) => onSwap(day.date, slot, meal) : undefined}
+            swapping={swapping === `${day.date}:${slot}`}
+            swapDisabled={swapDisabled}
+          />
         ))}
       </Animated.View>
     </>
@@ -198,6 +349,7 @@ function PlanWeek({ plan, targets }: { plan: PlanResponse; targets: MacroTargets
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   heading: { gap: spacing.xxs },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
@@ -205,5 +357,6 @@ const styles = StyleSheet.create({
   badgeApproved: { backgroundColor: colors.primaryTint },
   badgeText: { fontFamily: fontFamily.bold, fontSize: fontSize.caption },
   day: { gap: 10 },
+  footnote: { fontFamily: fontFamily.medium, fontSize: fontSize.caption, color: colors.inkSoft, textAlign: 'center' },
   disclaimer: { fontFamily: fontFamily.regular, fontSize: fontSize.caption, color: colors.inkSoft, textAlign: 'center' },
 });

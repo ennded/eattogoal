@@ -13,5 +13,8 @@ export function reanimatedStandIn() {
     withRepeat: (animation: unknown) => animation,
     FadeInLeft: { duration: () => undefined },
     FadeInRight: { duration: () => undefined },
+    FadeIn: { duration: () => undefined },
+    FadeOut: { duration: () => undefined },
+    SlideInDown: { duration: () => undefined },
   };
 }
