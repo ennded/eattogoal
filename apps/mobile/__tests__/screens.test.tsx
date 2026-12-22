@@ -3,10 +3,10 @@ import type { ComponentProps } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LoginScreen from '../app/(auth)/login';
 import OtpScreen from '../app/(auth)/otp';
-import HomeScreen from '../app/(app)/home';
+import ProfileScreen from '../app/(app)/(tabs)/profile';
 import { getRefreshToken, saveRefreshToken } from '../src/lib/secureStore';
 import { useAuthStore } from '../src/stores/authStore';
-import { authBody, errorBody, jsonResponse, profileBody, testUser } from '../test-utils/helpers';
+import { authBody, errorBody, jsonResponse, testUser } from '../test-utils/helpers';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -189,16 +189,14 @@ describe('OtpScreen', () => {
   });
 });
 
-describe('HomeScreen', () => {
-  it('shows "You\'re logged in" and Log out clears SecureStore', async () => {
+describe('ProfileScreen', () => {
+  it('shows who is signed in, and Log out clears SecureStore', async () => {
     useAuthStore.getState().setSession('access-1', testUser);
     await saveRefreshToken('refresh-1');
-    setFetch(async (url) =>
-      url.endsWith('/profile') ? jsonResponse(200, profileBody()) : jsonResponse(204, null),
-    );
-    await renderWithQuery(<HomeScreen />);
+    setFetch(async () => jsonResponse(204, null));
+    await renderWithQuery(<ProfileScreen />);
 
-    expect(await screen.findByText("You're logged in")).toBeTruthy();
+    expect(screen.getByText(/Signed in as .*98765/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Log out'));
 
     await waitFor(() => expect(useAuthStore.getState().status).toBe('signedOut'));

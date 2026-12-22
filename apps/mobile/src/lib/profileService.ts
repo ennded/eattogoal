@@ -98,9 +98,9 @@ export type Destination =
   | '/about-you/health-check'
   | '/about-you/doctor'
   | '/about-you/consents'
-  | '/home';
+  | '/plan';
 
-/** Where a signed-in user should be: the first missing step, then the doctor screen, then Home. */
+/** Where a signed-in user should be: the first missing step, then the doctor screen, then the Plan tab. */
 export function destinationFor(profile: Profile | null): Destination {
   if (!profile) return '/goals';
   const bodyDone =
@@ -114,8 +114,7 @@ export function destinationFor(profile: Profile | null): Destination {
   if (profile.healthEligible == null) return '/about-you/health-check';
   if (profile.healthEligible === false) return '/about-you/doctor';
   if (!profile.aboutYouComplete) return '/about-you/consents';
-  // Targets come in 4c; until then a finished user rests on Home.
-  return '/home';
+  return '/plan';
 }
 
 /**

@@ -61,3 +61,10 @@ describe('proteinTarget', () => {
     expect(proteinTarget(60, 200, 'eat_healthy')).toBe(60);
   });
 });
+
+describe('proteinTarget with add-ons that do not change protein', () => {
+  it('counts an unknown add-on as 0 instead of returning NaN', () => {
+    const unknown = ['budget'] as unknown as Parameters<typeof proteinTarget>[3];
+    expect(proteinTarget(72, 170, 'build_muscle', unknown)).toBe(proteinTarget(72, 170, 'build_muscle'));
+  });
+});

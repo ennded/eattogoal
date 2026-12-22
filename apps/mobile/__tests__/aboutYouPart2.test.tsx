@@ -395,7 +395,7 @@ describe('Routing: the first missing step', () => {
     ['health check not answered', without('healthEligible'), '/about-you/health-check'],
     ['out of scope', { ...full, healthEligible: false }, '/about-you/doctor'],
     ['consent missing', { ...full, aboutYouComplete: false }, '/about-you/consents'],
-    ['complete', full, '/home'],
+    ['complete', full, '/plan'],
   ] as Array<[string, Profile | null, string]>)('%s -> %s', (_name, profile, expected) => {
     expect(destinationFor(profile)).toBe(expected);
   });
@@ -415,12 +415,12 @@ describe('Routing: the first missing step', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you/doctor'));
   });
 
-  it('Home stays on Home when About you is complete', async () => {
+  it('Home opens the Plan tab when About you is complete', async () => {
     setFetch(async () => jsonResponse(200, profileBody()));
     await renderWithQuery(<HomeScreen />);
 
-    expect(await screen.findByText("You're logged in")).toBeTruthy();
-    expect(mockReplace).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/plan'));
+    expect(mockReplace).toHaveBeenCalledTimes(1);
   });
 });
 

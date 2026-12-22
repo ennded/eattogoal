@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { colors, sizes, spacing } from '../theme/tokens';
 
 interface ScreenProps {
@@ -13,12 +13,14 @@ interface ScreenProps {
   gap?: number;
   /** Space above the body (default 24). */
   paddingTop?: number;
+  /** Safe-area sides to pad (default all). Tab screens leave out the bottom: the tab bar covers it. */
+  edges?: readonly Edge[];
 }
 
 /** Safe area, 20 px side padding, keyboard-avoiding, scrollable body with a pinned footer. */
-export function Screen({ children, footer, header, gap, paddingTop }: ScreenProps) {
+export function Screen({ children, footer, header, gap, paddingTop, edges }: ScreenProps) {
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={edges}>
       <KeyboardAvoidingView
         style={styles.flex}
         // With Android's edge-to-edge window the system no longer resizes the screen for the keyboard,

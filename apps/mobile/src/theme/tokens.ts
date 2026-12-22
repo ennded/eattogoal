@@ -10,14 +10,18 @@ export const colors = {
   page: '#F4F7F3',
   card: '#FFFFFF',
   line: '#D5DED7',
+  /** Empty part of progress bars, thin dividers and skeleton blocks. */
+  track: '#E6ECE7',
   ink: '#14201A',
   inkSoft: '#55635B',
   muted: '#9AA59F',
   protein: '#3BAF7A',
+  proteinText: '#1E6B3A',
   carbs: '#F2C94C',
   fat: '#F2994A',
   success: '#2E9E5B',
   warning: '#E0A100',
+  warningTint: '#FBF2CC',
   danger: '#C0392B',
   dangerTint: '#FBE3E0',
   white: '#FFFFFF',
@@ -58,6 +62,10 @@ export const radius = {
 export const sizes = {
   /** Minimum touch target. */
   touch: 44,
+  /** Touch target of the tab screens. */
+  touchLarge: 48,
+  dayCell: 56,
+  tabBar: 64,
   button: 52,
   field: 56,
   otpBox: 60,
@@ -79,6 +87,7 @@ export const fontSize = {
   body: 15,
   button: 16,
   input: 17,
+  screenTitle: 26,
   title: 28,
   otpDigit: 24,
 } as const;

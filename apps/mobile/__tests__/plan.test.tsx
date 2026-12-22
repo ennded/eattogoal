@@ -1,0 +1,271 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
+import PlanScreen from '../app/(app)/(tabs)/plan';
+import { indiaToday, weekLabel } from '../src/lib/planDates';
+import { useAuthStore } from '../src/stores/authStore';
+import { errorBody, jsonResponse, testUser } from '../test-utils/helpers';
+import { PLAN_ID, planBody, targetsBody } from '../test-utils/planBody';
+
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+
+type Answer = () => unknown;
+const noPlan: Answer = () => jsonResponse(404, errorBody('NO_PLAN', 'You have no plan yet'));
+const apiError = (status: number, code: string): Answer => () => jsonResponse(status, errorBody(code, `API text for ${code}`));
+const offline: Answer = () => {
+  throw new TypeError('Network request failed');
+};
+
+const originalFetch = globalThis.fetch;
+/** Fake API. Each test sets the answers it needs, and may change them while it runs. */
+function setApi(answers: { current: Answer; build?: Answer; approve?: Answer; targets?: Answer }) {
+  const fetchMock = jest.fn(async (url: string, init: RequestInit) => {
+    const call = `${init.method} ${url.replace('http://10.0.2.2:4000/api/v1', '')}`;
+    if (call === 'GET /plans/current') return answers.current();
+    if (call === 'GET /profile/targets') return (answers.targets ?? (() => jsonResponse(200, targetsBody)))();
+    if (call === 'POST /plans' && answers.build) return answers.build();
+    if (call === `POST /plans/${PLAN_ID}/approve` && answers.approve) return answers.approve();
+    throw new Error(`Unexpected call: ${call}`);
+  });
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  return { answers, calls: () => fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url.split('/api/v1')[1]}`) };
+}
+
+async function renderPlan() {
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false, gcTime: 0 }, queries: { retryDelay: 0, gcTime: 0 } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <PlanScreen />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useAuthStore.setState({ status: 'signedIn', accessToken: 'access-1', user: testUser });
+});
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+describe('Plan: loading and no plan', () => {
+  it('shows the skeleton while loading', async () => {
+    let answer: (response: unknown) => void = () => undefined;
+    setApi({ current: () => new Promise((resolve) => { answer = resolve; }) });
+    await renderPlan();
+    expect(screen.getByTestId('plan-loading')).toBeTruthy();
+
+    answer(noPlan());
+    expect(await screen.findByText('No plan yet')).toBeTruthy();
+    expect(screen.queryByTestId('plan-loading')).toBeNull();
+  });
+
+  it('no plan: "Build my week" calls POST /plans and shows the draft', async () => {
+    const api = setApi({ current: noPlan, build: () => jsonResponse(201, planBody()) });
+    await renderPlan();
+
+    expect(await screen.findByText('No plan yet')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Build my week'));
+
+    expect(await screen.findByText('Approve plan')).toBeTruthy();
+    expect(screen.getByText('Besan chilla 1')).toBeTruthy();
+    expect(api.calls()).toContain('POST /plans');
+  });
+});
+
+describe('Plan: draft', () => {
+  it('shows 7 days, the 4 meals with portions, and the totals against the targets', async () => {
+    setApi({ current: () => jsonResponse(200, planBody()) });
+    await renderPlan();
+
+    expect(await screen.findByText('7 to 13 Dec')).toBeTruthy();
+    expect(screen.getByText('Draft')).toBeTruthy();
+    expect(screen.getAllByTestId(/^day-2026/)).toHaveLength(7);
+
+    const dinner = within(screen.getByTestId('meal-dinner'));
+    expect(dinner.getByText('Paneer bhurji 1')).toBeTruthy();
+    expect(dinner.getByText('3 rotis')).toBeTruthy();
+    expect(dinner.getByText(/680 kcal/)).toBeTruthy();
+    expect(dinner.getByText('27 g protein')).toBeTruthy();
+    // The protein side sits in the snack card, not in a fifth card.
+    expect(screen.getAllByTestId(/^meal-/)).toHaveLength(4);
+    expect(within(screen.getByTestId('meal-snack')).getByText('+ 1 katori curd: 90 kcal, 5 g protein')).toBeTruthy();
+
+    const totals = within(screen.getByTestId('day-totals'));
+    expect(await totals.findByText(/of 2,050/)).toBeTruthy();
+    expect(totals.getByText(/1,900/)).toBeTruthy();
+    expect(totals.getByText(/of 90 g/)).toBeTruthy();
+  });
+
+  it('changes the day, and shows a treat meal without made-up protein', async () => {
+    setApi({ current: () => jsonResponse(200, planBody()) });
+    await renderPlan();
+    await fireEvent.press(await screen.findByLabelText('Tuesday 8'));
+
+    expect(screen.getByText('Besan chilla 2')).toBeTruthy();
+    expect(screen.queryByText('Besan chilla 1')).toBeNull();
+    const dinner = within(screen.getByTestId('meal-dinner'));
+    expect(dinner.getByText('Treat meal')).toBeTruthy();
+    expect(dinner.queryByText(/protein/)).toBeNull();
+    expect(screen.getByText('Plus 550 kcal kept free for your treat meal')).toBeTruthy();
+  });
+
+  it('opens on today when today is in the plan', async () => {
+    const plan = planBody();
+    plan.days[3]!.date = indiaToday();
+    setApi({ current: () => jsonResponse(200, plan) });
+    await renderPlan();
+    expect(await screen.findByText('Besan chilla 4')).toBeTruthy();
+  });
+
+  it('Approve plan calls the API, gives a success haptic and shows Approved', async () => {
+    const approved = planBody({ status: 'approved', approvedAt: '2026-12-07T06:00:00.000Z' });
+    const api = setApi({ current: () => jsonResponse(200, planBody()), approve: () => jsonResponse(200, approved) });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Approve plan'));
+
+    expect(await screen.findByText('Approved')).toBeTruthy();
+    expect(screen.queryByText('Approve plan')).toBeNull();
+    expect(api.calls()).toContain(`POST /plans/${PLAN_ID}/approve`);
+    expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
+  });
+
+  it('still shows the plan when the targets cannot be loaded', async () => {
+    setApi({ current: () => jsonResponse(200, planBody()), targets: apiError(400, 'TARGETS_NOT_COMPUTED') });
+    await renderPlan();
+    expect(await screen.findByTestId('targets-error')).toBeTruthy();
+    expect(screen.getByText('Besan chilla 1')).toBeTruthy();
+  });
+});
+
+describe('Plan: approved', () => {
+  it('shows the badge and no Approve button', async () => {
+    setApi({ current: () => jsonResponse(200, planBody({ status: 'approved', approvedAt: '2026-12-07T06:00:00.000Z' })) });
+    await renderPlan();
+    expect(await screen.findByText('Approved')).toBeTruthy();
+    expect(screen.queryByText('Approve plan')).toBeNull();
+    expect(screen.queryByText('Draft')).toBeNull();
+  });
+});
+
+describe('Plan: other screens', () => {
+  it('out of scope on load: opens the doctor message and shows no plan', async () => {
+    setApi({ current: apiError(403, 'NOT_ELIGIBLE') });
+    await renderPlan();
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you/doctor'));
+    expect(screen.queryByText('Build my week')).toBeNull();
+  });
+
+  it.each([
+    [403, 'NOT_ELIGIBLE', '/about-you/doctor'],
+    [400, 'HEALTH_CHECK_REQUIRED', '/home'],
+    [400, 'ABOUT_YOU_INCOMPLETE', '/home'],
+  ])('build answers %s %s: opens %s', async (status, code, target) => {
+    setApi({ current: noPlan, build: apiError(status, code) });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Build my week'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(target));
+  });
+});
+
+describe('Plan: 409 errors', () => {
+  it('PLAN_OUTDATED on approve: explains it, and "Build a new plan" replaces the draft', async () => {
+    const fresh = planBody({ weekStart: '2026-12-08' });
+    fresh.days[0]!.meals[0]!.name = 'Fresh poha';
+    setApi({ current: () => jsonResponse(200, planBody()), approve: apiError(409, 'PLAN_OUTDATED'), build: () => jsonResponse(201, fresh) });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Approve plan'));
+
+    expect(await screen.findByText('Your plan is out of date')).toBeTruthy();
+    expect(screen.queryByText('Approve plan')).toBeNull();
+    await fireEvent.press(screen.getByText('Build a new plan'));
+
+    expect(await screen.findByText('Fresh poha')).toBeTruthy();
+    expect(screen.queryByTestId('plan-notice')).toBeNull();
+    expect(screen.getByText('Approve plan')).toBeTruthy();
+  });
+
+  it('PLAN_EXPIRED on approve offers a new plan', async () => {
+    setApi({ current: () => jsonResponse(200, planBody()), approve: apiError(409, 'PLAN_EXPIRED') });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Approve plan'));
+    expect(await screen.findByText('This plan is over')).toBeTruthy();
+    expect(screen.getByText('Build a new plan')).toBeTruthy();
+  });
+
+  it('PLAN_CHANGED on approve: Reload loads the plan again and clears the message', async () => {
+    setApi({ current: () => jsonResponse(200, planBody()), approve: apiError(409, 'PLAN_CHANGED') });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Approve plan'));
+    expect(await screen.findByText('Your plan was just changed')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Reload'));
+    expect(await screen.findByText('Approve plan')).toBeTruthy();
+    expect(screen.queryByTestId('plan-notice')).toBeNull();
+  });
+
+  it('PLAN_ALREADY_APPROVED on build: Reload shows the approved plan', async () => {
+    const api = setApi({ current: noPlan, build: apiError(409, 'PLAN_ALREADY_APPROVED') });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Build my week'));
+    expect(await screen.findByText('You already have an approved plan')).toBeTruthy();
+
+    api.answers.current = () => jsonResponse(200, planBody({ status: 'approved' }));
+    await fireEvent.press(screen.getByText('Reload'));
+    expect(await screen.findByText('Approved')).toBeTruthy();
+  });
+
+  it('NO_RECIPES on build says why, and can be tried again', async () => {
+    setApi({ current: noPlan, build: apiError(409, 'NO_RECIPES') });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Build my week'));
+    expect(await screen.findByText('No meals fit your choices yet')).toBeTruthy();
+    expect(screen.getByText('Try again')).toBeTruthy();
+  });
+});
+
+describe('Plan: offline and server faults', () => {
+  it('offline on load: Try again loads the plan', async () => {
+    const api = setApi({ current: offline });
+    await renderPlan();
+    expect(await screen.findByText("Can't reach Eat2Goal")).toBeTruthy();
+
+    api.answers.current = () => jsonResponse(200, planBody());
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(await screen.findByText('Besan chilla 1')).toBeTruthy();
+  });
+
+  it('offline on approve: the plan stays and Approve can be tapped again', async () => {
+    setApi({ current: () => jsonResponse(200, planBody()), approve: offline });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Approve plan'));
+    expect(await screen.findByText("Can't reach Eat2Goal")).toBeTruthy();
+    expect(screen.getByText('Besan chilla 1')).toBeTruthy();
+    expect(screen.getByText('Approve plan')).toBeTruthy();
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('a server fault on build shows our own text, not the server message', async () => {
+    setApi({ current: noPlan, build: apiError(500, 'INTERNAL') });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Build my week'));
+    expect(await screen.findByText("We couldn't build your plan")).toBeTruthy();
+    expect(screen.queryByText(/API text/)).toBeNull();
+  });
+});
+
+describe('plan dates', () => {
+  it('uses the day in India', () => {
+    expect(indiaToday(Date.parse('2026-12-07T18:29:00.000Z'))).toBe('2026-12-07');
+    expect(indiaToday(Date.parse('2026-12-07T18:31:00.000Z'))).toBe('2026-12-08');
+  });
+  it('names both months when the week crosses a month', () => {
+    const { days } = planBody();
+    days[0]!.date = '2026-12-28';
+    days[6]!.date = '2027-01-03';
+    expect(weekLabel(days)).toBe('28 Dec to 3 Jan');
+  });
+});

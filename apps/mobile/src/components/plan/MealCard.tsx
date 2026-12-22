@@ -1,0 +1,119 @@
+import { useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ArrowLeftRight, Coffee, Cookie, Moon, Soup } from 'lucide-react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import type { MealType, PlanMealResponse } from '@eat2goal/shared';
+import { formatNumber } from '../../lib/format';
+import { mainMeal, mealKey } from '../../lib/planService';
+import { colors, fontFamily, fontSize, goalTints, radius, sizes, spacing, text } from '../../theme/tokens';
+import { PressableScale } from '../PressableScale';
+
+export const SLOTS: Record<MealType, { label: string; Icon: typeof Coffee; tint: { bg: string; ink: string } }> = {
+  breakfast: { label: 'Breakfast', Icon: Coffee, tint: goalTints.gain },
+  lunch: { label: 'Lunch', Icon: Soup, tint: goalTints.lose },
+  snack: { label: 'Snack', Icon: Cookie, tint: goalTints.budget },
+  dinner: { label: 'Dinner', Icon: Moon, tint: goalTints.build_muscle },
+};
+
+interface MealCardProps {
+  slot: MealType;
+  meals: PlanMealResponse[];
+  /** Shows the Swap button (draft plans only). Not shown for a treat meal or an empty slot. */
+  onSwap?: (meal: PlanMealResponse) => void;
+  /** This card's swap is running: a spinner in place of the swap icon. */
+  swapping?: boolean;
+  /** Another action is running, so this Swap button waits. */
+  swapDisabled?: boolean;
+}
+
+/** One meal slot of the day (mockup 15). An added protein side is listed under the dish of its slot. */
+export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled = false }: MealCardProps) {
+  const { label, Icon, tint } = SLOTS[slot];
+  const main = mainMeal(meals);
+  const extras = meals.filter((meal) => meal !== main);
+  const canSwap = Boolean(onSwap && main && !main.isTreat);
+  const inactive = swapping || swapDisabled;
+  const key = mealKey(main);
+  const [firstKey] = useState(key);
+
+  return (
+    <View style={styles.card} testID={`meal-${slot}`}>
+      <View style={[styles.tile, { backgroundColor: tint.bg }]}>
+        <Icon size={28} color={tint.ink} strokeWidth={2} />
+      </View>
+      {/* A new dish fades in after a swap. No animation on the first view. */}
+      <Animated.View key={key} entering={key === firstKey ? undefined : FadeIn.duration(260)} style={styles.body}>
+        <Text style={styles.slot}>{label}</Text>
+        {main ? (
+          <>
+            <Text style={styles.name}>{main.name}</Text>
+            <Text style={text.small}>{main.homeMeasure}</Text>
+            {main.isTreat ? (
+              <Text style={styles.numbers}>{`About ${formatNumber(main.kcal)} kcal`}</Text>
+            ) : (
+              <Text style={styles.numbers}>
+                {`${formatNumber(main.kcal)} kcal  `}
+                <Text style={styles.protein}>{`${formatNumber(main.protein)} g protein`}</Text>
+              </Text>
+            )}
+          </>
+        ) : (
+          <Text style={text.small}>We found no recipe for this meal that fits your choices.</Text>
+        )}
+        {extras.map((side) => (
+          <Text key={side.foodId ?? side.name} style={styles.side}>
+            {`+ ${side.homeMeasure}: ${formatNumber(side.kcal)} kcal, ${formatNumber(side.protein)} g protein`}
+          </Text>
+        ))}
+      </Animated.View>
+      {canSwap && main && onSwap ? (
+        <PressableScale
+          testID={`swap-${slot}`}
+          accessibilityRole="button"
+          accessibilityLabel={`Swap ${label.toLowerCase()}`}
+          accessibilityState={{ disabled: inactive, busy: swapping }}
+          disabled={inactive}
+          hitSlop={4}
+          onPress={() => onSwap(main)}
+          style={[styles.swap, swapDisabled && !swapping && styles.swapDisabled]}
+        >
+          {swapping ? (
+            <ActivityIndicator color={colors.primary} testID={`swap-${slot}-loading`} />
+          ) : (
+            <ArrowLeftRight size={20} color={colors.primary} strokeWidth={2} />
+          )}
+        </PressableScale>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: 10,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.card,
+  },
+  tile: { width: 72, height: 72, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, gap: 2 },
+  slot: { fontFamily: fontFamily.regular, fontSize: fontSize.caption, color: colors.inkSoft },
+  name: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.ink },
+  numbers: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.ink },
+  protein: { color: colors.proteinText },
+  side: { fontFamily: fontFamily.medium, fontSize: fontSize.small, color: colors.inkSoft, marginTop: 4 },
+  swap: {
+    width: sizes.touchLarge,
+    height: sizes.touchLarge,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swapDisabled: { opacity: 0.45 },
+});

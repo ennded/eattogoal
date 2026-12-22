@@ -10,6 +10,9 @@
     "apps/*",
     "packages/*"
   ],
+  "overrides": {
+    "plist": "5.0.1"
+  },
   "scripts": {
     "build:shared": "npm run build --workspace=@eat2goal/shared",
     "predev": "npm run build:shared",
