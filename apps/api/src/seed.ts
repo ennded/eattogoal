@@ -265,11 +265,16 @@ export async function importSampleData(
     }
     const nutrition = computeRecipeNutrition({ ingredients: result.data.ingredients }, foodsById);
 
+    // Steps and cooking time are written by the team in the admin API, not in the sample file, so an import
+    // never sets them: a new recipe gets the empty defaults, an existing one keeps what was saved.
+    const fields: Partial<typeof result.data> = { ...result.data };
+    delete fields.steps;
+    delete fields.cookMinutes;
     await RecipeModel.findOneAndUpdate(
       { name: result.data.name },
       {
         $set: {
-          ...result.data,
+          ...fields,
           status: recipeStatus,
           computed: {
             nutrition: {

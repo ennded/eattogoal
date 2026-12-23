@@ -24,10 +24,12 @@ interface MealCardProps {
   swapping?: boolean;
   /** Another action is running, so this Swap button waits. */
   swapDisabled?: boolean;
+  /** Opens how to cook the dish. Only a recipe opens: not a treat, a side or an empty slot. */
+  onOpen?: (meal: PlanMealResponse) => void;
 }
 
 /** One meal slot of the day (mockup 15). An added protein side is listed under the dish of its slot. */
-export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled = false }: MealCardProps) {
+export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled = false, onOpen }: MealCardProps) {
   const { label, Icon, tint } = SLOTS[slot];
   const main = mainMeal(meals);
   const extras = meals.filter((meal) => meal !== main);
@@ -35,37 +37,48 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
   const inactive = swapping || swapDisabled;
   const key = mealKey(main);
   const [firstKey] = useState(key);
+  const canOpen = Boolean(onOpen && main && main.kind === 'recipe' && main.recipeId && !main.isTreat);
 
   return (
     <View style={styles.card} testID={`meal-${slot}`}>
-      <View style={[styles.tile, { backgroundColor: tint.bg }]}>
-        <Icon size={28} color={tint.ink} strokeWidth={2} />
-      </View>
-      {/* A new dish fades in after a swap. No animation on the first view. */}
-      <Animated.View key={key} entering={key === firstKey ? undefined : FadeIn.duration(260)} style={styles.body}>
-        <Text style={styles.slot}>{label}</Text>
-        {main ? (
-          <>
-            <Text style={styles.name}>{main.name}</Text>
-            <Text style={text.small}>{main.homeMeasure}</Text>
-            {main.isTreat ? (
-              <Text style={styles.numbers}>{`About ${formatNumber(main.kcal)} kcal`}</Text>
-            ) : (
-              <Text style={styles.numbers}>
-                {`${formatNumber(main.kcal)} kcal  `}
-                <Text style={styles.protein}>{`${formatNumber(main.protein)} g protein`}</Text>
-              </Text>
-            )}
-          </>
-        ) : (
-          <Text style={text.small}>We found no recipe for this meal that fits your choices.</Text>
-        )}
-        {extras.map((side) => (
-          <Text key={side.foodId ?? side.name} style={styles.side}>
-            {`+ ${side.homeMeasure}: ${formatNumber(side.kcal)} kcal, ${formatNumber(side.protein)} g protein`}
-          </Text>
-        ))}
-      </Animated.View>
+      {/* The tile and text open the recipe. The Swap button is a separate button next to it. */}
+      <PressableScale
+        disabled={!canOpen || swapping}
+        onPress={() => main && onOpen?.(main)}
+        accessibilityRole={canOpen ? 'button' : undefined}
+        accessibilityLabel={canOpen && main ? `${main.name}, ${label.toLowerCase()}. See how to cook it` : undefined}
+        style={styles.open}
+        testID={`open-${slot}`}
+      >
+        <View style={[styles.tile, { backgroundColor: tint.bg }]}>
+          <Icon size={28} color={tint.ink} strokeWidth={2} />
+        </View>
+        {/* A new dish fades in after a swap. No animation on the first view. */}
+        <Animated.View key={key} entering={key === firstKey ? undefined : FadeIn.duration(260)} style={styles.body}>
+          <Text style={styles.slot}>{label}</Text>
+          {main ? (
+            <>
+              <Text style={styles.name}>{main.name}</Text>
+              <Text style={text.small}>{main.homeMeasure}</Text>
+              {main.isTreat ? (
+                <Text style={styles.numbers}>{`About ${formatNumber(main.kcal)} kcal`}</Text>
+              ) : (
+                <Text style={styles.numbers}>
+                  {`${formatNumber(main.kcal)} kcal  `}
+                  <Text style={styles.protein}>{`${formatNumber(main.protein)} g protein`}</Text>
+                </Text>
+              )}
+            </>
+          ) : (
+            <Text style={text.small}>We found no recipe for this meal that fits your choices.</Text>
+          )}
+          {extras.map((side) => (
+            <Text key={side.foodId ?? side.name} style={styles.side}>
+              {`+ ${side.homeMeasure}: ${formatNumber(side.kcal)} kcal, ${formatNumber(side.protein)} g protein`}
+            </Text>
+          ))}
+        </Animated.View>
+      </PressableScale>
       {canSwap && main && onSwap ? (
         <PressableScale
           testID={`swap-${slot}`}
@@ -99,6 +112,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderRadius: radius.card,
   },
+  open: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: sizes.touchLarge },
   tile: { width: 72, height: 72, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 2 },
   slot: { fontFamily: fontFamily.regular, fontSize: fontSize.caption, color: colors.inkSoft },

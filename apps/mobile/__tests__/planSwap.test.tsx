@@ -145,7 +145,8 @@ describe('Swap: busy', () => {
     // A third tap on the now disabled button.
     await fireEvent.press(screen.getByTestId('swap-confirm'));
     expect(api.swapCalls()).toBe(1);
-    expect(screen.getByTestId('swap-confirm').props.accessibilityState.busy).toBe(true);
+    // React Query tells the screen about the running swap a moment later, so wait for the redraw.
+    await waitFor(() => expect(screen.getByTestId('swap-confirm').props.accessibilityState.busy).toBe(true));
 
     // Close the sheet while it runs: the lunch card shows the spinner, the rest is disabled.
     await fireEvent.press(screen.getByTestId('swap-x'));

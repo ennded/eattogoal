@@ -1,16 +1,57 @@
 import { Router } from 'express';
-import { recipeFeedbackRequestSchema } from '@eat2goal/shared';
+import { recipeFeedbackRequestSchema, type RecipeDetailResponse } from '@eat2goal/shared';
+import { FoodModel } from '../../models/Food.js';
+import { MealPlanModel } from '../../models/MealPlan.js';
+import { ProfileModel } from '../../models/Profile.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
+import { notEligibleError } from '../../services/planner/plannerContext.js';
 import { parseBody } from '../admin/validateBody.js';
+
+/** Shown for an ingredient whose food was deleted, so the list still has every line of the recipe. */
+const REMOVED_FOOD = 'An ingredient we no longer list';
 
 export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Router {
   const router = Router();
   router.use(requireAuth(jwtSecret));
   router.param('id', validateObjectIdParam);
+
+  // GET /recipes/:id: an approved recipe, or a retired one that is in one of this user's own plans.
+  // Drafts are never shown: they are not reviewed yet.
+  router.get('/:id', async (req, res, next) => {
+    try {
+      const userId = req.user!.sub;
+      if (await ProfileModel.exists({ userId, healthEligible: false })) throw notEligibleError();
+      const recipe = await RecipeModel.findById(req.params.id).lean();
+      const visible =
+        recipe &&
+        (recipe.status === 'approved' ||
+          (recipe.status === 'retired' && (await MealPlanModel.exists({ userId, 'days.meals.recipeId': recipe._id }))));
+      if (!recipe || !visible) throw new ApiError(404, 'NOT_FOUND', 'Recipe not found');
+
+      const foods = await FoodModel.find({ _id: { $in: recipe.ingredients.map((i) => i.foodId) } }, { name: 1 }).lean();
+      const names = new Map(foods.map((f) => [f._id.toString(), f.name]));
+      const { kcal, protein, carbs, fat, fibre } = recipe.computed.nutrition;
+      const body: RecipeDetailResponse = {
+        id: recipe._id.toString(),
+        name: recipe.name,
+        cookMinutes: recipe.cookMinutes ?? null,
+        steps: recipe.steps ?? [],
+        ingredients: recipe.ingredients.map((i) => ({
+          foodId: i.foodId.toString(),
+          name: names.get(i.foodId.toString()) ?? REMOVED_FOOD,
+          rawGrams: i.rawGrams,
+        })),
+        nutrition: { kcal, protein, carbs, fat, fibre },
+      };
+      res.json(body);
+    } catch (err) {
+      next(err);
+    }
+  });
 
   // POST /recipes/:id/feedback: always adds a row, the newest one counts
   router.post('/:id/feedback', async (req, res, next) => {

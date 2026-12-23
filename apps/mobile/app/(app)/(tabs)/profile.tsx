@@ -1,15 +1,19 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
+import { ChevronRight, Target } from 'lucide-react-native';
 import { Button } from '../../../src/components/Button';
+import { PressableScale } from '../../../src/components/PressableScale';
 import { Screen } from '../../../src/components/Screen';
 import { TabTitle } from '../../../src/components/TabTitle';
 import { logout } from '../../../src/lib/authService';
 import { formatE164 } from '../../../src/lib/phone';
 import { useAuthStore } from '../../../src/stores/authStore';
-import { colors, radius, spacing, text } from '../../../src/theme/tokens';
+import { colors, fontFamily, fontSize, radius, sizes, spacing, text } from '../../../src/theme/tokens';
 
-/** Placeholder: who is signed in, and Log out. */
+/** Who is signed in, the daily targets, and Log out. */
 export default function ProfileScreen() {
+  const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const signOut = useMutation({ mutationFn: logout });
   const who = user?.phone ? formatE164(user.phone) : user?.googleId ? 'your Google account' : 'your account';
@@ -26,6 +30,20 @@ export default function ProfileScreen() {
         <Text style={text.label}>{`Signed in as ${who}`}</Text>
         <Text style={text.small}>Editing your answers and settings is coming soon.</Text>
       </View>
+      <PressableScale
+        onPress={() => router.push('/targets')}
+        accessibilityRole="button"
+        accessibilityLabel="Your daily targets"
+        style={styles.row}
+        testID="open-targets"
+      >
+        <Target size={22} color={colors.primary} strokeWidth={2} />
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>Your daily targets</Text>
+          <Text style={text.small}>Calories, protein, carbs and fat</Text>
+        </View>
+        <ChevronRight size={20} color={colors.inkSoft} strokeWidth={2} />
+      </PressableScale>
     </Screen>
   );
 }
@@ -39,4 +57,18 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.xxs,
   },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: sizes.touchLarge + 16,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.card,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+  },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.ink },
 });

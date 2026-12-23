@@ -225,6 +225,16 @@ describe('importSampleData: the shipped sample data', () => {
     expect((await get('Roasted Peanuts'))?.computed.allergens).toEqual(['peanut']);
   });
 
+  it('a new import has no steps or time, and importing again keeps the steps and time saved since', async () => {
+    await importSampleData(sampleData());
+    const dal = (await RecipeModel.findOne({ name: 'Dal Tadka' }).lean())!;
+    expect([dal.steps, dal.cookMinutes]).toEqual([[], null]);
+    await RecipeModel.updateOne({ _id: dal._id }, { steps: ['Boil the dal.'], cookMinutes: 25 });
+    await importSampleData(sampleData());
+    const again = (await RecipeModel.findById(dal._id).lean())!;
+    expect([again.steps, again.cookMinutes]).toEqual([['Boil the dal.'], 25]);
+  });
+
   it('imports recipes as draft by default', async () => {
     await importSampleData(sampleData());
     expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(0);

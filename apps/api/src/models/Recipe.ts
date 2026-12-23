@@ -17,6 +17,10 @@ export interface RecipeDocument {
   tags: string[];
   servingMeasure: { portionMeasureId: Types.ObjectId; quantity: number };
   status: RecipeStatus;
+  /** How to cook it. Empty until the team writes them. */
+  steps: string[];
+  /** Cooking time in whole minutes. null: not known yet. */
+  cookMinutes: number | null;
   computed: {
     nutrition: {
       kcal: number;
@@ -51,6 +55,8 @@ const recipeSchema = new Schema<RecipeDocument>(
       quantity: { type: Number, required: true },
     },
     status: { type: String, required: true, default: 'draft' },
+    steps: { type: [String], default: [] },
+    cookMinutes: { type: Number, default: null },
     computed: {
       nutrition: {
         kcal: { type: Number, required: true, default: 0 },

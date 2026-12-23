@@ -1,0 +1,40 @@
+import { z } from 'zod';
+import { objectIdString } from '../schemas/ids.js';
+import { cookMinutesSchema, nutritionPerServingSchema, recipeStepsSchema } from '../schemas/recipe.js';
+
+export const recipeDetailIngredientSchema = z.object({
+  foodId: objectIdString,
+  name: z.string().min(1),
+  /** Raw grams per single serving, as stored on the recipe. */
+  rawGrams: z.number().nonnegative(),
+});
+export type RecipeDetailIngredient = z.infer<typeof recipeDetailIngredientSchema>;
+
+/** GET /recipes/:id: one recipe, per single serving. */
+export const recipeDetailResponseSchema = z.object({
+  id: objectIdString,
+  name: z.string().min(1),
+  cookMinutes: cookMinutesSchema.nullable(),
+  steps: recipeStepsSchema,
+  ingredients: z.array(recipeDetailIngredientSchema),
+  nutrition: nutritionPerServingSchema,
+});
+export type RecipeDetailResponse = z.infer<typeof recipeDetailResponseSchema>;
+
+export interface PortionIngredient {
+  foodId: string;
+  name: string;
+  /** Raw grams for this portion. */
+  rawGrams: number;
+}
+
+/**
+ * Raw grams of each ingredient for a portion (1.5 = one and a half servings).
+ * Whole grams, or one decimal below 10 g so small amounts like salt or oil do not round to 0.
+ */
+export function scaleIngredients(ingredients: readonly RecipeDetailIngredient[], portion: number): PortionIngredient[] {
+  return ingredients.map(({ foodId, name, rawGrams }) => {
+    const grams = rawGrams * portion;
+    return { foodId, name, rawGrams: grams < 10 ? Math.round(grams * 10) / 10 : Math.round(grams) };
+  });
+}
