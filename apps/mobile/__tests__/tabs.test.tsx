@@ -86,8 +86,12 @@ describe('tabs', () => {
     await screen.findByText('Build my week');
 
     await fireEvent.press(screen.getByTestId('tab-grocery'));
-    expect(await screen.findByText('Your grocery list is coming soon')).toBeTruthy();
+    expect(await screen.findByText('Build and approve a week plan. Your grocery list is made from it.')).toBeTruthy();
     expect(screen).toHavePathname('/grocery');
+
+    // "Go to Plan" on the Grocery tab opens the Plan tab.
+    await fireEvent.press(screen.getByTestId('grocery-go-plan'));
+    await waitFor(() => expect(screen).toHavePathname('/plan'));
 
     await fireEvent.press(screen.getByTestId('tab-profile'));
     expect(await screen.findByText(/Signed in as/)).toBeTruthy();

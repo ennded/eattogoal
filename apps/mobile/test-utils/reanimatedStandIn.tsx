@@ -16,5 +16,6 @@ export function reanimatedStandIn() {
     FadeIn: { duration: () => undefined },
     FadeOut: { duration: () => undefined },
     SlideInDown: { duration: () => undefined },
+    LinearTransition: { duration: () => undefined },
   };
 }

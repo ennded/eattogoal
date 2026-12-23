@@ -4,8 +4,8 @@ import { CircleAlert, WifiOff } from 'lucide-react-native';
 import type { PlanProblem } from '../../lib/planService';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../theme/tokens';
 
-/** What went wrong, in a card above the plan. `children` is an optional button. */
-export function PlanNotice({ problem, children }: { problem: PlanProblem; children?: ReactNode }) {
+/** What went wrong, in a card above the plan (also used by the grocery list). `children` is an optional button. */
+export function PlanNotice({ problem, children }: { problem: Pick<PlanProblem, 'title' | 'message' | 'offline'>; children?: ReactNode }) {
   const Icon = problem.offline ? WifiOff : CircleAlert;
   return (
     <View style={styles.card} testID="plan-notice">

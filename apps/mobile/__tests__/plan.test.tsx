@@ -133,6 +133,17 @@ describe('Plan: draft', () => {
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
   });
 
+  it('Approve plan tells the Grocery tab to load its list again', async () => {
+    const approved = planBody({ status: 'approved', approvedAt: '2026-12-07T06:00:00.000Z' });
+    setApi({ current: () => jsonResponse(200, planBody()), approve: () => jsonResponse(200, approved) });
+    const invalidate = jest.spyOn(QueryClient.prototype, 'invalidateQueries');
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Approve plan'));
+    await screen.findByText('Approved');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['grocery'] });
+    invalidate.mockRestore();
+  });
+
   it('still shows the plan when the targets cannot be loaded', async () => {
     setApi({ current: () => jsonResponse(200, planBody()), targets: apiError(400, 'TARGETS_NOT_COMPUTED') });
     await renderPlan();
