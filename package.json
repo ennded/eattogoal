@@ -11,7 +11,8 @@
     "packages/*"
   ],
   "overrides": {
-    "plist": "5.0.1"
+    "plist": "5.0.1",
+    "css-select": "7.0.0"
   },
   "scripts": {
     "build:shared": "npm run build --workspace=@eat2goal/shared",
