@@ -37,6 +37,8 @@ function toRecipeDto(doc: HydratedDocument<RecipeDocument>): Recipe {
       quantity: doc.servingMeasure.quantity,
     },
     status: doc.status,
+    steps: [...doc.steps],
+    cookMinutes: doc.cookMinutes ?? null,
     computed: doc.computed,
   };
 }

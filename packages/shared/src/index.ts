@@ -80,6 +80,10 @@ export {
   recipeComputedSchema,
   recipeInputSchema,
   recipeUpdateSchema,
+  recipeStepsSchema,
+  cookMinutesSchema,
+  MAX_RECIPE_STEPS,
+  MAX_RECIPE_STEP_LENGTH,
   recipeSchema,
 } from './schemas/recipe.js';
 export type {
@@ -265,3 +269,6 @@ export { MAX_PANTRY_ITEMS, MAX_PANTRY_GRAMS, pantryItemSchema, savePantryRequest
 export type { PantryItem } from './grocery/schema.js';
 export { packCountSchema, groceryLineSchema, groceryListResponseSchema, pantryResponseSchema } from './grocery/responses.js';
 export type { GroceryLineResponse, GroceryListResponse, PantryResponse } from './grocery/responses.js';
+
+export { recipeDetailIngredientSchema, recipeDetailResponseSchema, scaleIngredients } from './recipes/detail.js';
+export type { RecipeDetailIngredient, RecipeDetailResponse, PortionIngredient } from './recipes/detail.js';

@@ -40,6 +40,14 @@ export const recipeComputedSchema = z.object({
 });
 export type RecipeComputed = z.infer<typeof recipeComputedSchema>;
 
+/** How to cook it, one step per line. Written by the team, never by AI. */
+export const MAX_RECIPE_STEPS = 20;
+export const MAX_RECIPE_STEP_LENGTH = 500;
+export const recipeStepsSchema = z.array(z.string().trim().min(1).max(MAX_RECIPE_STEP_LENGTH)).max(MAX_RECIPE_STEPS);
+
+/** Cooking time in whole minutes, from 1 to 600 (10 hours). */
+export const cookMinutesSchema = z.number().int().min(1).max(600);
+
 export const recipeInputSchema = z.object({
   name: z.string().min(1).max(200),
   ingredients: z.array(recipeIngredientSchema).min(1),
@@ -49,15 +57,23 @@ export const recipeInputSchema = z.object({
   tags: z.array(z.string().min(1)).default([]),
   servingMeasure: servingMeasureSchema,
   status: recipeStatusSchema.default('draft'),
+  steps: recipeStepsSchema.default([]),
+  /** null: not known yet. */
+  cookMinutes: cookMinutesSchema.nullable().default(null),
 });
 export type RecipeInput = z.infer<typeof recipeInputSchema>;
 
 /**
- * Fields that are not sent stay as they are, so `tags` has no default here.
+ * Fields that are not sent stay as they are, so `tags`, `steps` and `cookMinutes` have no default here
+ * (in zod 4 a default still applies inside `.partial()`, which would wipe the saved value).
  * `status` keeps its default on purpose: an edited recipe goes back to draft, because it needs review again.
  */
 export const recipeUpdateSchema = recipeInputSchema
-  .extend({ tags: recipeInputSchema.shape.tags.unwrap() })
+  .extend({
+    tags: recipeInputSchema.shape.tags.unwrap(),
+    steps: recipeStepsSchema,
+    cookMinutes: cookMinutesSchema.nullable(),
+  })
   .partial();
 export type RecipeUpdate = z.infer<typeof recipeUpdateSchema>;
 

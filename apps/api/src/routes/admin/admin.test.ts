@@ -492,6 +492,33 @@ describe('PATCH /admin/recipes/:id', () => {
     }
   });
 
+  it('keeps the saved steps and cooking time when an edit does not send them', async () => {
+    const recipe = await seedOneDraftRecipe();
+    const saved = await patchRecipe(recipe.id, { steps: ['Wash the rice.', 'Boil for 15 minutes.'], cookMinutes: 20 });
+    expect(saved.body).toMatchObject({ steps: ['Wash the rice.', 'Boil for 15 minutes.'], cookMinutes: 20 });
+
+    const edited = await patchRecipe(recipe.id, { name: 'Plain Rice' });
+    expect(edited.status).toBe(200);
+    expect(edited.body).toMatchObject({ name: 'Plain Rice', steps: ['Wash the rice.', 'Boil for 15 minutes.'], cookMinutes: 20 });
+    const stored = (await RecipeModel.findById(recipe._id).lean())!;
+    expect([stored.steps, stored.cookMinutes]).toEqual([['Wash the rice.', 'Boil for 15 minutes.'], 20]);
+
+    expect((await patchRecipe(recipe.id, { steps: [], cookMinutes: null })).body).toMatchObject({ steps: [], cookMinutes: null });
+  });
+
+  it('rejects more than 20 steps, a step over 500 characters, and a cooking time that is not 1 to 600 whole minutes', async () => {
+    const recipe = await seedOneDraftRecipe();
+    for (const body of [
+      { steps: Array.from({ length: 21 }, () => 'Stir.') },
+      { steps: ['x'.repeat(501)] },
+      { cookMinutes: 0 },
+      { cookMinutes: 601 },
+      { cookMinutes: 10.5 },
+    ]) {
+      expect((await patchRecipe(recipe.id, body)).status, JSON.stringify(body).slice(0, 40)).toBe(400);
+    }
+  });
+
   it('still changes or clears the tags when they are sent', async () => {
     const recipe = await seedOneDraftRecipe();
     expect((await patchRecipe(recipe.id, { tags: ['new'] })).body.tags).toEqual(['new']);

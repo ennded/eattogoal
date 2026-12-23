@@ -103,7 +103,7 @@ describe('login and eligibility', () => {
   it.each([
     ['post', '/plans'], ['get', '/plans/current'], ['post', `/plans/${id}/swap`], ['post', `/plans/${id}/approve`],
     ['get', `/plans/${id}/grocery-list`], ['get', '/pantry'], ['put', '/pantry'],
-    ['post', `/recipes/${id}/feedback`], ['put', '/profile/pinned-meals'], ['put', '/profile/avoid-foods'],
+    ['get', `/recipes/${id}`], ['post', `/recipes/${id}/feedback`], ['put', '/profile/pinned-meals'], ['put', '/profile/avoid-foods'],
   ] as const)('%s %s needs a login', async (method, path) => {
     expectError(await request(app)[method](`/api/v1${path}`), 401, 'UNAUTHORIZED');
   });
@@ -115,6 +115,7 @@ describe('login and eligibility', () => {
     const tries = [
       user.call('post', '/plans'), user.call('get', '/plans/current'), user.call('post', `/plans/${plan.id}/approve`),
       user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch' }), user.call('get', `/plans/${plan.id}/grocery-list`),
+      user.call('get', `/recipes/${recipeIdsOf(plan)[0]}`),
     ];
     for (const response of await Promise.all(tries)) {
       expectError(response, 403, 'NOT_ELIGIBLE');
@@ -469,6 +470,62 @@ describe('what the planner learns', () => {
     expect(mine.profile.dislikes.map((d) => d.recipeId)).toEqual([b]);
     const theirs = await contextOf(other.id, MONDAY);
     expect([theirs.likedRecipeIds, theirs.profile.dislikes]).toEqual([[], []]);
+  });
+});
+
+describe('GET /recipes/:id', () => {
+  /** Sets a recipe's status for one test, and always puts it back to approved. */
+  async function withStatus(id: string, status: 'draft' | 'retired', run: () => Promise<void>) {
+    await RecipeModel.updateOne({ _id: id }, { status });
+    try {
+      await run();
+    } finally {
+      await RecipeModel.updateOne({ _id: id }, { status: 'approved' });
+    }
+  }
+
+  it('returns an approved recipe per serving, with food names, steps and cooking time', async () => {
+    const user = await newUser();
+    const recipe = (await RecipeModel.findOne({ name: 'Dal Tadka' }))!;
+    await RecipeModel.updateOne({ _id: recipe._id }, { steps: ['Boil the dal.', 'Add the tadka.'], cookMinutes: 25 });
+    try {
+      const response = await user.call('get', `/recipes/${recipe.id}`);
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ id: recipe.id, name: 'Dal Tadka', steps: ['Boil the dal.', 'Add the tadka.'], cookMinutes: 25 });
+      expect(response.body.ingredients[0]).toEqual({ foodId: recipe.ingredients[0]!.foodId.toString(), name: 'Toor Dal', rawGrams: 53 });
+      expect(response.body.nutrition.kcal).toBe(recipe.computed.nutrition.kcal);
+    } finally {
+      await RecipeModel.updateOne({ _id: recipe._id }, { steps: [], cookMinutes: null });
+    }
+  });
+
+  it('a recipe without steps or time says so with empty values', async () => {
+    const user = await newUser();
+    const recipe = (await RecipeModel.findOne())!;
+    expect((await user.call('get', `/recipes/${recipe.id}`)).body).toMatchObject({ steps: [], cookMinutes: null });
+  });
+
+  it('never returns a draft recipe, or one that does not exist', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    const inPlan = recipeIdsOf(plan)[0]!;
+    await withStatus(inPlan, 'draft', async () => {
+      expectError(await user.call('get', `/recipes/${inPlan}`), 404, 'NOT_FOUND');
+    });
+    expectError(await user.call('get', `/recipes/${new Types.ObjectId().toString()}`), 404, 'NOT_FOUND');
+  });
+
+  it("a retired recipe opens only for a user whose own plan has it", async () => {
+    const owner = await newUser();
+    const other = await newUser();
+    const plan = await owner.plan();
+    const inPlan = recipeIdsOf(plan)[0]!;
+    await other.plan();
+    await MealPlanModel.updateMany({ userId: other.id }, { $pull: { 'days.$[].meals': { recipeId: new Types.ObjectId(inPlan) } } });
+    await withStatus(inPlan, 'retired', async () => {
+      expect((await owner.call('get', `/recipes/${inPlan}`)).status).toBe(200);
+      expectError(await other.call('get', `/recipes/${inPlan}`), 404, 'NOT_FOUND');
+    });
   });
 });
 

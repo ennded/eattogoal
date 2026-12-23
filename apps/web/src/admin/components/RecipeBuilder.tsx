@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
+  MAX_RECIPE_STEPS,
+  MAX_RECIPE_STEP_LENGTH,
   computeRecipeNutrition,
+  cookMinutesSchema,
   cookedToRawGrams,
   mealTypeSchema,
   rawToCookedGrams,
@@ -10,6 +13,7 @@ import {
   type FoodNutritionSource,
   type MealType,
   type PortionMeasure,
+  type Recipe,
   type Region,
   type RecipeInput,
   type RecipeStyle,
@@ -73,11 +77,96 @@ function toggleInList<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
+/** Moves one item up (-1) or down (+1). */
+function move<T>(list: T[], index: number, by: -1 | 1): T[] {
+  const to = index + by;
+  if (to < 0 || to >= list.length) return list;
+  const next = [...list];
+  [next[index], next[to]] = [next[to]!, next[index]!];
+  return next;
+}
+
+/** The cooking time field: empty means not known. Otherwise a whole number of minutes, 1 to 600, as the API allows. */
+function parseCookMinutes(text: string): { ok: true; value: number | null } | { ok: false } {
+  if (text.trim() === '') return { ok: true, value: null };
+  const result = cookMinutesSchema.safeParse(Number(text));
+  return result.success && /^\d+$/.test(text.trim()) ? { ok: true, value: result.data } : { ok: false };
+}
+
+/** Steps in order: add, edit, remove and move up or down. At most 20, 500 characters each (the API limits). */
+function StepsEditor({ steps, onChange }: { steps: string[]; onChange: (steps: string[]) => void }) {
+  const full = steps.length >= MAX_RECIPE_STEPS;
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-semibold text-ink-soft">
+        How to make it ({steps.length} of {MAX_RECIPE_STEPS} steps)
+      </span>
+      {steps.length === 0 ? (
+        <p className="text-sm text-ink-soft">No steps yet. Users see &quot;Steps coming soon&quot;.</p>
+      ) : null}
+      <ol className="flex flex-col gap-2">
+        {steps.map((step, index) => (
+          <li key={index} className="flex items-start gap-2">
+            <span className="w-5 pt-2 text-sm font-bold text-primary">{index + 1}</span>
+            <div className="flex flex-1 flex-col gap-1">
+              <textarea
+                aria-label={`Step ${index + 1}`}
+                value={step}
+                maxLength={MAX_RECIPE_STEP_LENGTH}
+                rows={2}
+                onChange={(event) => onChange(steps.map((s, i) => (i === index ? event.target.value : s)))}
+                className="rounded-lg border border-line px-3 py-2 text-sm text-ink"
+              />
+              <span className="text-xs text-ink-soft">
+                {step.length} / {MAX_RECIPE_STEP_LENGTH}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <button
+                type="button"
+                aria-label={`Move step ${index + 1} up`}
+                disabled={index === 0}
+                onClick={() => onChange(move(steps, index, -1))}
+                className="h-8 rounded-lg border border-line px-2 text-xs font-semibold text-ink disabled:opacity-40"
+              >
+                Up
+              </button>
+              <button
+                type="button"
+                aria-label={`Move step ${index + 1} down`}
+                disabled={index === steps.length - 1}
+                onClick={() => onChange(move(steps, index, 1))}
+                className="h-8 rounded-lg border border-line px-2 text-xs font-semibold text-ink disabled:opacity-40"
+              >
+                Down
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-label={`Remove step ${index + 1}`}
+              onClick={() => onChange(steps.filter((_, i) => i !== index))}
+              className="pt-2 text-xs font-semibold text-danger"
+            >
+              Remove
+            </button>
+          </li>
+        ))}
+      </ol>
+      <Button type="button" variant="text" onClick={() => onChange([...steps, ''])} disabled={full}>
+        {full ? `Most steps allowed: ${MAX_RECIPE_STEPS}` : '+ Add step'}
+      </Button>
+    </div>
+  );
+}
+
 export interface RecipeBuilderProps {
   foods: Food[];
   portionMeasures: PortionMeasure[];
   onSubmit: (input: RecipeInput) => void;
   isSubmitting: boolean;
+  /** Edit mode: the saved recipe, loaded into the form. */
+  initial?: Recipe;
+  onCancel?: () => void;
 }
 
 export function RecipeBuilder({
@@ -85,15 +174,22 @@ export function RecipeBuilder({
   portionMeasures,
   onSubmit,
   isSubmitting,
+  initial,
+  onCancel,
 }: RecipeBuilderProps) {
-  const [name, setName] = useState('');
-  const [ingredients, setIngredients] = useState<IngredientRow[]>([EMPTY_ROW]);
-  const [mealTypes, setMealTypes] = useState<MealType[]>([]);
-  const [regions, setRegions] = useState<Region[]>([]);
-  const [styles, setStyles] = useState<RecipeStyle[]>([]);
-  const [tags, setTags] = useState('');
-  const [portionMeasureId, setPortionMeasureId] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [name, setName] = useState(initial?.name ?? '');
+  const [ingredients, setIngredients] = useState<IngredientRow[]>(
+    initial ? initial.ingredients.map((i) => ({ foodId: i.foodId, grams: i.rawGrams, state: 'raw' })) : [EMPTY_ROW],
+  );
+  const [mealTypes, setMealTypes] = useState<MealType[]>(initial?.mealTypes ?? []);
+  const [regions, setRegions] = useState<Region[]>(initial?.regions ?? []);
+  const [styles, setStyles] = useState<RecipeStyle[]>(initial?.styles ?? []);
+  const [tags, setTags] = useState(initial?.tags.join(', ') ?? '');
+  const [portionMeasureId, setPortionMeasureId] = useState(initial?.servingMeasure.portionMeasureId ?? '');
+  const [quantity, setQuantity] = useState(initial?.servingMeasure.quantity ?? 1);
+  const [steps, setSteps] = useState<string[]>(initial?.steps ?? []);
+  const [cookMinutes, setCookMinutes] = useState(initial?.cookMinutes != null ? String(initial.cookMinutes) : '');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const foodsById = useMemo(() => {
     const map: Record<string, Food> = {};
@@ -126,6 +222,14 @@ export function RecipeBuilder({
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    const time = parseCookMinutes(cookMinutes);
+    if (!time.ok) {
+      setFormError('Cooking time must be a whole number of minutes, from 1 to 600. Leave it empty if not known.');
+      return;
+    }
+    // Empty step boxes are left out. Remove every step and clear the time to clear them on purpose.
+    const savedSteps = steps.map((step) => step.trim()).filter(Boolean);
+    setFormError(null);
     const validIngredients = ingredients
       .map((row) => ({ foodId: row.foodId, rawGrams: rawGramsOf(row, foodsById[row.foodId]) }))
       .filter((ingredient) => ingredient.foodId && ingredient.rawGrams > 0);
@@ -142,6 +246,8 @@ export function RecipeBuilder({
         .filter(Boolean),
       servingMeasure: { portionMeasureId, quantity },
       status: 'draft',
+      steps: savedSteps,
+      cookMinutes: time.value,
     });
   }
 
@@ -150,7 +256,7 @@ export function RecipeBuilder({
       onSubmit={handleSubmit}
       className="flex flex-col gap-4 rounded-card border border-line bg-card p-5"
     >
-      <h2 className="text-lg font-bold text-ink">Build a recipe</h2>
+      <h2 className="text-lg font-bold text-ink">{initial ? `Edit ${initial.name}` : 'Build a recipe'}</h2>
 
       <label className="flex flex-col gap-1 text-sm text-ink-soft">
         Name
@@ -299,6 +405,23 @@ export function RecipeBuilder({
         </label>
       </div>
 
+      <StepsEditor steps={steps} onChange={setSteps} />
+
+      <label className="flex w-48 flex-col gap-1 text-sm text-ink-soft">
+        Cooking time (minutes)
+        <input
+          type="number"
+          min={1}
+          max={600}
+          step={1}
+          inputMode="numeric"
+          value={cookMinutes}
+          onChange={(event) => setCookMinutes(event.target.value)}
+          placeholder="Not known"
+          className="rounded-lg border border-line px-3 py-2 text-ink"
+        />
+      </label>
+
       <div
         data-testid="live-nutrition-preview"
         className="rounded-xl bg-primary-tint p-4 text-sm text-ink"
@@ -314,9 +437,22 @@ export function RecipeBuilder({
         )}
       </div>
 
-      <Button type="submit" variant="primary" disabled={isSubmitting}>
-        {isSubmitting ? 'Saving…' : 'Save recipe as draft'}
-      </Button>
+      {formError ? (
+        <p role="alert" className="text-sm text-danger">
+          {formError}
+        </p>
+      ) : null}
+
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={isSubmitting}>
+          {isSubmitting ? 'Saving…' : initial ? 'Save changes (back to draft for review)' : 'Save recipe as draft'}
+        </Button>
+        {onCancel ? (
+          <Button type="button" variant="secondary" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+      </div>
     </form>
   );
 }

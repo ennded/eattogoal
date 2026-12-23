@@ -277,6 +277,7 @@ export default function PlanScreen() {
           onSwap={isDraft ? openSwap : undefined}
           swapping={swap.isPending && swapTarget ? `${swapTarget.date}:${swapTarget.slot}` : null}
           swapDisabled={busy}
+          onOpen={(date, slot, meal) => router.push({ pathname: '/recipe/[id]', params: { id: meal.recipeId!, date, slot } })}
         />
 
         {targets.isError ? (
@@ -319,10 +320,12 @@ interface PlanWeekProps {
   swapping: string | null;
   /** Another action runs, so the Swap buttons wait. */
   swapDisabled: boolean;
+  /** Opens the recipe of a meal. */
+  onOpen: (date: string, slot: MealType, meal: PlanMealResponse) => void;
 }
 
 /** Day picker, day totals and the 4 meals of the chosen day. Opens on today, else on the first day. */
-function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled }: PlanWeekProps) {
+function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled, onOpen }: PlanWeekProps) {
   const [picked, setPicked] = useState<{ date: string; forward: boolean } | null>(null);
   const today = indiaToday();
   const day = plan.days.find((d) => d.date === picked?.date) ?? plan.days.find((d) => d.date === today) ?? plan.days[0];
@@ -343,6 +346,7 @@ function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled }: PlanWeekPro
             onSwap={onSwap ? (meal) => onSwap(day.date, slot, meal) : undefined}
             swapping={swapping === `${day.date}:${slot}`}
             swapDisabled={swapDisabled}
+            onOpen={(meal) => onOpen(day.date, slot, meal)}
           />
         ))}
       </Animated.View>

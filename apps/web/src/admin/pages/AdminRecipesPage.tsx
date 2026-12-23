@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Recipe, RecipeInput, RecipeStatus } from '@eat2goal/shared';
+import type { Recipe, RecipeInput, RecipeStatus, RecipeUpdate } from '@eat2goal/shared';
 import { Button } from '../../components/Button';
 import {
   approveRecipe,
@@ -9,7 +9,9 @@ import {
   fetchAdminPortionMeasures,
   fetchAdminRecipes,
   retireRecipe,
+  updateRecipe,
 } from '../lib/adminApi';
+import { recipeChanges } from '../lib/recipeChanges';
 import { RecipeBuilder } from '../components/RecipeBuilder';
 
 const STATUS_BADGE_CLASSES: Record<RecipeStatus, string> = {
@@ -30,6 +32,8 @@ function StatusBadge({ status }: { status: RecipeStatus }) {
 
 export function AdminRecipesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const recipesQuery = useQuery({
@@ -59,6 +63,26 @@ export function AdminRecipesPage() {
     mutationFn: (input: RecipeInput) => createRecipe(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'recipes'] }),
   });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, update }: { id: string; update: RecipeUpdate }) => updateRecipe(id, update),
+    onSuccess: () => {
+      setEditing(false);
+      setNotice('Saved. The recipe is back in draft for review.');
+      return queryClient.invalidateQueries({ queryKey: ['admin', 'recipes'] });
+    },
+  });
+
+  /** Sends only what changed, so a field that was not touched keeps its saved value. */
+  function saveEdit(saved: Recipe, input: RecipeInput) {
+    const update = recipeChanges(saved, input);
+    if (Object.keys(update).length === 0) {
+      setNotice('Nothing changed, so nothing was saved.');
+      setEditing(false);
+      return;
+    }
+    updateMutation.mutate({ id: saved.id, update });
+  }
 
   const approveMutation = useMutation({
     mutationFn: (id: string) => approveRecipe(id),
@@ -104,7 +128,11 @@ export function AdminRecipesPage() {
             {recipes.map((recipe) => (
               <tr
                 key={recipe.id}
-                onClick={() => setSelectedId(recipe.id)}
+                onClick={() => {
+                  setSelectedId(recipe.id);
+                  setEditing(false);
+                  setNotice(null);
+                }}
                 className={`cursor-pointer border-b border-line ${
                   selectedId === recipe.id ? 'bg-primary-tint' : ''
                 }`}
@@ -146,7 +174,57 @@ export function AdminRecipesPage() {
               {selectedRecipe.computed.costPerServing}/serving
             </p>
 
+            <h3 className="mt-4 text-sm font-semibold text-ink-soft">
+              How to make it{selectedRecipe.cookMinutes !== null ? ` · ${selectedRecipe.cookMinutes} min` : ''}
+            </h3>
+            {selectedRecipe.steps.length > 0 ? (
+              <ol className="mt-1 list-decimal pl-5 text-sm text-ink" data-testid="saved-steps">
+                {selectedRecipe.steps.map((step, index) => (
+                  <li key={index}>{step}</li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-1 text-sm text-ink-soft">No steps yet.</p>
+            )}
+
+            {notice ? (
+              <p role="status" className="mt-4 text-sm text-success">
+                {notice}
+              </p>
+            ) : null}
+            {updateMutation.isError ? (
+              <p role="alert" className="mt-4 text-sm text-danger">
+                Could not save the changes. Your edits are still in the form.
+              </p>
+            ) : null}
+
+            {editing ? (
+              <div className="mt-4">
+                <RecipeBuilder
+                  key={selectedRecipe.id}
+                  initial={selectedRecipe}
+                  foods={foodsQuery.data ?? []}
+                  portionMeasures={portionMeasuresQuery.data ?? []}
+                  onSubmit={(input) => saveEdit(selectedRecipe, input)}
+                  onCancel={() => setEditing(false)}
+                  isSubmitting={updateMutation.isPending}
+                />
+              </div>
+            ) : null}
+
             <div className="mt-4 flex gap-2">
+              {!editing ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    updateMutation.reset();
+                    setNotice(null);
+                    setEditing(true);
+                  }}
+                >
+                  Edit
+                </Button>
+              ) : null}
               {selectedRecipe.status === 'draft' ? (
                 <Button
                   variant="primary"

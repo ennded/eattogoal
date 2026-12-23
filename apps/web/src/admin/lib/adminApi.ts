@@ -8,6 +8,7 @@ import {
   portionMeasureSchema,
   recipeInputSchema,
   recipeSchema,
+  recipeUpdateSchema,
   type Food,
   type FoodInput,
   type FoodUpdate,
@@ -16,6 +17,7 @@ import {
   type PortionMeasure,
   type Recipe,
   type RecipeInput,
+  type RecipeUpdate,
 } from '@eat2goal/shared';
 import { apiFetch } from '../../lib/api';
 
@@ -92,6 +94,15 @@ export async function createRecipe(input: RecipeInput): Promise<Recipe> {
   const body = await adminFetchJson('/recipes', {
     method: 'POST',
     body: JSON.stringify(recipeInputSchema.parse(input)),
+  });
+  return recipeSchema.parse(body);
+}
+
+/** Only the fields sent are changed. The API puts an edited recipe back to draft for review. */
+export async function updateRecipe(id: string, update: RecipeUpdate): Promise<Recipe> {
+  const body = await adminFetchJson(`/recipes/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(recipeUpdateSchema.parse(update)),
   });
   return recipeSchema.parse(body);
 }

@@ -74,3 +74,48 @@ describe('RecipeBuilder', () => {
     expect(screen.getByLabelText(/raw grams for ingredient 1/i)).toBeInTheDocument();
   });
 });
+
+describe('RecipeBuilder: steps and cooking time', () => {
+  const renderBuilder = (onSubmit = vi.fn()) => {
+    render(<RecipeBuilder foods={[rice]} portionMeasures={[]} onSubmit={onSubmit} isSubmitting={false} />);
+    return onSubmit;
+  };
+  const submit = () => fireEvent.submit(screen.getByRole('button', { name: /save recipe/i }).closest('form')!);
+
+  it('a new recipe saves its steps in order, without empty boxes, and its cooking time', () => {
+    const onSubmit = renderBuilder();
+    for (let n = 0; n < 3; n++) fireEvent.click(screen.getByRole('button', { name: '+ Add step' }));
+    fireEvent.change(screen.getByLabelText('Step 1'), { target: { value: '  Soak the dal.  ' } });
+    fireEvent.change(screen.getByLabelText('Step 3'), { target: { value: 'Add the tadka.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Move step 3 down' })); // the last step cannot go down
+    fireEvent.change(screen.getByLabelText(/cooking time/i), { target: { value: '25' } });
+    submit();
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ steps: ['Soak the dal.', 'Add the tadka.'], cookMinutes: 25 });
+  });
+
+  it('allows at most 20 steps of 500 characters', () => {
+    renderBuilder();
+    const add = screen.getByRole('button', { name: '+ Add step' });
+    for (let n = 0; n < 20; n++) fireEvent.click(add);
+    expect(screen.getByLabelText('Step 20')).toHaveAttribute('maxLength', '500');
+    expect(screen.getByRole('button', { name: 'Most steps allowed: 20' })).toBeDisabled();
+    expect(screen.queryByLabelText('Step 21')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Move step 1 up' })).toBeDisabled();
+  });
+
+  it('cooking time must be a whole number from 1 to 600, or empty', () => {
+    const onSubmit = renderBuilder();
+    const time = screen.getByLabelText(/cooking time/i);
+    for (const value of ['0', '601', '12.5']) {
+      fireEvent.change(time, { target: { value } });
+      submit();
+      expect(screen.getByRole('alert')).toHaveTextContent(/whole number of minutes, from 1 to 600/);
+    }
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.change(time, { target: { value: '' } });
+    submit();
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ steps: [], cookMinutes: null });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
