@@ -263,3 +263,5 @@ export { sumNeeds, subtractPantry, choosePacks, buildGroceryList } from './groce
 export type { FoodGrams, GroceryNeed, ShopItem, PackCount, GroceryLine, GroceryList } from './grocery/groceryList.js';
 export { MAX_PANTRY_ITEMS, MAX_PANTRY_GRAMS, pantryItemSchema, savePantryRequestSchema } from './grocery/schema.js';
 export type { PantryItem } from './grocery/schema.js';
+export { packCountSchema, groceryLineSchema, groceryListResponseSchema, pantryResponseSchema } from './grocery/responses.js';
+export type { GroceryLineResponse, GroceryListResponse, PantryResponse } from './grocery/responses.js';

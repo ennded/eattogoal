@@ -78,6 +78,8 @@ export default function PlanScreen() {
     mutationFn: approvePlan,
     onSuccess: (next) => {
       showPlan(next);
+      // The Grocery tab shows the list of the approved plan: load it again.
+      void queryClient.invalidateQueries({ queryKey: ['grocery'] });
       successHaptic();
     },
   });

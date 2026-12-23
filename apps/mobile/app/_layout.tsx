@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Stack, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
@@ -14,16 +14,13 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { AppErrorFallback } from '../src/components/AppErrorFallback';
 import { bootstrapSession } from '../src/lib/authService';
+import { queryClient } from '../src/lib/queryClient';
 import { useAuthStore } from '../src/stores/authStore';
 import { useGoalStore } from '../src/stores/goalStore';
 import { colors } from '../src/theme/tokens';
 
 // Keep the native splash (brand green, "Eat2Goal") up until fonts and the silent login check are done.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
-
-const queryClient = new QueryClient({
-  defaultOptions: { mutations: { retry: false }, queries: { retry: 1, refetchOnWindowFocus: false } },
-});
 
 /** Root error boundary (Expo Router calls this when a screen throws while rendering). */
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {

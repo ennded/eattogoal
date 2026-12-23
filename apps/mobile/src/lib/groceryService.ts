@@ -1,0 +1,193 @@
+import {
+  MAX_PANTRY_GRAMS,
+  groceryListResponseSchema,
+  pantryResponseSchema,
+  type GroceryLineResponse,
+  type GroceryListResponse,
+  type PantryResponse,
+} from '@eat2goal/shared';
+import { ApiError, NetworkError, apiRequest } from './api';
+import { formatRs } from './budgetRules';
+import { formatNumber } from './format';
+
+/** GET /plans/:id/grocery-list. The plan must be approved. */
+export function fetchGroceryList(planId: string): Promise<GroceryListResponse> {
+  return apiRequest(`/plans/${planId}/grocery-list`, groceryListResponseSchema);
+}
+
+/** GET /pantry. The API leaves out foods that were deleted. */
+export function fetchPantry(): Promise<PantryResponse> {
+  return apiRequest('/pantry', pantryResponseSchema);
+}
+
+const sameFood = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Loads the pantry fresh, keeps every other food, sets this one (0 removes it), then sends PUT /pantry,
+ * which replaces the whole list.
+ *
+ * UNKNOWN_FOOD: a food was deleted between our GET and PUT. GET leaves deleted foods out, so one more
+ * GET and PUT fixes it. If it fails again, the food being saved is the deleted one: the error goes to the user.
+ */
+async function writeAmount(foodId: string, grams: number, retried = false): Promise<PantryResponse> {
+  const pantry = await fetchPantry();
+  const others = pantry.items.filter((i) => !sameFood(i.foodId, foodId)).map((i) => ({ foodId: i.foodId, grams: i.grams }));
+  const items = grams > 0 ? [...others, { foodId, grams }] : others;
+  try {
+    return await apiRequest('/pantry', pantryResponseSchema, { method: 'PUT', body: { items } });
+  } catch (err) {
+    if (!retried && err instanceof ApiError && err.code === 'UNKNOWN_FOOD') return writeAmount(foodId, grams, true);
+    throw err;
+  }
+}
+
+// Saves run one at a time: PUT replaces the whole pantry, so two saves at once could undo each other.
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Sets how many raw grams of a food are at home. Waits for any save that is still running. */
+export function setPantryAmount(foodId: string, grams: number): Promise<PantryResponse> {
+  const run = queue.then(() => writeAmount(foodId, grams));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Amounts
+// ---------------------------------------------------------------------------------------------
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** 750 -> "750 g", 1000 -> "1 kg", 1250 -> "1.25 kg". */
+export function formatGrams(grams: number): string {
+  // Rounded first, so 999.6 g shows as "1 kg", never "1,000 g".
+  if (Math.round(grams) >= 1000) return `${(grams / 1000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} kg`;
+  return `${formatNumber(grams)} g`;
+}
+
+/** "2 × 500 g + 200 g". */
+export function packsText(line: GroceryLineResponse): string {
+  return line.packs.map((p) => (p.count > 1 ? `${p.count} × ${p.label}` : p.label)).join(' + ');
+}
+
+export type AmountUnit = 'g' | 'kg';
+
+/** The unit the amount field starts in: kg when the food is shown in kg. */
+export const unitFor = (grams: number): AmountUnit => (grams >= 1000 ? 'kg' : 'g');
+
+/** A number for the amount field, in its unit, without trailing zeros. */
+export function amountText(grams: number, unit: AmountUnit): string {
+  const value = unit === 'kg' ? grams / 1000 : grams;
+  return String(Math.round(value * 1000) / 1000);
+}
+
+export type AmountCheck = { ok: true; grams: number } | { ok: false; message: string };
+
+/** The amount the user typed, as raw grams. Only a plain positive number, or 0 to remove the food. */
+export function parseAmount(input: string, unit: AmountUnit): AmountCheck {
+  const value = input.trim();
+  if (value === '') return { ok: false, message: 'Enter how much you have, or 0 if you have none.' };
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(value)) return { ok: false, message: 'Enter a number, like 250 or 1.5.' };
+  const grams = round1(Number(value) * (unit === 'kg' ? 1000 : 1));
+  if (Number(value) > 0 && grams <= 0) return { ok: false, message: 'That amount is too small.' };
+  if (grams > MAX_PANTRY_GRAMS) return { ok: false, message: `Enter ${formatGrams(MAX_PANTRY_GRAMS)} or less.` };
+  return { ok: true, grams };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Budget
+// ---------------------------------------------------------------------------------------------
+
+export interface BudgetLine {
+  text: string;
+  over: boolean;
+}
+
+const itemsWithoutPrice = (n: number) => (n === 1 ? '1 item has no price yet' : `${n} items have no price yet`);
+
+/** "N items have no price yet, so the real total will be higher." Null when every item has a price. */
+export function unpricedText(count: number): string | null {
+  return count > 0 ? `${itemsWithoutPrice(count)}, so the real total will be higher.` : null;
+}
+
+/**
+ * The total against the weekly budget. "Within budget" is said only when every price is real and known.
+ * Over budget is said plainly, without alarm. Null when there is no budget.
+ */
+export function budgetLine(list: GroceryListResponse, budgetInr: number | null | undefined): BudgetLine | null {
+  if (budgetInr == null || budgetInr <= 0) return null;
+  const total = Math.round(list.totalCostInr);
+  const over = total > budgetInr;
+  const unsure = list.hasEstimates || list.unpricedCount > 0;
+  const difference = formatRs(total - budgetInr);
+  let text: string;
+  if (!unsure) text = over ? `${difference} over your ${formatRs(budgetInr)} budget` : `Within your ${formatRs(budgetInr)} budget`;
+  else if (over) text = `About ${formatRs(total)}, about ${difference} more than your ${formatRs(budgetInr)} budget`;
+  else text = `About ${formatRs(total)} of your ${formatRs(budgetInr)} budget`;
+  if (list.unpricedCount > 0) text += `. ${itemsWithoutPrice(list.unpricedCount)}`;
+  return { text, over };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Errors
+// ---------------------------------------------------------------------------------------------
+
+export interface GroceryProblem {
+  title: string;
+  message: string;
+  offline: boolean;
+  /**
+   * What helps: try the same thing again, approve the plan, build a new plan, or load the plan again.
+   */
+  fix: 'retry' | 'approve' | 'rebuild' | 'reload';
+}
+
+/** A clear title, message and next step for a failed grocery list load. */
+export function describeGroceryError(err: unknown): GroceryProblem {
+  if (err instanceof NetworkError) return { title: "Can't reach Eat2Goal", message: err.message, offline: true, fix: 'retry' };
+  const code = err instanceof ApiError ? err.code : '';
+  if (code === 'PLAN_NOT_APPROVED') {
+    return { title: 'Approve your plan first', message: 'Your grocery list is made from the plan you approve.', offline: false, fix: 'approve' };
+  }
+  if (code === 'GROCERY_LIST_UNAVAILABLE') {
+    return {
+      title: 'This plan is too old for a grocery list',
+      message: 'It was approved before grocery lists existed. Build a new plan to get one.',
+      offline: false,
+      fix: 'rebuild',
+    };
+  }
+  if (code === 'NOT_FOUND') {
+    return { title: 'We could not find this plan', message: 'It may have been replaced. Reload to see your current plan.', offline: false, fix: 'reload' };
+  }
+  const message =
+    err instanceof ApiError && err.status >= 400 && err.status < 500
+      ? err.message
+      : 'Something went wrong on our side. Please try again.';
+  return { title: "We couldn't load your grocery list", message, offline: false, fix: 'retry' };
+}
+
+export interface SaveProblem {
+  title: string;
+  message: string;
+  offline: boolean;
+  /** False when trying again would fail the same way: only Close is offered. */
+  canRetry: boolean;
+}
+
+/** What the "I have this" sheet shows when a save fails. The typed amount is kept. */
+export function describeSaveError(err: unknown): SaveProblem {
+  if (err instanceof NetworkError) return { title: "Can't reach Eat2Goal", message: `${err.message} Your amount is kept.`, offline: true, canRetry: true };
+  if (err instanceof ApiError && err.code === 'UNKNOWN_FOOD') {
+    return {
+      title: "This food can't be saved at home",
+      message: 'It was removed from our food list. You can still buy it or find it in a shop.',
+      offline: false,
+      canRetry: false,
+    };
+  }
+  // A 400 would come back the same. 429 (too many tries) passes after a moment.
+  if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429) {
+    return { title: "We couldn't save this", message: err.message, offline: false, canRetry: false };
+  }
+  return { title: "We couldn't save this", message: 'Something went wrong on our side. Your amount is kept.', offline: false, canRetry: true };
+}
