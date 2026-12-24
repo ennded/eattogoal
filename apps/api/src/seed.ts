@@ -112,7 +112,8 @@ export async function importSampleData(
       continue;
     }
 
-    const value = { ...result.data, source: SAMPLE_SOURCE };
+    // The density from the file is only a starting value: a saved one (for example edited by an admin) is kept.
+    const { densityGPerMl, ...value } = { ...result.data, source: SAMPLE_SOURCE };
     const doc = await FoodModel.findOneAndUpdate(
       { name: value.name },
       { $set: value },
@@ -120,6 +121,9 @@ export async function importSampleData(
     );
     if (!doc) {
       throw new Error(`Failed to upsert food "${value.name}"`);
+    }
+    if (densityGPerMl !== undefined && doc.densityGPerMl === undefined) {
+      await FoodModel.updateOne({ _id: doc._id, densityGPerMl: { $exists: false } }, { $set: { densityGPerMl } });
     }
     foodIdByName.set(value.name, doc._id);
     inserted.foods++;

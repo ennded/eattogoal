@@ -35,6 +35,7 @@ function toFoodDto(doc: HydratedDocument<FoodDocument>): Food {
     category: doc.category,
     per100g: doc.per100g,
     yieldFactor: doc.yieldFactor,
+    densityGPerMl: doc.densityGPerMl,
     dietType: doc.dietType,
     jainSafe: doc.jainSafe,
     allergens: doc.allergens,

@@ -19,6 +19,8 @@ export const foodInputSchema = z.object({
   per100g: per100gSchema,
   /** Cooked grams from 1 g raw: 2.8 for rice, below 1 for food that shrinks. Missing: no cooked weight is known. */
   yieldFactor: z.number().positive().max(10).optional(),
+  /** Grams in 1 ml (1.03 for milk). Only for food sold by volume. Missing: no ml/gram conversion is known. */
+  densityGPerMl: z.number().min(0.3).max(3).optional(),
   dietType: dietTypeSchema,
   jainSafe: z.boolean().default(false),
   allergens: z.array(allergenSchema).default([]),

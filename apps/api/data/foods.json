@@ -59,14 +59,17 @@
     "name": "Milk",
     "category": "dairy",
     "per100g": { "kcal": 61, "protein": 3.2, "carbs": 4.8, "fat": 3.3, "fibre": 0 },
+    "densityGPerMl": 1.03,
     "dietType": "veg",
     "jainSafe": true,
     "allergens": ["milk"]
   },
   {
     "name": "Curd",
+    "localNames": ["Dahi"],
     "category": "dairy",
     "per100g": { "kcal": 60, "protein": 3.5, "carbs": 4.7, "fat": 3.3, "fibre": 0 },
+    "densityGPerMl": 1.03,
     "dietType": "veg",
     "jainSafe": true,
     "allergens": ["milk"]
@@ -81,8 +84,10 @@
   },
   {
     "name": "Mustard Oil",
+    "localNames": ["Sarson Oil"],
     "category": "fat_oil",
     "per100g": { "kcal": 884, "protein": 0, "carbs": 0, "fat": 100, "fibre": 0 },
+    "densityGPerMl": 0.91,
     "dietType": "vegan",
     "jainSafe": true,
     "allergens": []
@@ -137,6 +142,7 @@
   },
   {
     "name": "Egg",
+    "localNames": ["Eggs"],
     "category": "egg",
     "per100g": { "kcal": 143, "protein": 13, "carbs": 1.1, "fat": 9.5, "fibre": 0 },
     "dietType": "egg",

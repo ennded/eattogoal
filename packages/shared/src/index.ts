@@ -126,6 +126,7 @@ export type {
 
 export { computeRecipeNutrition } from './nutrition/computeRecipeNutrition.js';
 export { rawToCookedGrams, cookedToRawGrams } from './nutrition/yield.js';
+export { gramsToMl, mlToGrams, GRAMS_PER_EGG } from './nutrition/units.js';
 export { isJainExcludedFood, jainExclusionFor, JAIN_EXCLUDED_FOODS } from './nutrition/jainGuard.js';
 export type {
   ComputedRecipeNutrition,

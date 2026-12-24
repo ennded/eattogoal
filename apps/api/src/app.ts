@@ -12,6 +12,10 @@ import { createProfileRouter } from './routes/profile/index.js';
 import { createPantryRouter } from './routes/pantry/index.js';
 import { createPlansRouter } from './routes/plans/index.js';
 import { createRecipesRouter } from './routes/recipes/index.js';
+import { createInstamartDisabledRouter, createInstamartRouter } from './routes/instamart/index.js';
+import { InstamartService } from './services/instamart/service.js';
+import { MockInstamartClient } from './services/instamart/mockClient.js';
+import type { InstamartClient } from './services/instamart/types.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
 import { requireAuth } from './middleware/requireAuth.js';
@@ -20,6 +24,7 @@ import {
   JSON_BODY_LIMIT,
   LOG_REDACT_CENSOR,
   LOG_REDACT_PATHS,
+  LOG_REDACT_QUERY_KEYS,
   RATE_LIMIT_MAX_REQUESTS,
   RATE_LIMIT_WINDOW_MS,
 } from './config/constants.js';
@@ -42,10 +47,24 @@ export interface AppOptions {
   nodeEnv?: 'development' | 'test' | 'production';
   /** The clock of the plan routes. Only tests pass it. */
   now?: () => Date;
+  /** Instamart cart fill. Missing: off (INSTAMART_ENABLED is not true). */
+  instamart?: { client: InstamartClient; tokenKey: string; redirectUri: string; now?: () => Date };
+}
+
+/** Hides the values of one-time secrets (OAuth code and state) in a logged URL. */
+export function redactUrl(url: string): string {
+  const at = url.indexOf('?');
+  if (at < 0) return url;
+  const params = new URLSearchParams(url.slice(at + 1));
+  for (const key of LOG_REDACT_QUERY_KEYS) if (params.has(key)) params.set(key, LOG_REDACT_CENSOR);
+  return `${url.slice(0, at)}?${params.toString()}`;
 }
 
 export function createApp(opts: AppOptions): Express {
-  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, healthEncryptionKey, nodeEnv, now } = opts;
+  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, healthEncryptionKey, nodeEnv, now, instamart } = opts;
+  if (isProduction && instamart?.client instanceof MockInstamartClient) {
+    throw new Error('The mock Instamart client cannot be used in production.');
+  }
   const app = express();
 
   app.use(helmet());
@@ -57,6 +76,19 @@ export function createApp(opts: AppOptions): Express {
   app.use(
     pinoHttp({
       logger: logger.child({}, { redact: { paths: LOG_REDACT_PATHS, censor: LOG_REDACT_CENSOR } }),
+      // The URL is logged too: the Instamart callback carries a one-time code and state in it, and its redirect a link code.
+      serializers: {
+        req: (req: { url?: string; query?: Record<string, unknown> }) => {
+          const query = req.query ? { ...req.query } : req.query;
+          if (query) for (const key of LOG_REDACT_QUERY_KEYS) if (key in query) query[key] = LOG_REDACT_CENSOR;
+          return { ...req, url: req.url ? redactUrl(req.url) : req.url, query };
+        },
+        // The callback's redirect carries the one-time link code.
+        res: (res: { headers?: Record<string, unknown> }) => {
+          const location = res.headers?.location;
+          return typeof location === 'string' ? { ...res, headers: { ...res.headers, location: redactUrl(location) } } : res;
+        },
+      },
     }),
   );
 
@@ -86,6 +118,10 @@ export function createApp(opts: AppOptions): Express {
   app.use('/api/v1/plans', createPlansRouter({ jwtSecret, now }));
   app.use('/api/v1/pantry', createPantryRouter({ jwtSecret }));
   app.use('/api/v1/recipes', createRecipesRouter({ jwtSecret }));
+  app.use(
+    '/api/v1/instamart',
+    instamart ? createInstamartRouter({ jwtSecret, service: new InstamartService(instamart) }) : createInstamartDisabledRouter(),
+  );
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger, isProduction));

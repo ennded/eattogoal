@@ -177,6 +177,18 @@ describe('importSampleData: the shipped sample data', () => {
     expect(foods.every((f) => f.verified === false)).toBe(true);
   });
 
+  it('liquids get a density; re-seeding keeps a saved density and does not add one where the file has none', async () => {
+    await importSampleData(sampleData());
+    const dense = await FoodModel.find({ densityGPerMl: { $exists: true } });
+    expect(Object.fromEntries(dense.map((f) => [f.name, f.densityGPerMl]))).toEqual({ Milk: 1.03, Curd: 1.03, 'Mustard Oil': 0.91 });
+    await FoodModel.updateOne({ name: 'Milk' }, { densityGPerMl: 1.035 });
+    await FoodModel.updateOne({ name: 'Ghee' }, { densityGPerMl: 0.92 });
+    await importSampleData(sampleData());
+    expect((await FoodModel.findOne({ name: 'Milk' }))?.densityGPerMl).toBe(1.035);
+    expect((await FoodModel.findOne({ name: 'Ghee' }))?.densityGPerMl).toBe(0.92);
+    expect((await FoodModel.findOne({ name: 'Curd' }))?.localNames).toEqual(['Dahi']);
+  });
+
   it('a serving of rice is a normal cooked amount when the yield factor is applied', async () => {
     await importSampleData(sampleData());
     const rice = (await FoodModel.findOne({ name: 'Rice' }))!;

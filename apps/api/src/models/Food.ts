@@ -14,6 +14,8 @@ export interface FoodDocument {
   };
   /** Cooked grams from 1 g raw. per100g is always raw. */
   yieldFactor?: number;
+  /** Grams in 1 ml, for food sold by volume (milk 1.03). */
+  densityGPerMl?: number;
   dietType: DietType;
   jainSafe: boolean;
   allergens: Allergen[];
@@ -34,6 +36,7 @@ const foodSchema = new Schema<FoodDocument>(
       fibre: { type: Number, required: true },
     },
     yieldFactor: { type: Number, min: 0 },
+    densityGPerMl: { type: Number, min: 0 },
     dietType: { type: String, required: true },
     jainSafe: { type: Boolean, default: false },
     allergens: { type: [String], default: [] },
