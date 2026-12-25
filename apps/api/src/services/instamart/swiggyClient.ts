@@ -342,7 +342,8 @@ export class SwiggyInstamartClient implements InstamartClient {
       { grant_type: 'refresh_token', client_id: clientId, refresh_token: refreshToken },
       'Token refresh',
     );
-    return this.toTokens(data, 'Token refresh');
+    // OAuth lets a server leave out the refresh token when the old one stays good.
+    return this.toTokens({ ...data, refresh_token: data.refresh_token ?? refreshToken }, 'Token refresh');
   }
 
   async logout(accessToken: string): Promise<void> {

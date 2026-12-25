@@ -2,7 +2,7 @@ import { Router, type Response } from 'express';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { otpSendRequestSchema, otpVerifyRequestSchema, googleAuthRequestSchema } from '@eat2goal/shared';
-import { OtpModel } from '../../models/Otp.js';
+import { OtpModel, OtpSendModel } from '../../models/Otp.js';
 import { UserModel } from '../../models/User.js';
 import { RefreshSessionModel } from '../../models/RefreshSession.js';
 import { ApiError } from '../../middleware/errorHandler.js';
@@ -58,6 +58,33 @@ function toUserDto(user: { _id: { toString(): string }; phone?: string; googleId
   };
 }
 
+/**
+ * Takes the one send allowed per phone in 60 seconds. Returns 0 when it was free, or how long to wait (ms).
+ * One database step, so two requests at once cannot both send. It does not depend on the code itself, which is
+ * deleted after too many wrong tries.
+ */
+async function reserveOtpSend(phone: string): Promise<number> {
+  const now = Date.now();
+  const nextAllowedAt = new Date(now + OTP_RESEND_COOLDOWN_MS);
+  try {
+    await OtpSendModel.updateOne(
+      { _id: phone, nextAllowedAt: { $lte: new Date(now) } },
+      { $set: { nextAllowedAt } },
+      { upsert: true },
+    );
+    return 0;
+  } catch (err) {
+    // Duplicate _id: a row for this phone exists and its time is not over.
+    if ((err as { code?: number }).code !== 11000) throw err;
+    const row = await OtpSendModel.findById(phone).lean();
+    return Math.max(1, (row?.nextAllowedAt.getTime() ?? now) - now);
+  }
+}
+
+async function releaseOtpSend(phone: string): Promise<void> {
+  await OtpSendModel.deleteOne({ _id: phone });
+}
+
 export function createAuthRouter(opts: AuthRouterOptions): Router {
   const router = Router();
   const { jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction, logger, nodeEnv } = opts;
@@ -98,26 +125,36 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
     try {
       const { phone } = parseBody(otpSendRequestSchema, req.body);
 
-      const existing = await OtpModel.findOne({ phone });
-      if (existing) {
-        const ageMs = Date.now() - existing.createdAt.getTime();
-        if (ageMs < OTP_RESEND_COOLDOWN_MS) {
-          throw new ApiError(429, 'TOO_MANY_REQUESTS', 'Please wait 60 seconds before requesting another OTP');
-        }
-        await OtpModel.deleteOne({ phone });
+      const waitMs = await reserveOtpSend(phone);
+      if (waitMs > 0) {
+        const retryAfterSeconds = Math.ceil(waitMs / 1000);
+        throw new ApiError(
+          429,
+          'TOO_MANY_REQUESTS',
+          `Please wait ${retryAfterSeconds} seconds before asking for a new code`,
+          { retryAfterSeconds },
+        );
       }
+      await OtpModel.deleteMany({ phone });
 
       const otp = generateOtp();
       const codeHash = hashOtp(otp, otpSecret);
       const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
-      await OtpModel.create({ phone, codeHash, attempts: 0, expiresAt, createdAt: new Date() });
-      await smsProvider.send(phone, `Your Eat2Goal OTP is ${otp}. Valid for 5 minutes.`);
+      try {
+        await OtpModel.create({ phone, codeHash, attempts: 0, expiresAt, createdAt: new Date() });
+        await smsProvider.send(phone, `Your Eat2Goal OTP is ${otp}. Valid for 5 minutes.`);
+      } catch (err) {
+        // Nothing reached the user, so they may try again at once.
+        await releaseOtpSend(phone);
+        throw err;
+      }
 
       // DEV ONLY: a provider that only prints the code (no real SMS) may also hand it back,
       // and only when NODE_ENV is "development". Any other case: the code is never in the response.
       const revealOtp = nodeEnv === 'development' && smsProvider.exposesOtpInDev === true;
-      res.json(revealOtp ? { message: 'OTP sent', devOtp: otp } : { message: 'OTP sent' });
+      const sent = { message: 'OTP sent', resendInSeconds: OTP_RESEND_COOLDOWN_MS / 1000 };
+      res.json(revealOtp ? { ...sent, devOtp: otp } : sent);
     } catch (err) {
       next(err);
     }
@@ -148,6 +185,8 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
       }
 
       await OtpModel.deleteOne({ phone });
+      // The right code was typed, so the next login (for example after Log out) need not wait.
+      await releaseOtpSend(phone);
 
       let user = await UserModel.findOne({ phone });
       if (!user) {

@@ -59,7 +59,7 @@ export function toApiError(err: unknown): unknown {
     return new ApiError(
       409,
       'INSTAMART_RECONNECT',
-      'Your Swiggy connection has ended. Connect Swiggy again.',
+      'Your Swiggy login has expired. Connect Swiggy again to go on.',
     );
   }
   if (err.kind === 'unavailable' || err.kind === 'uncertain')
@@ -291,24 +291,41 @@ export class InstamartService {
    * saved only if no other request saved one first; the loser uses the winner's token.
    */
   private async accessToken(userId: string, refusedToken?: string): Promise<string> {
-    const connection = await InstamartConnectionModel.findOne({ userId }).lean();
-    if (!connection) throw new ApiError(409, 'INSTAMART_NOT_CONNECTED', 'Connect Swiggy first.');
-    const current = this.open(connection.accessTokenEnc);
-    // Another request already got a new token after this one was refused: use it.
-    if (refusedToken !== undefined && current !== refusedToken) return current;
-    if (
-      refusedToken === undefined &&
-      connection.accessExpiresAt.getTime() - this.now().getTime() > REFRESH_MARGIN_MS
-    )
-      return current;
+    const { usable } = await this.readConnection(userId, refusedToken);
+    if (usable !== null) return usable;
 
     const running = this.refreshing.get(userId);
     if (running) return running;
-    const refresh = this.refreshNow(userId, connection).finally(() =>
-      this.refreshing.delete(userId),
-    );
+    // Read again inside the one refresh: another one may have finished since the read above, and its old
+    // refresh token must not be sent to Swiggy a second time.
+    const refresh = this.readConnection(userId, refusedToken)
+      .then((now) => now.usable ?? this.refreshNow(userId, now.connection))
+      .finally(() => this.refreshing.delete(userId));
     this.refreshing.set(userId, refresh);
     return refresh;
+  }
+
+  /** The saved connection, and its access token when that can still be used (null: refresh first). */
+  private async readConnection(userId: string, refusedToken?: string) {
+    const connection = await InstamartConnectionModel.findOne({ userId }).lean();
+    if (!connection) throw new ApiError(409, 'INSTAMART_NOT_CONNECTED', 'Connect Swiggy first.');
+    const current = this.open(connection.accessTokenEnc);
+    // After a refused token, a different saved one was just made by another request: use it.
+    const good =
+      refusedToken !== undefined
+        ? current !== refusedToken
+        : connection.accessExpiresAt.getTime() - this.now().getTime() > REFRESH_MARGIN_MS;
+    return { connection, usable: good ? current : null };
+  }
+
+  /** Removes the connection Swiggy ended, but never a newer one saved in the meantime. */
+  private async dropConnection(userId: string, deadToken: string): Promise<void> {
+    const connection = await InstamartConnectionModel.findOne({ userId }).lean();
+    if (connection && this.open(connection.accessTokenEnc) === deadToken)
+      await InstamartConnectionModel.deleteOne({
+        _id: connection._id,
+        refreshTokenHash: connection.refreshTokenHash,
+      });
   }
 
   private async refreshNow(
@@ -366,13 +383,17 @@ export class InstamartService {
     try {
       return await call(token);
     } catch (err) {
+      // Swiggy ended the session (419): the saved connection is useless, so it must not say "connected".
+      if (err instanceof InstamartError && err.kind === 'reconnect')
+        await this.dropConnection(userId, token);
       if (!(err instanceof InstamartError && err.kind === 'auth')) throw err;
     }
+    const fresh = await this.accessToken(userId, token);
     try {
-      return await call(await this.accessToken(userId, token));
+      return await call(fresh);
     } catch (err) {
       if (err instanceof InstamartError && (err.kind === 'auth' || err.kind === 'reconnect')) {
-        await InstamartConnectionModel.deleteOne({ userId });
+        await this.dropConnection(userId, fresh);
         throw new InstamartError('reconnect', 'Swiggy refused the refreshed token');
       }
       throw err;
