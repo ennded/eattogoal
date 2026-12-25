@@ -53,6 +53,8 @@ export function SliderField({
 }: SliderFieldProps) {
   const hasValue = typeof value === 'number' && Number.isFinite(value);
   const middle = Math.round((min + max) / 2 / step) * step;
+  /** A whole step inside the limits. */
+  const toStep = (n: number) => Math.min(max, Math.max(min, Math.round(n / step) * step));
   const touched = useRef(false);
   const [width, setWidth] = useState(0);
   const nudge = (direction: -1 | 1) => {
@@ -110,11 +112,15 @@ export function SliderField({
               touched.current = true;
             }}
             onValueChange={(next) => {
-              const rounded = Math.round(next / step) * step;
+              const rounded = toStep(next);
               // Ignore the thumb settling at its resting place; accept real moves (drag, tap, TalkBack steps).
               if (!touched.current && !hasValue && rounded === middle) return;
               touched.current = true;
-              onChange(rounded);
+              if (rounded !== value) onChange(rounded);
+            }}
+            // The number where the finger let go is the answer, even if a move event was dropped.
+            onSlidingComplete={(next) => {
+              if (toStep(next) !== value) onChange(toStep(next));
             }}
           />
         </View>

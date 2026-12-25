@@ -4,16 +4,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LoginScreen from '../app/(auth)/login';
 import OtpScreen from '../app/(auth)/otp';
 import ProfileScreen from '../app/(app)/(tabs)/profile';
-import { getRefreshToken, saveRefreshToken } from '../src/lib/secureStore';
+import * as SecureStore from 'expo-secure-store';
+import { getOtpRequest, getRefreshToken, saveOtpRequest, saveRefreshToken } from '../src/lib/secureStore';
+import { useLoginDraftStore } from '../src/stores/loginDraftStore';
 import { useAuthStore } from '../src/stores/authStore';
 import { authBody, errorBody, jsonResponse, testUser } from '../test-utils/helpers';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
-const mockBack = jest.fn();
+const mockDismissTo = jest.fn();
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack }),
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, dismissTo: mockDismissTo }),
   useLocalSearchParams: () => mockParams,
 }));
 
@@ -40,6 +43,7 @@ async function tick(ms: number) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
+  useLoginDraftStore.getState().setDigits('');
   useAuthStore.setState({ status: 'signedOut', accessToken: null, user: null });
 });
 afterEach(() => {
@@ -47,7 +51,30 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+const PHONE = '+919876543210';
+
 describe('LoginScreen', () => {
+  it('the same number within 60 seconds opens the code screen again, without a new code', async () => {
+    const fetchMock = setFetch(async () => jsonResponse(200, { message: 'OTP sent' }));
+    await saveOtpRequest({ phone: PHONE, resendAt: Date.now() + 40_000 });
+    await renderWithQuery(<LoginScreen />);
+    // The number is filled in again after a restart.
+    await waitFor(() => expect(screen.getByLabelText('Phone number').props.value).toBe('98765 43210'));
+    await fireEvent.press(screen.getByText('Send code'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith({ pathname: '/otp', params: { phone: PHONE } }));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the typed number when the user goes back and comes again', async () => {
+    const first = await renderWithQuery(<LoginScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Phone number'), '98765');
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(mockDismissTo).toHaveBeenCalledWith('/goals');
+    await first.unmount();
+    await renderWithQuery(<LoginScreen />);
+    expect(screen.getByLabelText('Phone number').props.value).toBe('98765');
+  });
+
   it('shows an error for an invalid phone number and does not call the API', async () => {
     const fetchMock = setFetch(async () => jsonResponse(200, { message: 'OTP sent' }));
     await renderWithQuery(<LoginScreen />);
@@ -143,18 +170,56 @@ describe('OtpScreen', () => {
     expect(await getRefreshToken()).toBeNull();
   });
 
-  it('counts down from 1:00 and allows resend only at 0', async () => {
+  it('counts down from 0:60 and allows Resend only at 0', async () => {
     jest.useFakeTimers();
+    await saveOtpRequest({ phone: PHONE, resendAt: Date.now() + 60_000 });
     await renderWithQuery(<OtpScreen />);
 
-    expect(screen.getByText('1:00')).toBeTruthy();
-    expect(screen.queryByText('Resend code')).toBeNull();
+    expect(await screen.findByText('0:60')).toBeTruthy();
+    expect(screen.queryByText('Resend')).toBeNull();
 
     await tick(1000);
     expect(screen.getByText('0:59')).toBeTruthy();
 
-    await tick(59000);
-    expect(screen.getByText('Resend code')).toBeTruthy();
+    await tick(58000);
+    expect(screen.getByText('0:01')).toBeTruthy();
+    expect(screen.queryByText('Resend')).toBeNull();
+    await tick(1000);
+    expect(screen.getByText('Resend')).toBeTruthy();
+  });
+
+  it('shows the time that is really left after the app was closed and opened again', async () => {
+    jest.useFakeTimers();
+    await saveOtpRequest({ phone: PHONE, resendAt: Date.now() + 60_000 });
+    const first = await renderWithQuery(<OtpScreen />);
+    expect(await screen.findByText('0:60')).toBeTruthy();
+    await first.unmount();
+    jest.setSystemTime(Date.now() + 25_000); // closed for 25 seconds: no tick ran
+    await renderWithQuery(<OtpScreen />);
+    expect(await screen.findByText('0:35')).toBeTruthy();
+  });
+
+  it('a server that still says no puts the countdown back', async () => {
+    setFetch(async () => jsonResponse(429, { error: { code: 'TOO_MANY_REQUESTS', message: 'Please wait 42 seconds before asking for a new code', details: { retryAfterSeconds: 42 } } }));
+    await renderWithQuery(<OtpScreen />);
+    await fireEvent.press(await screen.findByText('Resend'));
+    expect(await screen.findByText('Please wait 42 seconds before asking for a new code')).toBeTruthy();
+    expect(screen.getByText('0:42')).toBeTruthy();
+    expect(screen.queryByText('Resend')).toBeNull();
+  });
+
+  it('SecureStore gets only the number and the time, and both are removed after login', async () => {
+    setFetch(async (url) => (url.endsWith('/otp/send') ? jsonResponse(200, { message: 'OTP sent', resendInSeconds: 60, devOtp: '246810' }) : jsonResponse(200, authBody())));
+    await renderWithQuery(<OtpScreen />);
+    await fireEvent.press(await screen.findByText('Resend'));
+    expect(await screen.findByText('0:60')).toBeTruthy();
+    expect(Object.keys((await getOtpRequest())!).sort()).toEqual(['phone', 'resendAt']);
+    expect(JSON.stringify(jest.mocked(SecureStore.setItemAsync).mock.calls)).not.toContain('246810');
+
+    await fireEvent.changeText(screen.getByTestId('otp-input'), '246810');
+    await fireEvent.press(screen.getByText('Verify and continue'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    expect(await getOtpRequest()).toBeNull();
   });
 
   it('resend calls send again and restarts the countdown', async () => {
@@ -162,11 +227,11 @@ describe('OtpScreen', () => {
     const fetchMock = setFetch(async () => jsonResponse(200, { message: 'OTP sent' }));
     await renderWithQuery(<OtpScreen />);
 
-    await tick(60000);
-    await fireEvent.press(screen.getByText('Resend code'));
+    await tick(0);
+    await fireEvent.press(await screen.findByText('Resend'));
     await tick(0);
 
-    await waitFor(() => expect(screen.getByText('1:00')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('0:60')).toBeTruthy());
     expect(String(fetchMock.mock.calls[0]![0])).toMatch(/\/auth\/otp\/send$/);
   });
 

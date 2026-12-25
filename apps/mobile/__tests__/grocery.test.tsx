@@ -11,7 +11,7 @@ import { PLAN_ID, planBody } from '../test-utils/planBody';
 const mockReplace = jest.fn();
 const mockNavigate = jest.fn();
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, navigate: mockNavigate, push: mockPush }) }));
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]), useRouter: () => ({ replace: mockReplace, navigate: mockNavigate, push: mockPush }) }));
 
 type Answer = () => unknown;
 const apiError = (status: number, code: string): Answer => () => jsonResponse(status, errorBody(code, `API text for ${code}`));
@@ -282,6 +282,29 @@ describe('Grocery: I have this', () => {
     await waitFor(() => expect(screen.queryByTestId('pantry-sheet')).toBeNull());
     expect(api.puts).toHaveLength(1);
     await settle();
+  });
+
+  it('Android back closes the sheet but keeps the typed amount for that food only, until it is saved', async () => {
+    setApi();
+    await renderGrocery();
+    let sheet = within(await openHave(DAL));
+    await fireEvent.changeText(sheet.getByTestId('pantry-amount'), '650');
+    await fireEvent(screen.getByTestId('pantry-sheet'), 'requestClose'); // Android back, handled by the Modal
+    expect(screen.queryByTestId('pantry-sheet')).toBeNull();
+
+    sheet = within(await openHave(RICE));
+    expect(sheet.getByTestId('pantry-amount').props.value).toBe('');
+    await fireEvent(screen.getByTestId('pantry-sheet'), 'requestClose');
+
+    sheet = within(await openHave(DAL));
+    expect(sheet.getByTestId('pantry-amount').props.value).toBe('650');
+    await fireEvent.changeText(sheet.getByTestId('pantry-amount'), '700');
+    await fireEvent.press(sheet.getByTestId('pantry-save'));
+    await waitFor(() => expect(screen.queryByTestId('pantry-sheet')).toBeNull());
+    await settle();
+
+    sheet = within(await openHave(DAL)); // now the saved amount, not the old typed one
+    expect(sheet.getByTestId('pantry-amount').props.value).toBe('700');
   });
 
   it('a failed save keeps the sheet open with the typed amount, and Try again saves it', async () => {

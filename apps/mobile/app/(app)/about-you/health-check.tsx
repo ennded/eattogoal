@@ -10,11 +10,15 @@ import { useAuthStore } from '../../../src/stores/authStore';
 import { useProfileDraftStore } from '../../../src/stores/profileDraftStore';
 import { colors, radius, text } from '../../../src/theme/tokens';
 
-/** One list and one yes/no. PRIVACY: the answer is sent once, never kept on the phone, and never says which condition. */
+/**
+ * One list and one yes/no. PRIVACY: the answer never says which condition. It is kept in memory only while About you is
+ * open (stores/profileDraftStore.ts), so going back shows it, and is never written to storage or logs.
+ */
 export default function HealthCheckScreen() {
   const router = useRouter();
   const userId = useAuthStore((s) => s.user?.id);
   const draftSex = useProfileDraftStore((s) => s.body.sex);
+  const answer = useProfileDraftStore((s) => s.healthAnyApply);
   // The app was closed midway: ask the server for the gender. If that fails, the full list is shown.
   const profile = useQuery({ queryKey: ['profile', userId], queryFn: fetchProfile, enabled: !draftSex, retry: false });
   const loadingSex = !draftSex && profile.isFetching;
@@ -22,6 +26,8 @@ export default function HealthCheckScreen() {
 
   const send = useMutation({
     mutationFn: (anyApply: boolean) => submitHealthCheck({ anyApply }),
+    // The query library must not keep a copy of the answer after this screen.
+    gcTime: 0,
     onSuccess: (result) => {
       if (result.eligible) router.push('/about-you/consents');
       else router.replace('/about-you/doctor');
@@ -33,7 +39,10 @@ export default function HealthCheckScreen() {
     <Button
       title={title}
       variant="secondary"
-      onPress={() => send.mutate(anyApply)}
+      onPress={() => {
+        useProfileDraftStore.getState().setHealth(anyApply);
+        send.mutate(anyApply);
+      }}
       disabled={loadingSex || send.isPending}
       loading={send.isPending && send.variables === anyApply}
       testID={testID}
@@ -44,12 +53,17 @@ export default function HealthCheckScreen() {
     <Screen
       gap={14}
       paddingTop={16}
-      header={<FlowHeader title="Step 3 of 3" progress={95} onBack={router.canGoBack() ? () => router.back() : undefined} />}
+      header={<FlowHeader title="Step 3 of 3" progress={95} onBack={() => router.dismissTo('/about-you/budget')} />}
       footer={
         <>
           {send.isError ? (
             <Text style={text.error} accessibilityRole="alert" testID="save-error">
               {send.error instanceof Error ? send.error.message : 'Could not send. Please try again.'}
+            </Text>
+          ) : null}
+          {answer !== null && !send.isPending ? (
+            <Text style={[text.small, styles.answer]} testID="health-answer">
+              {`Your last answer: ${answer ? 'Yes, one or more' : 'No, none of these'}`}
             </Text>
           ) : null}
           {answerButton('Yes, one or more', true, 'health-yes')}
@@ -83,6 +97,7 @@ export default function HealthCheckScreen() {
 }
 
 const styles = StyleSheet.create({
+  answer: { textAlign: 'center' },
   heading: { gap: 4 },
   intro: { ...text.body, fontSize: 14, lineHeight: 21 },
   card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, padding: 16, gap: 14 },

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { AddOnCard, MainGoalCard } from '@eat2goal/shared';
+import { useAuthStore } from './authStore';
 
 interface GoalState {
   mainGoal: MainGoalCard | null;
@@ -28,3 +29,11 @@ export const useGoalStore = create<GoalState>()(
     },
   ),
 );
+
+// Picks made while logged in belong to that user: forget them at log out, or when another user logs in.
+// Picks made before logging in stay, because they are saved right after the login.
+useAuthStore.subscribe((state, previous) => {
+  const signedOut = previous.status === 'signedIn' && state.status === 'signedOut';
+  const otherUser = Boolean(previous.user && state.user && previous.user.id !== state.user.id);
+  if (signedOut || otherUser) useGoalStore.getState().clearGoals();
+});

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
@@ -9,7 +10,9 @@ import { Button } from '../../src/components/Button';
 import { FlowHeader } from '../../src/components/FlowHeader';
 import { Screen } from '../../src/components/Screen';
 import { TextField } from '../../src/components/TextField';
-import { sendOtp } from '../../src/lib/authService';
+import { retryAfterSeconds, sendOtp } from '../../src/lib/authService';
+import { getOtpRequest } from '../../src/lib/secureStore';
+import { useLoginDraftStore } from '../../src/stores/loginDraftStore';
 import { cleanPhone, formatPhone } from '../../src/lib/phone';
 import { colors, fontFamily, spacing, text } from '../../src/theme/tokens';
 
@@ -19,16 +22,40 @@ const loginFormSchema = z.object({
 });
 type LoginForm = z.infer<typeof loginFormSchema>;
 
+/**
+ * Sends a code, unless this number got one less than 60 seconds ago: then the code screen just opens again, with the
+ * time that is left. Also when only the server knows about that code.
+ */
+async function requestCode(phone: string): Promise<{ devOtp?: string }> {
+  const last = await getOtpRequest();
+  if (last?.phone === phone && last.resendAt > Date.now()) return {};
+  try {
+    return await sendOtp(phone);
+  } catch (err) {
+    if (retryAfterSeconds(err) !== null) return {};
+    throw err;
+  }
+}
+
 export default function LoginScreen() {
   const router = useRouter();
   const {
     control,
     handleSubmit,
+    getValues,
+    setValue,
     formState: { errors },
-  } = useForm<LoginForm>({ resolver: zodResolver(loginFormSchema), defaultValues: { phone: '' } });
+  } = useForm<LoginForm>({ resolver: zodResolver(loginFormSchema), defaultValues: { phone: useLoginDraftStore.getState().digits } });
+
+  // The app was closed while waiting for the code: fill in the number again.
+  useEffect(() => {
+    void getOtpRequest().then((last) => {
+      if (last && !getValues('phone')) setValue('phone', cleanPhone(last.phone));
+    });
+  }, [getValues, setValue]);
 
   const send = useMutation({
-    mutationFn: (digits: string) => sendOtp(`+91${digits}`),
+    mutationFn: (digits: string) => requestCode(`+91${digits}`),
     onSuccess: (data, digits) => {
       router.push({
         pathname: '/otp',
@@ -41,7 +68,7 @@ export default function LoginScreen() {
 
   return (
     <Screen
-      header={<FlowHeader title="Step 1 of 3" onBack={() => router.back()} />}
+      header={<FlowHeader title="Step 1 of 3" onBack={() => router.dismissTo('/goals')} />}
       footer={
         <>
           <Button title="Send code" onPress={() => void submit()} loading={send.isPending} testID="send-code" />
@@ -75,6 +102,7 @@ export default function LoginScreen() {
               onChangeText={(input) => {
                 send.reset();
                 onChange(cleanPhone(input));
+                useLoginDraftStore.getState().setDigits(cleanPhone(input));
               }}
               onBlur={onBlur}
               placeholder="98765 43210"

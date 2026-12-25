@@ -57,15 +57,21 @@ export default function BodySizeScreen() {
   const [heightUnit, setHeightUnit] = useState<HeightUnit>('cm');
   const router = useRouter();
   const draft = useProfileDraftStore((s) => s.body);
-  const setBody = useProfileDraftStore((s) => s.setBody);
   const {
     control,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<Size>({
     resolver: zodResolver(sizeSchema),
     defaultValues: { heightCm: draft.heightCm, weightKg: draft.weightKg },
   });
+
+  // Kept as it is typed, so going back never loses it.
+  useEffect(() => {
+    const typed = watch((values) => useProfileDraftStore.getState().setBody(values));
+    return () => typed.unsubscribe();
+  }, [watch]);
 
   // Opened without gender and age (for example after the app was closed): start from the first screen.
   const hasBasics = draft.age !== undefined && draft.sex !== undefined;
@@ -75,10 +81,7 @@ export default function BodySizeScreen() {
 
   const save = useMutation({
     mutationFn: (size: Size) => saveBody(bodySchema.parse({ age: draft.age, sex: draft.sex, ...size })),
-    onSuccess: (_profile, size) => {
-      setBody(size);
-      router.push('/about-you/activity');
-    },
+    onSuccess: () => router.push('/about-you/activity'),
   });
 
   const submit = handleSubmit((size) => save.mutate(size));
@@ -87,7 +90,7 @@ export default function BodySizeScreen() {
     <Screen
       gap={16}
       paddingTop={20}
-      header={<FlowHeader title="Step 2 of 3" progress={50} onBack={() => router.back()} />}
+      header={<FlowHeader title="Step 2 of 3" progress={50} onBack={() => router.dismissTo('/about-you/body')} />}
       footer={
         <>
           {save.isError ? (

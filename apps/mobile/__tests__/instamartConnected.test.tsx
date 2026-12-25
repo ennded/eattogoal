@@ -11,6 +11,7 @@ const mockReplace = jest.fn();
 let mockParams: Record<string, string> = {};
 let mockCanGoBack = true;
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
   useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: () => mockCanGoBack }),
   useLocalSearchParams: () => mockParams,
 }));
@@ -60,6 +61,18 @@ describe('Swiggy login deep link', () => {
     setComplete(() => jsonResponse(200, { connected: true, connectedAt: '2026-12-24T05:00:00.000Z' }));
     await renderRoute();
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/instamart'));
+  });
+
+  it('an old login link opened again does not ask to connect when Swiggy is already connected', async () => {
+    mockParams = { code: LINK_CODE };
+    globalThis.fetch = jest.fn(async (url: string) =>
+      url.endsWith('/instamart/status')
+        ? jsonResponse(200, { connected: true, connectedAt: '2026-12-24T05:00:00.000Z' })
+        : jsonResponse(400, errorBody('LINK_EXPIRED', 'This Swiggy link has expired or was already used. Connect Swiggy again.')),
+    ) as unknown as typeof fetch;
+    await renderRoute();
+    await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/Connect Swiggy again/)).toBeNull();
   });
 
   it('shows why the login did not work', async () => {

@@ -10,7 +10,7 @@ import { errorBody, jsonResponse, testUser } from '../test-utils/helpers';
 import { PLAN_ID, planBody, targetsBody } from '../test-utils/planBody';
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]), useRouter: () => ({ replace: mockReplace }) }));
 
 // The plan shows Mon 7 Dec first (today is not in the made-up week).
 const DAY = '2026-12-07';

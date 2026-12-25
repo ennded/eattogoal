@@ -16,11 +16,20 @@ import { TextField } from '../TextField';
 import { PlanNotice } from '../plan/PlanNotice';
 import { Sheet } from './Sheet';
 
+/** What was typed but not saved yet. */
+export interface PantryDraft {
+  value: string;
+  unit: AmountUnit;
+}
+
 interface PantrySheetProps {
   line: GroceryLineResponse;
   pending: boolean;
   /** The last save error. The typed amount stays in the field. */
   error: unknown;
+  /** Typed earlier and not saved: closing the sheet (or Android back) must not lose it. */
+  draft?: PantryDraft;
+  onDraft: (draft: PantryDraft) => void;
   onSave: (grams: number) => void;
   onClose: () => void;
 }
@@ -28,9 +37,9 @@ interface PantrySheetProps {
 const UNITS: AmountUnit[] = ['g', 'kg'];
 
 /** "I have this": how much of the food is already at home, in g or kg. 0 takes it off the pantry. */
-export function PantrySheet({ line, pending, error, onSave, onClose }: PantrySheetProps) {
-  const [unit, setUnit] = useState<AmountUnit>(() => unitFor(Math.max(line.neededGrams, line.pantryGrams)));
-  const [value, setValue] = useState(() => (line.pantryGrams > 0 ? amountText(line.pantryGrams, unit) : ''));
+export function PantrySheet({ line, pending, error, draft, onDraft, onSave, onClose }: PantrySheetProps) {
+  const [unit, setUnit] = useState<AmountUnit>(() => draft?.unit ?? unitFor(Math.max(line.neededGrams, line.pantryGrams)));
+  const [value, setValue] = useState(() => draft?.value ?? (line.pantryGrams > 0 ? amountText(line.pantryGrams, unit) : ''));
   const [fieldError, setFieldError] = useState<string | undefined>();
   const problem = error ? describeSaveError(error) : null;
 
@@ -58,6 +67,7 @@ export function PantrySheet({ line, pending, error, onSave, onClose }: PantryShe
             value={value}
             onChangeText={(next) => {
               setValue(next);
+              onDraft({ value: next, unit });
               setFieldError(undefined);
             }}
             keyboardType="decimal-pad"
@@ -75,7 +85,10 @@ export function PantrySheet({ line, pending, error, onSave, onClose }: PantryShe
           {UNITS.map((u) => (
             <PressableScale
               key={u}
-              onPress={() => setUnit(u)}
+              onPress={() => {
+                setUnit(u);
+                onDraft({ value, unit: u });
+              }}
               accessibilityRole="radio"
               accessibilityLabel={u === 'g' ? 'grams' : 'kilograms'}
               accessibilityState={{ selected: unit === u }}

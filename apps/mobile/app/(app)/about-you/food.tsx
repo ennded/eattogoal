@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -66,11 +66,11 @@ const ALLERGENS: Array<{ value: FoodHabits['allergens'][number]; label: string }
 
 export default function FoodScreen() {
   const router = useRouter();
-  const draft = useProfileDraftStore((s) => s.food);
-  const setFood = useProfileDraftStore((s) => s.setFood);
+  const [draft] = useState(() => useProfileDraftStore.getState().food);
   const {
     control,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<Form, unknown, FoodHabits>({
     resolver: zodResolver(foodHabitsSchema),
@@ -84,12 +84,15 @@ export default function FoodScreen() {
     },
   });
 
+  // Kept as it is typed, so going back never loses it.
+  useEffect(() => {
+    const typed = watch((values) => useProfileDraftStore.getState().setFood(values as Partial<FoodHabits>));
+    return () => typed.unsubscribe();
+  }, [watch]);
+
   const save = useMutation({
     mutationFn: (values: FoodHabits) => saveFoodHabits(values),
-    onSuccess: (_profile, values) => {
-      setFood(values);
-      router.push('/about-you/budget');
-    },
+    onSuccess: () => router.push('/about-you/budget'),
   });
   const submit = handleSubmit((values) => save.mutate(values));
 
@@ -97,7 +100,7 @@ export default function FoodScreen() {
     <Screen
       gap={16}
       paddingTop={16}
-      header={<FlowHeader title="Step 3 of 3" progress={72} onBack={router.canGoBack() ? () => router.back() : undefined} />}
+      header={<FlowHeader title="Step 3 of 3" progress={72} onBack={() => router.dismissTo('/about-you/activity')} />}
       footer={
         <>
           {save.isError ? (

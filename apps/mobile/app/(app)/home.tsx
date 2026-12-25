@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { WifiOff } from 'lucide-react-native';
@@ -8,6 +8,7 @@ import { CenterMessage } from '../../src/components/CenterMessage';
 import { Screen } from '../../src/components/Screen';
 import { logout } from '../../src/lib/authService';
 import { resolveDestination } from '../../src/lib/profileService';
+import { useAndroidBack } from '../../src/lib/useAndroidBack';
 import { useAuthStore } from '../../src/stores/authStore';
 import { colors, spacing } from '../../src/theme/tokens';
 
@@ -18,6 +19,8 @@ import { colors, spacing } from '../../src/theme/tokens';
 export default function HomeScreen() {
   const router = useRouter();
   const userId = useAuthStore((s) => s.user?.id);
+  // Logged in: Android back leaves the app. It never goes back to the screens before the login.
+  useAndroidBack(BackHandler.exitApp);
   const signOut = useMutation({ mutationFn: logout });
 
   // Keyed by user, so one person's answer is never reused for another.

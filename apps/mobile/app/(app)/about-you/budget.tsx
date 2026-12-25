@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -40,8 +40,7 @@ type Form = z.input<typeof formSchema>;
 
 export default function BudgetScreen() {
   const router = useRouter();
-  const draft = useProfileDraftStore((s) => s.budget);
-  const setBudget = useProfileDraftStore((s) => s.setBudget);
+  const [draft] = useState(() => useProfileDraftStore.getState().budget);
   const {
     control,
     getValues,
@@ -61,6 +60,14 @@ export default function BudgetScreen() {
 
   // Until the user moves the budget themselves, it follows the number of people (Rs 1,000 each).
   const budgetTouched = useRef(draft.weeklyBudgetInr !== undefined);
+  // Kept as it is typed, so going back never loses it. A budget the user has not moved is not an answer yet.
+  useEffect(() => {
+    const typed = watch(({ weeklyBudgetInr, ...rest }) =>
+      useProfileDraftStore.getState().setBudget(budgetTouched.current ? { weeklyBudgetInr, ...rest } : rest),
+    );
+    return () => typed.unsubscribe();
+  }, [watch]);
+
   function onPeopleChange(people: number) {
     const budget = getValues('weeklyBudgetInr');
     // Below the new minimum: raise it to the minimum. Untouched: keep following the default.
@@ -72,18 +79,20 @@ export default function BudgetScreen() {
 
   const save = useMutation({
     mutationFn: (values: Budget) => saveBudget(values),
-    onSuccess: (_profile, values) => {
-      setBudget(values);
-      router.push('/about-you/health-check');
-    },
+    onSuccess: () => router.push('/about-you/health-check'),
   });
-  const submit = handleSubmit((values) => save.mutate(values));
+  const submit = handleSubmit((values) => {
+    // Continue accepts the suggested budget: from now on it is the user's own.
+    budgetTouched.current = true;
+    useProfileDraftStore.getState().setBudget(values);
+    save.mutate(values);
+  });
 
   return (
     <Screen
       gap={16}
       paddingTop={16}
-      header={<FlowHeader title="Step 3 of 3" progress={84} onBack={router.canGoBack() ? () => router.back() : undefined} />}
+      header={<FlowHeader title="Step 3 of 3" progress={84} onBack={() => router.dismissTo('/about-you/food')} />}
       footer={
         <>
           {save.isError ? (

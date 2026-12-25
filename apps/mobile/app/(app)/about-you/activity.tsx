@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
@@ -23,23 +24,26 @@ const LEVELS: Array<{ value: Activity['activityLevel']; label: string; descripti
 
 export default function ActivityScreen() {
   const router = useRouter();
-  const draft = useProfileDraftStore((s) => s.activity);
-  const setActivity = useProfileDraftStore((s) => s.setActivity);
+  const [draft] = useState(() => useProfileDraftStore.getState().activity);
   const {
     control,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<Activity>({
     resolver: zodResolver(activitySchema),
     defaultValues: { activityLevel: draft.activityLevel, workoutDaysPerWeek: draft.workoutDaysPerWeek },
   });
 
+  // Kept as it is typed, so going back never loses it.
+  useEffect(() => {
+    const typed = watch((values) => useProfileDraftStore.getState().setActivity(values));
+    return () => typed.unsubscribe();
+  }, [watch]);
+
   const save = useMutation({
     mutationFn: (activity: Activity) => saveActivity(activity),
-    onSuccess: (_profile, activity) => {
-      setActivity(activity);
-      router.push('/about-you/food');
-    },
+    onSuccess: () => router.push('/about-you/food'),
   });
 
   const submit = handleSubmit((activity) => save.mutate(activity));
@@ -48,8 +52,8 @@ export default function ActivityScreen() {
     <Screen
       gap={14}
       paddingTop={16}
-      // When the app was reopened here (resumed from the server), there is no screen to go back to.
-      header={<FlowHeader title="Step 2 of 3" progress={60} onBack={router.canGoBack() ? () => router.back() : undefined} />}
+      // Also right after a restart: dismissTo opens the step before when it is not in the history.
+      header={<FlowHeader title="Step 2 of 3" progress={60} onBack={() => router.dismissTo('/about-you/body-size')} />}
       footer={
         <>
           {save.isError ? (

@@ -11,12 +11,15 @@ export const MOBILE_CLIENT_HEADER = 'X-Client';
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** Extra facts from the API, for example retryAfterSeconds. */
+  readonly details: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details: Record<string, unknown> = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -83,7 +86,7 @@ async function rawRequest(
 function toApiError(res: RawResponse): ApiError {
   const parsed = apiErrorBodySchema.safeParse(res.data);
   if (parsed.success) {
-    return new ApiError(res.status, parsed.data.error.code, parsed.data.error.message);
+    return new ApiError(res.status, parsed.data.error.code, parsed.data.error.message, parsed.data.error.details);
   }
   return new ApiError(res.status, 'UNKNOWN_ERROR', `Request failed with status ${res.status}`);
 }

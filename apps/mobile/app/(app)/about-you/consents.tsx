@@ -9,6 +9,7 @@ import { Button } from '../../../src/components/Button';
 import { FlowHeader } from '../../../src/components/FlowHeader';
 import { Screen } from '../../../src/components/Screen';
 import { saveConsents } from '../../../src/lib/profileService';
+import { useProfileDraftStore } from '../../../src/stores/profileDraftStore';
 import { colors, radius, text } from '../../../src/theme/tokens';
 
 type Form = { dataProcessing: boolean };
@@ -23,12 +24,14 @@ export default function ConsentsScreen() {
   } = useForm<Form>({
     // The checkbox starts as false; the shared schema only accepts true, so an untouched box shows its error.
     resolver: zodResolver(consentsSchema) as unknown as Resolver<Form>,
-    defaultValues: { dataProcessing: false },
+    defaultValues: { dataProcessing: useProfileDraftStore.getState().consentTicked },
   });
 
   const save = useMutation({
     mutationFn: (values: Consents) => saveConsents(values),
     onSuccess: async () => {
+      // About you is finished: forget the answers, the health answer first of all.
+      useProfileDraftStore.getState().reset();
       // Home checks the server again, so it must not reuse an older answer.
       await queryClient.invalidateQueries({ queryKey: ['destination'] });
       router.replace('/home');
@@ -40,7 +43,7 @@ export default function ConsentsScreen() {
     <Screen
       gap={14}
       paddingTop={16}
-      header={<FlowHeader title="Step 3 of 3" progress={100} onBack={router.canGoBack() ? () => router.back() : undefined} />}
+      header={<FlowHeader title="Step 3 of 3" progress={100} onBack={() => router.dismissTo('/about-you/health-check')} />}
       footer={
         <>
           {save.isError ? (
@@ -64,7 +67,10 @@ export default function ConsentsScreen() {
             testID="consent-data"
             accessibilityRole="checkbox"
             accessibilityState={{ checked: value }}
-            onPress={() => onChange(!value)}
+            onPress={() => {
+              onChange(!value);
+              useProfileDraftStore.getState().setConsent(!value);
+            }}
             style={styles.card}
           >
             <View style={[styles.box, value ? styles.boxOn : styles.boxOff]}>{value ? <Check size={16} color={colors.white} strokeWidth={3} /> : null}</View>

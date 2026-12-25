@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
+import { useAndroidBack } from '../lib/useAndroidBack';
 import { colors, fontFamily, fontSize, radius, sizes } from '../theme/tokens';
 import { PressableScale } from './PressableScale';
 
-/** A 48 px round Back button with the screen's name next to it. */
+/** A 48 px round Back button with the screen's name next to it. Android back does the same. */
 export function BackHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  useAndroidBack(onBack);
   return (
     <View style={styles.row}>
       <PressableScale accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={styles.back} testID="back">
