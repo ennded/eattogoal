@@ -17,6 +17,7 @@ interface Props {
 const SEX_OPTIONS = [
   { value: 'male', label: 'Male' },
   { value: 'female', label: 'Female' },
+  { value: 'other', label: 'Other' },
   { value: 'prefer_not_to_say', label: 'Prefer not to say' },
 ];
 
@@ -106,7 +107,7 @@ export function Step1Body({ part, onPartChange, onNext }: Props) {
 
           <div className="flex flex-col gap-2.5">
             <span className="text-[15px] font-bold text-ink">Gender</span>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {SEX_OPTIONS.map((opt) => {
                 const on = selectedSex === opt.value;
                 return (
@@ -130,6 +131,10 @@ export function Step1Body({ part, onPartChange, onNext }: Props) {
               })}
             </div>
             {errors.sex && <p className="text-xs text-danger">{errors.sex.message}</p>}
+            <p className="text-[13px] text-ink-soft">
+              We use this to work out your calories and choose the right health questions. If Male or
+              Female doesn&apos;t fit, choose Other.
+            </p>
           </div>
 
           <div className="flex flex-col gap-2.5">

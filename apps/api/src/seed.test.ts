@@ -189,6 +189,16 @@ describe('importSampleData: the shipped sample data', () => {
     expect((await FoodModel.findOne({ name: 'Curd' }))?.localNames).toEqual(['Dahi']);
   });
 
+  it('food sold by the piece or bunch gets an estimated weight; re-seeding keeps an edited one', async () => {
+    await importSampleData(sampleData());
+    expect((await FoodModel.findOne({ name: 'Banana' }))?.gramsPerPiece).toBe(100);
+    expect((await FoodModel.findOne({ name: 'Spinach' }))?.gramsPerBunch).toBe(250);
+    expect((await FoodModel.findOne({ name: 'Rice' }))?.gramsPerPiece).toBeUndefined();
+    await FoodModel.updateOne({ name: 'Banana' }, { gramsPerPiece: 120 });
+    await importSampleData(sampleData());
+    expect((await FoodModel.findOne({ name: 'Banana' }))?.gramsPerPiece).toBe(120);
+  });
+
   it('a serving of rice is a normal cooked amount when the yield factor is applied', async () => {
     await importSampleData(sampleData());
     const rice = (await FoodModel.findOne({ name: 'Rice' }))!;

@@ -5,7 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "dev": "expo start",
-    "android": "expo start --android",
+    "android": "expo run:android",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest"
   },
@@ -25,6 +25,7 @@
     "expo-secure-store": "~58.0.4",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
+    "expo-web-browser": "~58.1.0",
     "lucide-react-native": "^1.94.0",
     "react": "19.3.0",
     "react-hook-form": "^7.94.0",

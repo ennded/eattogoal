@@ -55,6 +55,8 @@ export interface FoodRow {
   category: FoodCategory;
   localNames?: string[];
   densityGPerMl?: number;
+  gramsPerPiece?: number;
+  gramsPerBunch?: number;
 }
 export interface GroceryRow {
   foodIds: string[];
@@ -115,6 +117,8 @@ function toMatchFood(food: FoodRow, grams: number): MatchFood {
     category: food.category,
     toBuyGrams: grams,
     densityGPerMl: food.densityGPerMl,
+    gramsPerPiece: food.gramsPerPiece,
+    gramsPerBunch: food.gramsPerBunch,
   };
 }
 
@@ -246,7 +250,8 @@ export function formatLine(line: PreviewLine): string[] {
   const product = c
     ? `${c.count} x ${c.productName}${c.packLabel ? ` (${c.packLabel})` : ''} @ ${rupees(c.unitPriceInr)} = ${rupees(c.totalInr)}`
     : 'no product';
-  const reasons = line.notes.length > 0 ? `: ${line.notes.join(' ')}` : '';
+  const why = [...(c?.shortGrams ? [`Short by ${c.shortGrams} g.`] : []), ...line.notes];
+  const reasons = why.length > 0 ? `: ${why.join(' ')}` : '';
   return [
     `   ${line.name}, need ${line.toBuyGrams} g`,
     `      ${product}`,

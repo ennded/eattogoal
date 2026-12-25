@@ -15,3 +15,7 @@ export const FadeInRight = mock.FadeInRight;
 export const FadeIn = mock.FadeIn;
 export const FadeOut = mock.FadeOut;
 export const SlideInDown = mock.SlideInDown;
+export const FadeInDown = mock.FadeInDown;
+export const ZoomIn = mock.ZoomIn;
+export const withSequence = mock.withSequence;
+export const Easing = mock.Easing;

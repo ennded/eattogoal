@@ -5,7 +5,9 @@ import { useProfileStore } from '../../stores/profileStore';
 import { AboutYouFlow } from './AboutYouFlow';
 import { DoctorScreen } from './DoctorScreen';
 import { TargetsScreen } from './TargetsScreen';
+import { Step5HealthCheck } from './Step5HealthCheck';
 import { Step6Consents } from './Step6Consents';
+import { apiPost } from '../../lib/api';
 
 // Silence actual fetch calls
 vi.mock('../../lib/api', () => ({
@@ -61,6 +63,13 @@ describe('AboutYouFlow step 1 (Body) validation', () => {
       expect(screen.getByLabelText('Height (cm)')).toBeTruthy();
     });
     expect(screen.getByLabelText('Weight (kg)')).toBeTruthy();
+  });
+
+  it('offers four gender choices', () => {
+    renderFlow();
+    for (const name of ['Male', 'Female', 'Other', 'Prefer not to say']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
   });
 
   it('shows step progress "Step 2 of 3"', () => {
@@ -215,5 +224,48 @@ describe('Step5HealthCheck — no localStorage persistence', () => {
     const store = useProfileStore.getState();
     // Type check: there is no healthAnswers key on the store
     expect('healthAnswers' in store).toBe(false);
+  });
+});
+
+// ─── Health check: one list, one yes/no ──────────────────────────────────────
+
+describe('Step5HealthCheck', () => {
+  function renderCheck() {
+    const onEligible = vi.fn();
+    const onIneligible = vi.fn();
+    render(<Step5HealthCheck onEligible={onEligible} onIneligible={onIneligible} />);
+    return { onEligible, onIneligible };
+  }
+
+  it('male: does not list pregnancy, breastfeeding or PCOS', () => {
+    useProfileStore.getState().setBody({ sex: 'male' });
+    renderCheck();
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.queryByText(/pregnant/i)).toBeNull();
+    expect(screen.queryByText('PCOS')).toBeNull();
+  });
+
+  it.each(['female', 'other', 'prefer_not_to_say', undefined])('%s: lists everything', (sex) => {
+    useProfileStore.getState().setBody({ sex });
+    renderCheck();
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    expect(screen.getByText('Pregnant or breastfeeding')).toBeTruthy();
+  });
+
+  it('"No, none of these" sends one no and moves on', async () => {
+    const { onEligible, onIneligible } = renderCheck();
+    fireEvent.click(screen.getByRole('button', { name: 'No, none of these' }));
+    await waitFor(() => expect(onEligible).toHaveBeenCalled());
+    expect(apiPost).toHaveBeenLastCalledWith('/profile/health-check', { anyApply: false });
+    expect(onIneligible).not.toHaveBeenCalled();
+  });
+
+  it('"Yes, one or more" opens the doctor message', async () => {
+    vi.mocked(apiPost).mockResolvedValueOnce({ eligible: false, doctorMessage: true });
+    const { onEligible, onIneligible } = renderCheck();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, one or more' }));
+    await waitFor(() => expect(onIneligible).toHaveBeenCalled());
+    expect(apiPost).toHaveBeenLastCalledWith('/profile/health-check', { anyApply: true });
+    expect(onEligible).not.toHaveBeenCalled();
   });
 });

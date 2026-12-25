@@ -96,6 +96,7 @@
     "name": "Potato",
     "category": "vegetable",
     "per100g": { "kcal": 77, "protein": 2, "carbs": 17, "fat": 0.1, "fibre": 2.2 },
+    "gramsPerPiece": 100,
     "dietType": "vegan",
     "jainSafe": false,
     "allergens": []
@@ -104,6 +105,7 @@
     "name": "Onion",
     "category": "vegetable",
     "per100g": { "kcal": 40, "protein": 1.1, "carbs": 9.3, "fat": 0.1, "fibre": 1.7 },
+    "gramsPerPiece": 100,
     "dietType": "vegan",
     "jainSafe": false,
     "allergens": []
@@ -112,6 +114,7 @@
     "name": "Tomato",
     "category": "vegetable",
     "per100g": { "kcal": 18, "protein": 0.9, "carbs": 3.9, "fat": 0.2, "fibre": 1.2 },
+    "gramsPerPiece": 80,
     "dietType": "vegan",
     "jainSafe": true,
     "allergens": []
@@ -120,6 +123,7 @@
     "name": "Spinach",
     "category": "vegetable",
     "per100g": { "kcal": 23, "protein": 2.9, "carbs": 3.6, "fat": 0.4, "fibre": 2.2 },
+    "gramsPerBunch": 250,
     "dietType": "vegan",
     "jainSafe": true,
     "allergens": []
@@ -128,6 +132,7 @@
     "name": "Cauliflower",
     "category": "vegetable",
     "per100g": { "kcal": 25, "protein": 1.9, "carbs": 5, "fat": 0.3, "fibre": 2 },
+    "gramsPerPiece": 500,
     "dietType": "vegan",
     "jainSafe": true,
     "allergens": []
@@ -136,6 +141,7 @@
     "name": "Banana",
     "category": "fruit",
     "per100g": { "kcal": 89, "protein": 1.1, "carbs": 23, "fat": 0.3, "fibre": 2.6 },
+    "gramsPerPiece": 100,
     "dietType": "vegan",
     "jainSafe": true,
     "allergens": []

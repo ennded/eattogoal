@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InstamartError } from './errors.js';
-import { parseRpcBody, SwiggyInstamartClient, toCart } from './swiggyClient.js';
+import {
+  parseRpcBody,
+  SwiggyInstamartClient,
+  toCart,
+  toCheckoutResult,
+  toPaymentOptions,
+  toPaymentStatus,
+} from './swiggyClient.js';
 
 const TOKEN = 'secret-access-token-value';
 type Sent = { url: string; headers: Record<string, string>; body: Record<string, unknown> };
@@ -112,14 +119,141 @@ describe('SwiggyInstamartClient', () => {
     ).rejects.toMatchObject({ kind: 'reconnect' });
   });
 
-  it('never calls checkout or any order tool: refused before anything is sent', async () => {
+  it('ordering off (the default): checkout and every payment tool are refused before anything is sent', async () => {
     const sent = stubFetch(() => json({}));
     const client = new SwiggyInstamartClient('https://mcp.example.test') as unknown as {
       tool: (t: string, n: string, a: object) => Promise<unknown>;
     };
-    for (const name of ['checkout', 'place_order', 'clear_cart'])
+    for (const name of [
+      'checkout',
+      'confirm_order',
+      'check_payment_status',
+      'get_payment_options',
+      'get_orders',
+      'place_order',
+      'clear_cart',
+    ])
       await expect(client.tool(TOKEN, name, {})).rejects.toThrow(/not allowed/);
+    await expect(
+      new SwiggyInstamartClient('https://mcp.example.test').checkout(TOKEN, {
+        addressId: 'a1',
+        payment: { id: 'cash', label: 'Cash', kind: 'cash' },
+      }),
+    ).rejects.toThrow(/not allowed/);
     expect(sent).toHaveLength(0);
+  });
+
+  describe('ordering on', () => {
+    const cash = { id: 'cash', label: 'Cash', kind: 'cash' } as const;
+    const gpay = { id: 'app:gpay://upi/', label: 'G', kind: 'upi', intentApp: 'gpay://upi/' } as const;
+    const ordering = () => new SwiggyInstamartClient('https://mcp.example.test', true);
+    const toolCalls = (sent: Sent[]) =>
+      sent.filter((s) => s.body.method === 'tools/call').map((s) => s.body.params);
+
+    it('other order tools stay refused', async () => {
+      const sent = stubFetch(() => json({}));
+      const client = ordering() as unknown as {
+        tool: (t: string, n: string, a: object) => Promise<unknown>;
+      };
+      for (const name of ['place_order', 'clear_cart', 'create_address'])
+        await expect(client.tool(TOKEN, name, {})).rejects.toThrow(/not allowed/);
+      expect(sent).toHaveLength(0);
+    });
+
+    it('sends the chosen way to pay, and never confirmDuplicate', async () => {
+      const sent = stubFetch((body) =>
+        body.method === 'tools/call'
+          ? toolResult(body.id, { orderId: 'o1', status: 'PLACED', cartTotal: 431 })
+          : json({ jsonrpc: '2.0', id: body.id ?? null, result: {} }),
+      );
+      expect(await ordering().checkout(TOKEN, { addressId: 'a1', payment: cash })).toEqual({
+        state: 'placed',
+        orderIds: ['o1'],
+        failedCount: 0,
+        totalInr: 431,
+      });
+      await expect(
+        ordering().checkout(TOKEN, { addressId: 'a1', payment: gpay }),
+      ).rejects.toMatchObject({ kind: 'uncertain' }); // no payment link in this answer
+      expect(toolCalls(sent)).toEqual([
+        { name: 'checkout', arguments: { addressId: 'a1', paymentMethod: 'Cash' } },
+        {
+          name: 'checkout',
+          arguments: { addressId: 'a1', paymentMethod: 'UPI', intentApp: 'gpay://upi/' },
+        },
+      ]);
+    });
+
+    it.each([
+      ['a server error', () => json({}, 503)],
+      ['too many requests', () => json({}, 429)],
+      ['an unreadable answer', () => new Response('<html>')],
+      [
+        'an unreadable tool answer',
+        (id: unknown) =>
+          json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'oops' }] } }),
+      ],
+    ])('checkout is sent once, never repeated, after %s', async (_name, answer) => {
+      const sent = stubFetch((body) =>
+        body.method === 'tools/call'
+          ? answer(body.id)
+          : json({ jsonrpc: '2.0', id: body.id ?? null, result: {} }),
+      );
+      await expect(
+        ordering().checkout(TOKEN, { addressId: 'a1', payment: cash }),
+      ).rejects.toMatchObject({ kind: 'uncertain' });
+      expect(toolCalls(sent)).toHaveLength(1);
+    });
+
+    it('reads the ways to pay: usable UPI apps and cash; the UPI page when there are no apps', () => {
+      const cod = { available: true, id: 'cod', displayName: 'Cash' };
+      expect(
+        toPaymentOptions({
+          platforms: {
+            mobile: {
+              methods: [
+                { id: 'gpay://upi/', displayName: 'Google Pay' },
+                { id: 'x', displayName: 'Off', enabled: false },
+              ],
+            },
+            desktop: { methods: [{ id: 'PayWithQR' }] },
+          },
+          cod,
+          swiggyMoney: { available: true, id: 'SwiggyPay' },
+        }),
+      ).toEqual([
+        { id: 'app:gpay://upi/', label: 'Google Pay', kind: 'upi', intentApp: 'gpay://upi/' },
+        { id: 'cash', label: 'Cash on delivery', kind: 'cash' },
+      ]);
+      expect(
+        toPaymentOptions({ platforms: { desktop: { methods: [{ id: 'PayWithQR' }] } } }),
+      ).toEqual([{ id: 'upi', label: 'Any UPI app', kind: 'upi' }]);
+      expect(toPaymentOptions({ cod: { ...cod, available: false } })).toEqual([]);
+    });
+
+    it('reads checkout answers: only an https payment link; several stores', () => {
+      const pending = { orderId: 'o', paasId: 'p', bridgeUrl: 'https://pay.example.test/x' };
+      expect(toCheckoutResult(pending, gpay)).toMatchObject({
+        state: 'awaiting_payment',
+        payUrl: 'https://pay.example.test/x',
+      });
+      expect(() => toCheckoutResult({ ...pending, bridgeUrl: 'javascript:1' }, gpay)).toThrow();
+      expect(
+        toCheckoutResult({ orders: [{ orderId: 'a' }, { error: 'closed' }] }, cash),
+      ).toMatchObject({ orderIds: ['a'], failedCount: 1 });
+    });
+
+    it.each([
+      [{ status: 'success', confirmed: true }, 'paid', true],
+      [{ status: 'PAID', isTerminalSuccess: true }, 'paid', false],
+      [{ status: 'failed', isTerminalFailure: true }, 'failed', false],
+      [{ status: 'cancelled', isTerminalFailure: true }, 'cancelled', false],
+      [{ status: 'refund-initiated', isTerminalFailure: true }, 'cancelled', false],
+      [{ status: 'cart_changed', isTerminalFailure: true }, 'cart_changed', false],
+      [{ status: 'something new' }, 'pending', false],
+    ])('payment answer %j is %s', (data, state, confirmed) => {
+      expect(toPaymentStatus(data)).toEqual({ state, confirmed });
+    });
   });
 
   it('reads fees from the bill breakdown, not the item total', () => {

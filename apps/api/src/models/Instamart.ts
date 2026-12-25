@@ -111,6 +111,16 @@ export interface PreviewChoice {
   count: number;
   unitPriceInr: number;
   totalInr: number;
+  /** Grams of all the packs together. Missing: no weight is known. */
+  totalGrams?: number;
+  /** totalGrams comes from an estimated piece or bunch weight. */
+  approxWeight?: boolean;
+  /** Grams more, or fewer, than needed. */
+  extraGrams?: number;
+  shortGrams?: number;
+  smallVariety?: boolean;
+  /** Set when there is extra of a food that spoils soon. */
+  useWithinDays?: number;
 }
 
 export interface PreviewLine {
@@ -147,6 +157,12 @@ const choiceSchema = new Schema<PreviewChoice>(
     count: { type: Number, required: true },
     unitPriceInr: Number,
     totalInr: Number,
+    totalGrams: Number,
+    approxWeight: Boolean,
+    extraGrams: Number,
+    shortGrams: Number,
+    smallVariety: Boolean,
+    useWithinDays: Number,
   },
   { _id: false },
 );
@@ -177,3 +193,59 @@ export const InstamartPreviewModel = model<InstamartPreviewDocument>(
   'InstamartPreview',
   previewSchema,
 );
+
+/**
+ * - placing: being sent. awaiting_payment: UPI, not paid yet. unknown: the answer was lost, the user must look in Swiggy.
+ * - placed, failed, cancelled, cart_changed: finished.
+ */
+export type InstamartOrderStatus =
+  | 'placing'
+  | 'awaiting_payment'
+  | 'placed'
+  | 'failed'
+  | 'cancelled'
+  | 'cart_changed'
+  | 'unknown';
+
+/** An order placed at Swiggy. Order number, payment reference, amount and status only. Deleted after 30 days. */
+export interface InstamartOrderDocument {
+  userId: Types.ObjectId;
+  previewId: Types.ObjectId;
+  /** Set while the order is open. The unique index allows one open order per user. */
+  active?: boolean;
+  status: InstamartOrderStatus;
+  payment: 'upi' | 'cash';
+  orderIds: string[];
+  /** Swiggy's id of the payment (paasId), to ask if it is paid. */
+  paymentRef?: string;
+  amountInr?: number;
+  /** The user's order numbers just before this one. */
+  beforeOrderIds: string[];
+  note?: string;
+  pollMs?: number;
+  startedAt: Date;
+  sentAt?: Date;
+  payUntil?: Date;
+  holdUntil: Date;
+  expiresAt: Date;
+}
+const orderSchema = new Schema<InstamartOrderDocument>({
+  userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  previewId: { type: Schema.Types.ObjectId, ref: 'InstamartPreview', required: true, index: true },
+  active: Boolean,
+  status: { type: String, required: true },
+  payment: { type: String, required: true },
+  orderIds: { type: [String], default: [] },
+  paymentRef: String,
+  amountInr: Number,
+  beforeOrderIds: { type: [String], default: [] },
+  note: String,
+  pollMs: Number,
+  startedAt: { type: Date, required: true },
+  sentAt: Date,
+  payUntil: Date,
+  holdUntil: { type: Date, required: true },
+  expiresAt: { type: Date, required: true, expires: 0 },
+});
+orderSchema.index({ userId: 1 }, { unique: true, partialFilterExpression: { active: true } });
+export const InstamartOrderModel = model<InstamartOrderDocument>('InstamartOrder', orderSchema);

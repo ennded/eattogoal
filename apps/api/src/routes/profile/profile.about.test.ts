@@ -9,7 +9,6 @@ import { ConsoleSmsProvider } from '../../services/sms/SmsProvider.js';
 import { MockGoalParser } from '../../services/goal/GoalParser.js';
 import { MockGoogleVerifier } from '../../services/google/GoogleVerifier.js';
 import { signAccessToken } from '../auth/jwtUtils.js';
-import { decrypt } from '../../services/encryption.js';
 
 const JWT_SECRET = 'test-jwt-secret-32-characters-long!!';
 // 64-char hex test key (not a real secret)
@@ -59,19 +58,6 @@ async function seedFullProfile(userId: string) {
   });
 }
 
-const allFalseAnswers = {
-  isPregnant: false,
-  isBreastfeeding: false,
-  hasKidneyDisease: false,
-  hasLiverDisease: false,
-  hasDiabetesType1: false,
-  hasDiabetesType2: false,
-  usesInsulin: false,
-  hasHighCholesterol: false,
-  hasPcos: false,
-  hasEatingDisorder: false,
-};
-
 beforeAll(startMongoMemory, 300_000);
 afterEach(clearMongoCollections);
 afterAll(stopMongoMemory);
@@ -108,6 +94,37 @@ describe('PUT /profile/body', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ age: 16, sex: 'female', heightCm: 160, weightKg: 55 });
     expect(res.status).toBe(400);
+  });
+
+  it('accepts "other" as gender', async () => {
+    const app = buildTestApp();
+    const { user, token } = await seedUser('+916610000021');
+    await seedFullProfile(user._id.toString());
+    const res = await request(app)
+      .put('/api/v1/profile/body')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ age: 27, sex: 'other', heightCm: 170, weightKg: 72 });
+    expect(res.status).toBe(200);
+    expect(res.body.sex).toBe('other');
+  });
+
+  it.each([
+    ['a new gender clears a passed health check', '+916610000022', true, 'female', undefined],
+    ['the same gender keeps a passed health check', '+916610000023', true, 'male', true],
+    ['a new gender does not clear "not eligible"', '+916610000024', false, 'female', false],
+  ])('%s', async (_name, phone, before, sex, after) => {
+    const app = buildTestApp();
+    const { user, token } = await seedUser(phone);
+    await seedFullProfile(user._id.toString());
+    await ProfileModel.updateOne({ userId: user._id }, { $set: { healthEligible: before } });
+
+    const res = await request(app)
+      .put('/api/v1/profile/body')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ age: 27, sex, heightCm: 170, weightKg: 72 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.healthEligible).toBe(after);
   });
 
   it('returns 401 without token', async () => {
@@ -200,7 +217,7 @@ describe('PUT /profile/budget', () => {
 // ─── POST /profile/health-check ─────────────────────────────────────────────
 
 describe('POST /profile/health-check', () => {
-  it('returns eligible=true for all-false answers', async () => {
+  it('returns eligible=true when nothing on the list applies', async () => {
     const app = buildTestApp();
     const { user, token } = await seedUser('+916610000008');
     await seedFullProfile(user._id.toString());
@@ -208,14 +225,14 @@ describe('POST /profile/health-check', () => {
     const res = await request(app)
       .post('/api/v1/profile/health-check')
       .set('Authorization', `Bearer ${token}`)
-      .send(allFalseAnswers);
+      .send({ anyApply: false });
 
     expect(res.status).toBe(200);
     expect(res.body.eligible).toBe(true);
     expect(res.body.doctorMessage).toBe(false);
   });
 
-  it('returns eligible=false and doctorMessage=true when PCOS is true', async () => {
+  it('returns eligible=false and doctorMessage=true when something on the list applies', async () => {
     const app = buildTestApp();
     const { user, token } = await seedUser('+916610000009');
     await seedFullProfile(user._id.toString());
@@ -223,14 +240,14 @@ describe('POST /profile/health-check', () => {
     const res = await request(app)
       .post('/api/v1/profile/health-check')
       .set('Authorization', `Bearer ${token}`)
-      .send({ ...allFalseAnswers, hasPcos: true });
+      .send({ anyApply: true });
 
     expect(res.status).toBe(200);
     expect(res.body.eligible).toBe(false);
     expect(res.body.doctorMessage).toBe(true);
   });
 
-  it('stores health answers encrypted — not readable as plain text in DB', async () => {
+  it('saves only the yes/no result, no answers', async () => {
     const app = buildTestApp();
     const { user, token } = await seedUser('+916610000010');
     await seedFullProfile(user._id.toString());
@@ -238,22 +255,22 @@ describe('POST /profile/health-check', () => {
     await request(app)
       .post('/api/v1/profile/health-check')
       .set('Authorization', `Bearer ${token}`)
-      .send(allFalseAnswers);
+      .send({ anyApply: true });
 
     // `select: false` means we must explicitly include the field
     const dbRecord = await ProfileModel.findOne({ userId: user._id }).select('+healthAnswersEncrypted');
-    expect(dbRecord?.healthAnswersEncrypted).toBeDefined();
+    expect(dbRecord?.healthEligible).toBe(false);
+    expect(dbRecord?.healthAnswersEncrypted).toBeUndefined();
+  });
 
-    // The stored value must not contain plain-text field names
-    const stored = dbRecord!.healthAnswersEncrypted!;
-    expect(stored).not.toContain('isPregnant');
-    expect(stored).not.toContain('false');
-
-    // But it must decrypt back to the original answers
-    const plaintext = decrypt(stored, TEST_ENCRYPTION_KEY);
-    const parsed = JSON.parse(plaintext) as Record<string, boolean>;
-    expect(parsed.isPregnant).toBe(false);
-    expect(parsed.hasPcos).toBe(false);
+  it('refuses the name of a condition', async () => {
+    const app = buildTestApp();
+    const { token } = await seedUser('+916610000026');
+    const res = await request(app)
+      .post('/api/v1/profile/health-check')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ anyApply: true, hasPcos: true });
+    expect(res.status).toBe(400);
   });
 
   it('returns 400 for missing fields', async () => {
@@ -262,7 +279,7 @@ describe('POST /profile/health-check', () => {
     const res = await request(app)
       .post('/api/v1/profile/health-check')
       .set('Authorization', `Bearer ${token}`)
-      .send({ isPregnant: false });
+      .send({});
     expect(res.status).toBe(400);
   });
 });
@@ -307,6 +324,21 @@ describe('PUT /profile/consents', () => {
     expect(Number.isFinite(res.body.targets.carbs)).toBe(true);
     // The other add-ons are kept for the planner.
     expect(res.body.addOns).toEqual(['budget', 'quick_meals', 'home_style', 'more_protein']);
+  });
+
+  it('returns 400 when the health check is not answered', async () => {
+    const app = buildTestApp();
+    const { user, token } = await seedUser('+916610000025');
+    await seedFullProfile(user._id.toString());
+    await ProfileModel.updateOne({ userId: user._id }, { $unset: { healthEligible: 1 } });
+
+    const res = await request(app)
+      .put('/api/v1/profile/consents')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ dataProcessing: true });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('HEALTH_CHECK_REQUIRED');
   });
 
   it('returns 403 when user is not eligible', async () => {

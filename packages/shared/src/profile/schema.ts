@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { sexSchema } from '../nutrition/schema.js';
 import { userDietTypeSchema, allergenSchema, regionSchema, recipeStyleSchema } from '../schemas/enums.js';
 
 export const bodySchema = z.object({
   age: z.number().int().min(18, 'Must be at least 18').max(120),
-  sex: z.enum(['male', 'female', 'prefer_not_to_say']),
+  sex: sexSchema,
   heightCm: z.number().min(100).max(250),
   weightKg: z.number().min(20).max(300),
 });

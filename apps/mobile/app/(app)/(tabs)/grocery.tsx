@@ -19,6 +19,7 @@ import { ShopSheet } from '../../../src/components/grocery/ShopSheet';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { describeGroceryError, fetchGroceryList, formatGrams, setPantryAmount } from '../../../src/lib/groceryService';
 import { buildPlan, describePlanError, fetchCurrentPlan, redirectForPlanError, shouldRetry } from '../../../src/lib/planService';
+import { fetchInstamartStatus } from '../../../src/lib/instamartService';
 import { fetchProfile } from '../../../src/lib/profileService';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../../src/theme/tokens';
@@ -50,6 +51,8 @@ export default function GroceryScreen() {
   });
   // Only for the budget line. If it fails, only that line is hidden.
   const profile = useQuery({ queryKey: ['profile', userId], queryFn: fetchProfile, enabled: Boolean(list.data), retry: shouldRetry });
+  // Swiggy cart fill. null: off on the server (INSTAMART_ENABLED). If this fails, the button stays hidden.
+  const instamart = useQuery({ queryKey: ['instamart', userId], queryFn: fetchInstamartStatus, enabled: Boolean(list.data), retry: shouldRetry });
 
   const goToPlan = () => router.navigate('/plan');
   // Loads the plan again, then its list: if the plan is the same one, its list would otherwise stay failed.
@@ -167,8 +170,11 @@ export default function GroceryScreen() {
   const atHome = data.items.filter((line) => line.toBuyGrams <= 0);
   const busy = save.isPending;
 
-  // Room for the main "Fill my Instamart cart" button (build step 8, behind INSTAMART_ENABLED). Not shown yet.
-  const footer = undefined;
+  // The one main button: fill the Swiggy Instamart cart. Hidden when the feature is off or nothing is left to buy.
+  const footer =
+    instamart.data && toBuy.length > 0 ? (
+      <Button title="Fill my Swiggy cart" onPress={() => router.push('/instamart')} disabled={busy} testID="grocery-instamart" />
+    ) : undefined;
 
   return (
     <View style={styles.flex}>

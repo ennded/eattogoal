@@ -1,5 +1,6 @@
 // What this API needs from Swiggy's Instamart MCP server (https://mcp.swiggy.com/builders/docs/).
-// There is deliberately no checkout, payment or order method: this app never places an order.
+// Ordering is refused by the real client unless INSTAMART_CHECKOUT_ENABLED=true. The user pays in their UPI app, on
+// Swiggy's page or in cash: no payment details ever pass through here.
 
 export interface TokenSet {
   accessToken: string;
@@ -76,6 +77,40 @@ export interface UpdateCartResult extends InstamartCart {
   }[];
 }
 
+/** A way to pay that Swiggy offers for the cart right now. */
+export interface PaymentOption {
+  /** Ours: "cash", "upi" (any app, on Swiggy's page) or "app:<Swiggy's id>". */
+  id: string;
+  label: string;
+  kind: 'cash' | 'upi';
+  /** Swiggy's id of the UPI app, sent back exactly as it came. */
+  intentApp?: string;
+}
+
+export type CheckoutResult =
+  | { state: 'placed'; orderIds: string[]; failedCount: number; totalInr: number | null }
+  | {
+      state: 'awaiting_payment';
+      orderId: string;
+      paasId: string;
+      /** Swiggy's payment page. Given to the user, never stored. */
+      payUrl: string;
+      pollMs: number;
+      maxPollMs: number;
+      totalInr: number | null;
+    };
+
+export interface PaymentStatus {
+  state: 'pending' | 'paid' | 'failed' | 'cancelled' | 'cart_changed';
+  /** Swiggy has already placed the order: nothing more to do. */
+  confirmed: boolean;
+}
+
+export interface PaymentRef {
+  orderId: string;
+  paasId: string;
+}
+
 export interface InstamartClient {
   /** Dynamic client registration (RFC 7591). Returns the client id. */
   register(redirectUri: string): Promise<string>;
@@ -108,4 +143,15 @@ export interface InstamartClient {
     accessToken: string,
     params: { items: CartLine[]; addressId: string },
   ): Promise<UpdateCartResult>;
+  getPaymentOptions(accessToken: string): Promise<PaymentOption[]>;
+  /** Ids of the user's latest orders, to find out if an order was made when its answer was lost. */
+  recentOrderIds(accessToken: string): Promise<string[]>;
+  /** Places a REAL order for the current cart. Sent once, never repeated. A lost answer is "uncertain". */
+  checkout(
+    accessToken: string,
+    params: { addressId: string; payment: PaymentOption },
+  ): Promise<CheckoutResult>;
+  checkPayment(accessToken: string, ref: PaymentRef): Promise<PaymentStatus>;
+  /** Closes a UPI order. Safe to repeat for the same order. */
+  confirmOrder(accessToken: string, ref: PaymentRef): Promise<'success' | 'failed' | 'pending'>;
 }

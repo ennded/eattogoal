@@ -42,13 +42,14 @@ export interface AppOptions {
   smsProvider: SmsProvider;
   goalParser: GoalParser;
   googleVerifier: GoogleVerifier;
+  /** Not used for new answers (only a yes/no is saved now). Still needed to read answers saved before that. */
   healthEncryptionKey: string;
   /** NODE_ENV. Only used to decide if the dev-only devOtp may be returned. Missing means never. */
   nodeEnv?: 'development' | 'test' | 'production';
   /** The clock of the plan routes. Only tests pass it. */
   now?: () => Date;
   /** Instamart cart fill. Missing: off (INSTAMART_ENABLED is not true). */
-  instamart?: { client: InstamartClient; tokenKey: string; redirectUri: string; now?: () => Date };
+  instamart?: { client: InstamartClient; tokenKey: string; redirectUri: string; now?: () => Date; checkoutEnabled?: boolean };
 }
 
 /** Hides the values of one-time secrets (OAuth code and state) in a logged URL. */
@@ -61,7 +62,7 @@ export function redactUrl(url: string): string {
 }
 
 export function createApp(opts: AppOptions): Express {
-  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, healthEncryptionKey, nodeEnv, now, instamart } = opts;
+  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, nodeEnv, now, instamart } = opts;
   if (isProduction && instamart?.client instanceof MockInstamartClient) {
     throw new Error('The mock Instamart client cannot be used in production.');
   }
@@ -113,7 +114,7 @@ export function createApp(opts: AppOptions): Express {
   );
   app.use(
     '/api/v1/profile',
-    createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey }),
+    createProfileRouter({ jwtSecret, goalParser }),
   );
   app.use('/api/v1/plans', createPlansRouter({ jwtSecret, now }));
   app.use('/api/v1/pantry', createPantryRouter({ jwtSecret }));

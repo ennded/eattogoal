@@ -20,6 +20,8 @@ const envSchema = z.object({
   INSTAMART_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // "mock" is a fake Swiggy for development and tests. Production refuses it.
   INSTAMART_CLIENT: z.enum(['swiggy', 'mock']).default('mock'),
+  // Lets users place REAL Swiggy orders from the app, after they confirm. Off unless set to "true".
+  INSTAMART_CHECKOUT_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // Encrypts the Swiggy tokens. 64-char hex = 32 bytes. Use: openssl rand -hex 32
   INSTAMART_TOKEN_KEY: z
     .string()

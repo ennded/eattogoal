@@ -19,6 +19,9 @@ export interface MatchFood {
   toBuyGrams: number;
   /** Grams in 1 ml, to compare packs sold by volume. */
   densityGPerMl?: number;
+  /** Estimated grams of one piece or one bunch, for packs sold that way. */
+  gramsPerPiece?: number;
+  gramsPerBunch?: number;
 }
 
 export interface MatchUser {
@@ -35,7 +38,10 @@ const MAX_EXTRA = 0.5;
 /** A choice this much short may be used (as "please check") when nothing covers the need without too much extra. */
 const MAX_SHORT = 0.1;
 
-export type PackUnit = 'g' | 'ml' | 'piece';
+/** A small variety (baby banana, small cauliflower) is taken as this part of a normal piece. An estimate. */
+const SMALL_PIECE_FACTOR = 0.6;
+
+export type PackUnit = 'g' | 'ml' | 'piece' | 'bunch';
 
 const WEIGHT = '(kg|kgs|g|gm|gms|gram|grams|grm)';
 const VOLUME = '(l|ltr|ltrs|litre|litres|liter|liters|ml)';
@@ -76,6 +82,9 @@ export function parsePackSize(text: string): { amount: number; unit: PackUnit } 
     result = { ...base, amount: base.amount * times };
   } else if (pieces) {
     result = { amount: Number(pieces[1]), unit: 'piece' };
+  } else if (/\bbunch(es)?\b/.test(t)) {
+    const bunches = /(\d+) ?bunch/.exec(t);
+    result = { amount: bunches ? Number(bunches[1]) : 1, unit: 'bunch' };
   } else if (/\bdozen\b/.test(t)) {
     const dozens = /(\d+(?:\.\d+)?) ?dozen/.exec(t);
     result = { amount: Math.round((dozens ? Number(dozens[1]) : 1) * 12), unit: 'piece' };
@@ -87,22 +96,31 @@ export function parsePackSize(text: string): { amount: number; unit: PackUnit } 
 }
 
 /**
- * Grams in one pack for this food, and a note when the amount is only a guess. null grams: it cannot be
- * converted (pieces of anything but eggs), so the pack is "please check".
+ * Grams in one pack for this food. `approx`: from an estimated piece or bunch weight. A note means the amount is
+ * not good enough to add by itself. null grams: no weight is known, so the pack is "please check".
  */
 export function packGramsFor(
-  food: Pick<MatchFood, 'category' | 'densityGPerMl'>,
+  food: Pick<MatchFood, 'category' | 'densityGPerMl' | 'gramsPerPiece' | 'gramsPerBunch'>,
   quantityDescription: string,
-): { grams: number | null; note?: string } {
+  small = false,
+): { grams: number | null; approx?: boolean; note?: string } {
   const size = parsePackSize(quantityDescription);
-  const unreadable = `Pack size "${quantityDescription}" is not in grams. Check that it is enough.`;
+  const unreadable = 'Swiggy does not show the weight. Check that it is enough.';
   if (!size) return { grams: null, note: unreadable };
   if (size.unit === 'g') return { grams: size.amount };
   if (size.unit === 'ml') {
     if (food.densityGPerMl) return { grams: mlToGrams(size.amount, food.densityGPerMl) };
-    return { grams: size.amount, note: 'Sold by volume. Check that it is enough.' };
+    return { grams: size.amount, note: 'Sold by volume, so the weight is a guess.' };
+  }
+  if (size.unit === 'bunch') {
+    if (food.gramsPerBunch) return { grams: size.amount * food.gramsPerBunch, approx: true };
+    return { grams: null, note: unreadable };
   }
   if (food.category === 'egg') return { grams: size.amount * GRAMS_PER_EGG };
+  if (food.gramsPerPiece) {
+    const grams = size.amount * food.gramsPerPiece * (small ? SMALL_PIECE_FACTOR : 1);
+    return { grams: Math.round(grams), approx: true };
+  }
   return { grams: null, note: unreadable };
 }
 
@@ -150,6 +168,18 @@ export function extraTypeWords(
     ...TYPE_WORDS.filter((w) => product.split(' ').includes(w) && !ownWords.has(w)),
     ...TYPE_PHRASES.filter((p) => product.includes(p) && !own.includes(p)),
   ];
+}
+
+const SMALL_WORDS = ['small', 'baby', 'mini', 'chhota', 'chota'];
+
+/** Fresh fruit or vegetable in a small size ("Baby Banana"), when our item is not the small kind itself. */
+export function isSmallVariety(
+  food: Pick<MatchFood, 'name' | 'localNames' | 'category'>,
+  productName: string,
+): boolean {
+  if (!FRESH.includes(food.category)) return false;
+  const own = new Set(words([food.name, ...food.localNames].join(' ')));
+  return words(productName).some((w) => SMALL_WORDS.includes(w) && !own.has(w));
 }
 
 // A ready-made or flavoured product of the food ("toor dal khichdi mix") is not the plain raw food.
@@ -278,6 +308,11 @@ interface Choice {
   count: number;
   totalGrams: number;
   totalInr: number;
+  /** The weight is an estimate (sold by the piece or bunch). */
+  approx: boolean;
+  /** The weight is only a guess (volume with no density): never shown as an amount. */
+  guess: boolean;
+  small: boolean;
   /** Product notes ("please check" reasons). Empty: sure. */
   notes: string[];
 }
@@ -341,19 +376,19 @@ export function matchLine(
       }
       if (!(variation.offerPrice > 0)) continue;
       const notes: string[] = [];
-      const pack = packGramsFor(food, variation.quantityDescription);
+      const small = isSmallVariety(food, name);
+      const pack = packGramsFor(food, variation.quantityDescription, small);
       if (pack.note) notes.push(pack.note);
-      const types = extraTypeWords(food, name);
+      // "Baby" on fresh food is only a small size, not a different product.
+      const types = extraTypeWords(food, name).filter((w) => !(small && w === 'baby'));
       if (types.length > 0) {
-        notes.push(
-          `This is a specific type (${types.join(', ')}). Check that it is the kind you want.`,
-        );
+        notes.push(`Different type: ${types.join(', ')}. Is this the kind you want?`);
       } else if (
         words(name).some((w) => PROCESSED_WORDS.includes(w)) &&
         !words(food.name).some((w) => PROCESSED_WORDS.includes(w))
       ) {
         notes.push(
-          'This looks like a ready-made or flavoured product. Check that it is the plain food.',
+          'It may be ready-made or flavoured, not the plain food.',
         );
       }
       const veg = vegKind(variation.vegClassifier);
@@ -364,7 +399,7 @@ export function matchLine(
         notes.push('Swiggy does not say if this is veg. Check the pack.');
       }
       if (user.allergens.length > 0 && !FRESH.includes(food.category)) {
-        notes.push('Packaged food: check the ingredients for your allergies.');
+        notes.push('Check the ingredients for your allergies.');
       }
 
       const packGrams = pack.grams ?? 0;
@@ -381,6 +416,9 @@ export function matchLine(
           count,
           totalGrams: packGrams * count,
           totalInr: Math.round(count * variation.offerPrice * 100) / 100,
+          approx: pack.approx ?? false,
+          guess: pack.note !== undefined,
+          small,
           notes,
         });
       }
@@ -388,8 +426,13 @@ export function matchLine(
   }
 
   const sure = choices.filter((c) => c.notes.length === 0);
-  // Sure products first (a plain match beats a typed or unclear one), each through the size rules in order.
+  const normal = sure.filter((c) => !c.small);
+  // Sure products first, normal size before small ones (a plain match beats a typed or unclear one), each through
+  // the size rules in order.
   const best =
+    pickByRules(normal, need, 1) ??
+    pickByRules(normal, need, 2) ??
+    pickByRules(normal, need, 3) ??
     pickByRules(sure, need, 1) ??
     pickByRules(sure, need, 2) ??
     pickByRules(sure, need, 3) ??
@@ -410,12 +453,7 @@ export function matchLine(
     return { ...line, status: 'not_available', notes };
   }
 
-  const notes = [...best.notes];
-  if (best.packGrams > 0 && best.totalGrams < need) {
-    notes.push(
-      `Short by ${Math.round(need - best.totalGrams)} g (${Math.round(best.totalGrams)} g of ${need} g).`,
-    );
-  }
+  const amount = amountOf(best, need);
   const choice: PreviewChoice = {
     productId: best.product.productId,
     spinId: best.variation.spinId,
@@ -427,8 +465,28 @@ export function matchLine(
     count: best.count,
     unitPriceInr: best.variation.offerPrice,
     totalInr: best.totalInr,
+    ...amount,
+    smallVariety: best.small,
   };
-  return { ...line, status: notes.length === 0 ? 'matched' : 'check', choice, notes };
+  const sureEnough = best.notes.length === 0 && amount.shortGrams === undefined;
+  return { ...line, status: sureEnough ? 'matched' : 'check', choice, notes: best.notes };
+}
+
+/** What the user gets against what they need. Estimated weights are rounded to 10 g, so they do not look exact. */
+function amountOf(
+  best: Choice,
+  need: number,
+): Pick<PreviewChoice, 'totalGrams' | 'approxWeight' | 'extraGrams' | 'shortGrams'> {
+  if (best.packGrams === 0 || best.guess) return { approxWeight: false };
+  const round = (g: number) => (best.approx ? Math.round(g / 10) * 10 : Math.round(g));
+  const extra = round(best.totalGrams - need);
+  return {
+    totalGrams: round(best.totalGrams),
+    approxWeight: best.approx,
+    ...(extra > 0 ? { extraGrams: extra } : {}),
+    // Never rounded away: even a small shortage is said.
+    ...(best.totalGrams < need ? { shortGrams: Math.max(1, round(need - best.totalGrams)) } : {}),
+  };
 }
 
 /**

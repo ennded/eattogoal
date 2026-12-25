@@ -6,6 +6,7 @@ jest.mock('react-native-reanimated', () => jest.requireActual('./reanimatedStand
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(async () => undefined),
   notificationAsync: jest.fn(async () => undefined),
+  selectionAsync: jest.fn(async () => undefined),
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
 }));
@@ -40,9 +41,16 @@ jest.mock('lucide-react-native', () => {
     Icon.displayName = name;
     return Icon;
   };
-  const names = ['Armchair', 'Footprints', 'Activity', 'ArrowLeft', 'Lock', 'CheckCircle2', 'Ban', 'Check', 'Clock', 'Dumbbell', 'Egg', 'IndianRupee', 'Info', 'Salad', 'TrendingDown', 'TrendingUp', 'UtensilsCrossed', 'Leaf', 'Sprout', 'Stethoscope', 'RefreshCw', 'Minus', 'Plus', 'CalendarDays', 'ShoppingBasket', 'User', 'Coffee', 'Soup', 'Cookie', 'Moon', 'WifiOff', 'CircleAlert', 'ArrowLeftRight', 'X', 'House', 'Search', 'ExternalLink', 'CircleCheck', 'SearchX', 'Target', 'ChevronRight'];
+  const names = ['Armchair', 'Footprints', 'Activity', 'ArrowLeft', 'Lock', 'CheckCircle2', 'Ban', 'Check', 'Clock', 'Dumbbell', 'Egg', 'IndianRupee', 'Info', 'Salad', 'TrendingDown', 'TrendingUp', 'UtensilsCrossed', 'Leaf', 'Sprout', 'Stethoscope', 'RefreshCw', 'Minus', 'Plus', 'CalendarDays', 'ShoppingBasket', 'User', 'Coffee', 'Soup', 'Cookie', 'Moon', 'WifiOff', 'CircleAlert', 'ArrowLeftRight', 'X', 'House', 'Search', 'ExternalLink', 'CircleCheck', 'SearchX', 'Target', 'ChevronRight', 'ShoppingCart', 'MapPin', 'Unlink', 'TriangleAlert', 'PackageX', 'Receipt', 'Plug', 'BadgeCheck', 'Banknote', 'Smartphone'];
   return Object.fromEntries(names.map((name) => [name, icon(name)]));
 });
+
+// The in-app browser for the Swiggy login. Tests set what it returns.
+jest.mock('expo-web-browser', () => ({
+  openAuthSessionAsync: jest.fn(async () => ({ type: 'cancel' })),
+  dismissAuthSession: jest.fn(),
+  WebBrowserResultType: { CANCEL: 'cancel', DISMISS: 'dismiss', OPENED: 'opened', LOCKED: 'locked' },
+}));
 
 // SafeAreaView renders nothing in Jest until the native side reports the insets; use the library's mock.
 jest.mock('react-native-safe-area-context', () =>

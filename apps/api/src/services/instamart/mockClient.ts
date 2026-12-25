@@ -2,28 +2,33 @@ import { createHash, randomBytes } from 'node:crypto';
 import { InstamartError } from './errors.js';
 import type {
   CartLine,
+  CheckoutResult,
   InstamartAddress,
   InstamartCart,
   InstamartCartItem,
   InstamartClient,
   InstamartProduct,
+  PaymentOption,
+  PaymentRef,
+  PaymentStatus,
   TokenSet,
   UpdateCartResult,
 } from './types.js';
 
 type Call = { name: string; args: Record<string, unknown> };
-type Failure = 'auth' | 'reconnect' | 'unavailable' | 'rejected';
+type Failure = 'auth' | 'reconnect' | 'unavailable' | 'uncertain' | 'rejected';
 
 interface Account {
   addresses: InstamartAddress[];
   cart: InstamartCartItem[];
+  orders: string[];
 }
 
 const challengeOf = (verifier: string) => createHash('sha256').update(verifier).digest('base64url');
 
 /**
  * A fake Swiggy for development and tests. Mock data only. Records every call, so tests can check what
- * was sent (for example that only search words reach Swiggy, and that no order is ever placed).
+ * was sent (for example that only search words reach Swiggy). Its orders are never real.
  * It refuses to be created when NODE_ENV is production.
  */
 export class MockInstamartClient implements InstamartClient {
@@ -68,6 +73,7 @@ export class MockInstamartClient implements InstamartClient {
       account = {
         addresses: [{ id: 'addr-home', addressLine: '12 Mock Street, Pune', addressTag: 'Home' }],
         cart: [],
+        orders: [],
       };
       this.accounts.set(name, account);
     }
@@ -281,5 +287,74 @@ export class MockInstamartClient implements InstamartClient {
     // update_cart REPLACES the whole cart.
     account.cart = next;
     return { ...this.cartOf(next), removedOutOfStockItems: removed, reducedQuantityItems: reduced };
+  }
+
+  /** What the cart can be paid with. */
+  payments: PaymentOption[] = [
+    { id: 'app:gpay://upi/', label: 'Google Pay', kind: 'upi', intentApp: 'gpay://upi/' },
+    { id: 'cash', label: 'Cash on delivery', kind: 'cash' },
+  ];
+  /** Answers of the next payment checks, in order. The last one repeats. */
+  paymentStatuses: PaymentStatus[] = [{ state: 'paid', confirmed: true }];
+  confirmResult: 'success' | 'failed' | 'pending' = 'success';
+  /** The order is made, but its answer is lost. */
+  loseCheckoutAnswer = false;
+  private orderCount = 0;
+
+  async getPaymentOptions(accessToken: string): Promise<PaymentOption[]> {
+    this.calls.push({ name: 'get_payment_options', args: {} });
+    this.accountFor(accessToken);
+    this.maybeFail('get_payment_options');
+    return this.payments;
+  }
+
+  async recentOrderIds(accessToken: string): Promise<string[]> {
+    this.calls.push({ name: 'get_orders', args: {} });
+    this.maybeFail('get_orders');
+    return [...this.accountFor(accessToken).orders];
+  }
+
+  async checkout(
+    accessToken: string,
+    { addressId, payment }: { addressId: string; payment: PaymentOption },
+  ): Promise<CheckoutResult> {
+    this.calls.push({ name: 'checkout', args: { addressId, payment: payment.id } });
+    const account = this.accountFor(accessToken);
+    this.maybeFail('checkout');
+    const orderId = `mock-order-${++this.orderCount}`;
+    const totalInr = this.cartOf(account.cart).toPayInr;
+    account.orders.unshift(orderId);
+    if (payment.kind === 'cash') account.cart = [];
+    if (this.loseCheckoutAnswer) throw new InstamartError('uncertain', 'Mock: answer lost');
+    if (payment.kind === 'cash')
+      return { state: 'placed', orderIds: [orderId], failedCount: 0, totalInr };
+    return {
+      state: 'awaiting_payment',
+      orderId,
+      paasId: `mock-paas-${this.orderCount}`,
+      payUrl: `https://mock.swiggy.test/pay/${this.orderCount}`,
+      pollMs: 3000,
+      maxPollMs: 300_000,
+      totalInr,
+    };
+  }
+
+  async checkPayment(accessToken: string, ref: PaymentRef): Promise<PaymentStatus> {
+    this.calls.push({ name: 'check_payment_status', args: { ...ref } });
+    this.accountFor(accessToken);
+    this.maybeFail('check_payment_status');
+    return this.paymentStatuses.length > 1
+      ? this.paymentStatuses.shift()!
+      : this.paymentStatuses[0]!;
+  }
+
+  async confirmOrder(
+    accessToken: string,
+    ref: PaymentRef,
+  ): Promise<'success' | 'failed' | 'pending'> {
+    this.calls.push({ name: 'confirm_order', args: { ...ref } });
+    this.accountFor(accessToken);
+    this.maybeFail('confirm_order');
+    return this.confirmResult;
   }
 }

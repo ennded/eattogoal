@@ -431,6 +431,14 @@ describe('PATCH /admin/foods/:id', () => {
     expect((await patchFood(foodId, { densityGPerMl: 0 })).status).toBe(400);
   });
 
+  it('saves the estimated piece and bunch weights', async () => {
+    const recipe = await seedOneDraftRecipe();
+    const foodId = recipe.ingredients[0]!.foodId.toString();
+    const saved = await patchFood(foodId, { gramsPerPiece: 110, gramsPerBunch: 240 });
+    expect(saved.body).toMatchObject({ gramsPerPiece: 110, gramsPerBunch: 240 });
+    expect((await patchFood(foodId, { gramsPerPiece: 0 })).status).toBe(400);
+  });
+
   it('recalculates the recipes that use the food, and keeps their status and raw grams', async () => {
     const recipe = await seedOneDraftRecipe();
     await RecipeModel.updateOne({ _id: recipe._id }, { status: 'approved' });

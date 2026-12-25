@@ -13,6 +13,7 @@ import {
   InstamartPreviewModel,
   InstamartRegistrationModel,
 } from '../../models/Instamart.js';
+import { GroceryItemModel } from '../../models/GroceryItem.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
 import { PantryModel } from '../../models/Pantry.js';
 import { ProfileModel } from '../../models/Profile.js';
@@ -300,6 +301,8 @@ describe('connect', () => {
     expect((await user.call('get', '/status')).body).toEqual({
       connected: false,
       connectedAt: null,
+      checkoutEnabled: false,
+      activeOrderId: null,
     });
 
     const done = await user.call('post', '/connect/complete', { code: completeCode });
@@ -574,6 +577,27 @@ describe('preview', () => {
     );
     const sent = JSON.stringify(mock.calls);
     expect(sent).not.toMatch(/secret-condition|81|veg"|weight/);
+  });
+
+  it('food sold by the piece uses its saved weight, and extra fresh food gets a "use within" tip', async () => {
+    const user = await newUser();
+    await user.connect();
+    const tomatoId = new Types.ObjectId(foods['Tomato']);
+    await FoodModel.collection.updateOne({ _id: tomatoId }, { $set: { gramsPerPiece: 80, category: 'vegetable' } });
+    const { insertedId } = await GroceryItemModel.collection.insertOne({
+      name: 'Tomato pack', foodIds: [tomatoId], packSizes: [{ label: '500g', grams: 500 }], shelfLifeDays: 5, pricePer100g: 4, priceSource: 'mock',
+    } as never);
+    mock.catalog.set('tomato', [product('Tomato', { quantityDescription: '6 Pieces', offerPrice: 30 })]);
+    try {
+      const preview = await user.preview(await user.approvedPlan({ Tomato: 300 }));
+      expect(preview.lines[0]).toMatchObject({
+        status: 'matched',
+        choice: { count: 1, totalGrams: 480, extraGrams: 180, approxWeight: true, useWithinDays: 5 },
+      });
+    } finally {
+      await FoodModel.collection.updateOne({ _id: tomatoId }, { $unset: { gramsPerPiece: 1 } });
+      await GroceryItemModel.collection.deleteOne({ _id: insertedId });
+    }
   });
 
   it('pantry stock is not bought; out of stock and not found are shown', async () => {

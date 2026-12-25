@@ -43,9 +43,10 @@ if (env.NODE_ENV === 'production') {
 const instamart =
   env.INSTAMART_ENABLED && env.INSTAMART_TOKEN_KEY && env.SWIGGY_REDIRECT_URI
     ? {
-        client: env.INSTAMART_CLIENT === 'swiggy' ? new SwiggyInstamartClient(env.SWIGGY_BASE_URL) : new MockInstamartClient(),
+        client: env.INSTAMART_CLIENT === 'swiggy' ? new SwiggyInstamartClient(env.SWIGGY_BASE_URL, env.INSTAMART_CHECKOUT_ENABLED) : new MockInstamartClient(),
         tokenKey: env.INSTAMART_TOKEN_KEY,
         redirectUri: env.SWIGGY_REDIRECT_URI,
+        checkoutEnabled: env.INSTAMART_CHECKOUT_ENABLED,
       }
     : undefined;
 

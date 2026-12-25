@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FoodInput } from '@eat2goal/shared';
-import { createFood, deleteFood, fetchAdminFoods } from '../lib/adminApi';
+import type { FoodInput, FoodUpdate } from '@eat2goal/shared';
+import { createFood, deleteFood, fetchAdminFoods, updateFood } from '../lib/adminApi';
 import { FoodForm } from '../components/FoodForm';
+import { PieceWeights } from '../components/PieceWeights';
 
 export function AdminFoodsPage() {
   const [search, setSearch] = useState('');
@@ -20,6 +21,11 @@ export function AdminFoodsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteFood(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'foods'] }),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, update }: { id: string; update: FoodUpdate }) => updateFood(id, update),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'foods'] }),
   });
 
@@ -51,6 +57,12 @@ export function AdminFoodsPage() {
           <p className="text-sm text-danger">Could not load foods.</p>
         ) : null}
 
+        {updateMutation.isError ? (
+          <p role="alert" className="text-sm text-danger">
+            Could not save the weight.
+          </p>
+        ) : null}
+
         <table className="w-full border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-line text-ink-soft">
@@ -58,6 +70,7 @@ export function AdminFoodsPage() {
               <th className="py-2">Category</th>
               <th className="py-2">Diet</th>
               <th className="py-2">kcal/100g</th>
+              <th className="py-2">About grams per</th>
               <th className="py-2">Verified</th>
               <th className="py-2"></th>
             </tr>
@@ -69,6 +82,13 @@ export function AdminFoodsPage() {
                 <td className="py-2 text-ink-soft">{food.category}</td>
                 <td className="py-2 text-ink-soft capitalize">{food.dietType}</td>
                 <td className="py-2 text-ink">{food.per100g.kcal}</td>
+                <td className="py-2">
+                  <PieceWeights
+                    food={food}
+                    onSave={(update) => updateMutation.mutate({ id: food.id, update })}
+                    isSaving={updateMutation.isPending}
+                  />
+                </td>
                 <td className="py-2">{food.verified ? 'Yes' : 'No'}</td>
                 <td className="py-2 text-right">
                   <button

@@ -42,6 +42,7 @@ async function rawRequest(
   method: string,
   body: unknown,
   accessToken: string | null,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
 ): Promise<RawResponse> {
   const url = `${getApiBaseUrl()}${API_BASE_PATH}${path}`;
   const controller = new AbortController();
@@ -50,7 +51,7 @@ async function rawRequest(
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, REQUEST_TIMEOUT_MS);
+  }, timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -70,7 +71,7 @@ async function rawRequest(
   } catch {
     if (timedOut) {
       throw new NetworkError(
-        `The server did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds. Please try again.`,
+        `The server did not answer within ${timeoutMs / 1000} seconds. Please try again.`,
       );
     }
     throw new NetworkError('Cannot reach the server. Check your connection and try again.');
@@ -149,6 +150,8 @@ export interface RequestOptions {
   body?: unknown | (() => unknown | Promise<unknown>);
   /** Default true: attach the access token, and on a 401 refresh once and retry. */
   auth?: boolean;
+  /** Default REQUEST_TIMEOUT_MS. Longer for calls that wait for Swiggy. */
+  timeoutMs?: number;
 }
 
 async function resolveBody(body: RequestOptions['body']): Promise<unknown> {
@@ -165,13 +168,13 @@ export async function apiRequest<T>(
   const method = options.method ?? 'GET';
 
   const tokenUsed = auth ? useAuthStore.getState().accessToken : null;
-  let res = await rawRequest(path, method, await resolveBody(options.body), tokenUsed);
+  let res = await rawRequest(path, method, await resolveBody(options.body), tokenUsed, options.timeoutMs);
 
   if (res.status === 401 && auth) {
     // If another request already refreshed while this one was in flight, just use the new token.
     const current = useAuthStore.getState().accessToken;
     const fresh = current && current !== tokenUsed ? current : await refreshAccessToken();
-    res = await rawRequest(path, method, await resolveBody(options.body), fresh);
+    res = await rawRequest(path, method, await resolveBody(options.body), fresh, options.timeoutMs);
   }
 
   if (!res.ok) throw toApiError(res);

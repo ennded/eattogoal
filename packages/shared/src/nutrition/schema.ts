@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dietTypeSchema, allergenSchema, mealTypeSchema } from '../schemas/enums.js';
 
-export const sexSchema = z.enum(['male', 'female', 'prefer_not_to_say']);
+export const sexSchema = z.enum(['male', 'female', 'other', 'prefer_not_to_say']);
 export type Sex = z.infer<typeof sexSchema>;
 
 export const activityLevelSchema = z.enum(['sitting', 'light', 'active', 'very_active']);

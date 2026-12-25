@@ -51,6 +51,7 @@ export interface IProfile extends Document {
   treatMealsPerWeek?: number;
   // Health check (step 5)
   healthEligible?: boolean;
+  /** Old answers, saved before the health check became one yes/no. Never written now. */
   healthAnswersEncrypted?: string;
   // Consents (step 6)
   dataProcessingConsent?: boolean;

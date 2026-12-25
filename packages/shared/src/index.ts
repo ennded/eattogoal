@@ -231,8 +231,8 @@ export type {
   AboutYou,
 } from './profile/schema.js';
 
-export { healthCheckSchema, isEligible } from './profile/healthCheck.js';
-export type { HealthCheck } from './profile/healthCheck.js';
+export { healthCheckSchema, healthConditionsFor, isEligible } from './profile/healthCheck.js';
+export type { HealthCheck, HealthCondition } from './profile/healthCheck.js';
 
 export * from './planner/index.js';
 

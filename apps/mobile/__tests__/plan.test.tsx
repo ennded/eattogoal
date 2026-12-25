@@ -8,7 +8,8 @@ import { errorBody, jsonResponse, testUser } from '../test-utils/helpers';
 import { PLAN_ID, planBody, targetsBody } from '../test-utils/planBody';
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+const mockNavigate = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, navigate: mockNavigate }) }));
 
 type Answer = () => unknown;
 const noPlan: Answer = () => jsonResponse(404, errorBody('NO_PLAN', 'You have no plan yet'));
@@ -153,6 +154,22 @@ describe('Plan: draft', () => {
 });
 
 describe('Plan: approved', () => {
+  it('"See grocery list" is the next step and opens the Grocery tab', async () => {
+    setApi({ current: () => jsonResponse(200, planBody({ status: 'approved', approvedAt: '2026-12-07T06:00:00.000Z' })) });
+    await renderPlan();
+
+    await fireEvent.press(await screen.findByText('See grocery list'));
+    expect(mockNavigate).toHaveBeenCalledWith('/grocery');
+  });
+
+  it('a draft has no grocery button', async () => {
+    setApi({ current: () => jsonResponse(200, planBody()) });
+    await renderPlan();
+
+    expect(await screen.findByText('Approve plan')).toBeTruthy();
+    expect(screen.queryByTestId('plan-grocery')).toBeNull();
+  });
+
   it('shows the badge and no Approve button', async () => {
     setApi({ current: () => jsonResponse(200, planBody({ status: 'approved', approvedAt: '2026-12-07T06:00:00.000Z' })) });
     await renderPlan();

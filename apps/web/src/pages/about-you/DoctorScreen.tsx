@@ -41,8 +41,8 @@ export function DoctorScreen() {
           <div className="flex items-start gap-3">
             <RefreshCw size={22} className="shrink-0 text-primary" aria-hidden="true" />
             <span className="text-sm leading-[1.45] text-ink">
-              Your answers have been saved securely. If your situation changes, you can re-take the
-              health check from your Profile page.
+              We saved only your yes or no, not which condition. If your situation changes, you can
+              re-take the health check from your Profile page.
             </span>
           </div>
         </div>

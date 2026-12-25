@@ -17,6 +17,12 @@ const fillSchema = z.object({
   /** The second yes: the cart already had items, and filling replaces them. */
   replaceCart: z.boolean().default(false),
 });
+const orderSchema = z.object({
+  /** The user saw this bill and chose how to pay. */
+  confirm: z.literal(true),
+  billId: z.string().regex(/^[0-9a-f]{64}$/),
+  paymentId: z.string().min(1).max(200),
+});
 
 type Handler = (req: Request, res: Response) => Promise<void>;
 const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => {
@@ -117,6 +123,39 @@ export function createInstamartRouter({
     handle(async (req, res) => {
       const { include, replaceCart } = parseBody(fillSchema, req.body);
       res.json(await service.fill(req.user!.sub, String(req.params.id), { include, replaceCart }));
+    }),
+  );
+
+  // Ordering. All three answer 404 CHECKOUT_DISABLED while INSTAMART_CHECKOUT_ENABLED is not true.
+  router.get(
+    '/cart-previews/:id/bill',
+    auth,
+    handle(async (req, res) => {
+      res.json(await service.checkout.review(req.user!.sub, String(req.params.id)));
+    }),
+  );
+
+  router.post(
+    '/cart-previews/:id/order',
+    auth,
+    handle(async (req, res) => {
+      const { billId, paymentId } = parseBody(orderSchema, req.body);
+      res
+        .status(201)
+        .json(
+          await service.checkout.placeOrder(req.user!.sub, String(req.params.id), {
+            billId,
+            paymentId,
+          }),
+        );
+    }),
+  );
+
+  router.get(
+    '/orders/:id',
+    auth,
+    handle(async (req, res) => {
+      res.json(await service.checkout.order(req.user!.sub, String(req.params.id)));
     }),
   );
 

@@ -2,20 +2,34 @@ import { createHash } from 'node:crypto';
 import { InstamartError } from './errors.js';
 import type {
   CartLine,
+  CheckoutResult,
   InstamartAddress,
   InstamartCart,
   InstamartCartItem,
   InstamartClient,
   InstamartProduct,
+  PaymentOption,
+  PaymentRef,
+  PaymentStatus,
   TokenSet,
   UpdateCartResult,
 } from './types.js';
 
-// The only Instamart tools this app may call. checkout, confirm_order and every payment tool are left out on
-// purpose: the user always pays in the Swiggy app, so a call to them fails here before it leaves the server.
+// The only Instamart tools this app may call. Any other tool fails here before it leaves the server.
 const ALLOWED_TOOLS = new Set(['get_addresses', 'search_products', 'get_cart', 'update_cart']);
+// Ordering tools. Refused unless this client was made with checkoutEnabled (INSTAMART_CHECKOUT_ENABLED=true).
+const ORDER_TOOLS = new Set([
+  'get_payment_options',
+  'get_orders',
+  'checkout',
+  'check_payment_status',
+  'confirm_order',
+]);
 
 const REQUEST_TIMEOUT_MS = 15_000;
+// Swiggy holds a payment check open for about 19 s, and an order may take a while.
+const ORDER_TIMEOUT_MS = 40_000;
+const PAYMENT_CHECK_TIMEOUT_MS = 25_000;
 // Swiggy's advice: 500 ms, doubling, with jitter. 4 tries in all, at most 30 s for a user-facing call.
 const RETRY_DELAYS_MS = [500, 1000, 2000];
 const MAX_RETRY_AFTER_S = 30;
@@ -109,6 +123,68 @@ function toProduct(raw: Json): InstamartProduct {
   };
 }
 
+/** The ways to pay that can work on a phone: UPI apps (or Swiggy's UPI page) and cash. Swiggy Money is left out. */
+export function toPaymentOptions(data: Json): PaymentOption[] {
+  const platforms = (data.platforms ?? {}) as { mobile?: Json; desktop?: Json };
+  const usable = (methods: unknown) => arr(methods).filter((m) => m.enabled !== false && str(m.id));
+  const options: PaymentOption[] = usable(platforms.mobile?.methods).map((m) => ({
+    id: `app:${str(m.id)}`,
+    label: str(m.displayName) || 'UPI app',
+    kind: 'upi',
+    intentApp: str(m.id),
+  }));
+  if (options.length === 0 && usable(platforms.desktop?.methods).length > 0)
+    options.push({ id: 'upi', label: 'Any UPI app', kind: 'upi' });
+  const cod = (data.cod ?? {}) as Json;
+  if (cod.available === true) options.push({ id: 'cash', label: 'Cash on delivery', kind: 'cash' });
+  return options;
+}
+
+/** Swiggy's answer to checkout. Anything unclear is "uncertain", because an order may exist. */
+export function toCheckoutResult(data: Json, payment: PaymentOption): CheckoutResult {
+  const totalInr = numOrNull(data.cartTotal);
+  if (payment.kind === 'upi') {
+    const payUrl = str(data.bridgeUrl);
+    if (!str(data.paasId) || !str(data.orderId) || !payUrl.startsWith('https://'))
+      throw new InstamartError('uncertain', 'Swiggy sent no payment link');
+    return {
+      state: 'awaiting_payment',
+      orderId: str(data.orderId),
+      paasId: str(data.paasId),
+      payUrl,
+      pollMs: num(data.pollingIntervalInMs),
+      maxPollMs: num(data.maxTimeToPollForInMs),
+      totalInr,
+    };
+  }
+  const many = arr(data.orders);
+  const placed = many.filter((o) => str(o.orderId) && !o.error).map((o) => str(o.orderId));
+  const orderIds = many.length > 0 ? placed : [str(data.orderId)].filter(Boolean);
+  if (orderIds.length === 0 || /fail|cancel|pending_payment/i.test(str(data.status)))
+    throw new InstamartError('uncertain', 'Swiggy sent no order number');
+  return {
+    state: 'placed',
+    orderIds,
+    failedCount: many.length > 0 ? many.length - placed.length : 0,
+    totalInr,
+  };
+}
+
+export function toPaymentStatus(data: Json): PaymentStatus {
+  const status = str(data.status).toLowerCase().replace(/_/g, '-');
+  const state =
+    status === 'cart-changed'
+      ? 'cart_changed'
+      : status === 'cancelled' || status === 'refund-initiated'
+        ? 'cancelled'
+        : data.isTerminalSuccess === true || status === 'success' || status === 'paid'
+          ? 'paid'
+          : data.isTerminalFailure === true || status === 'failed'
+            ? 'failed'
+            : 'pending';
+  return { state, confirmed: state === 'paid' && data.confirmed === true };
+}
+
 /** A JSON-RPC answer: plain JSON, or the last "data:" line of an event stream. null when it cannot be read. */
 export function parseRpcBody(text: string): Json | null {
   const trimmed = text.trim();
@@ -132,18 +208,25 @@ export function parseRpcBody(text: string): Json | null {
 export class SwiggyInstamartClient implements InstamartClient {
   private readonly initialized = new Set<string>();
 
-  constructor(private readonly baseUrl: string) {}
+  constructor(
+    private readonly baseUrl: string,
+    private readonly checkoutEnabled = false,
+  ) {}
 
   private url(path: string) {
     return new URL(path, this.baseUrl).toString();
   }
 
   /** One HTTP call with a time limit. Network failures and time-outs become "unavailable". */
-  private async send(path: string, init: RequestInit): Promise<Response> {
+  private async send(
+    path: string,
+    init: RequestInit,
+    timeoutMs = REQUEST_TIMEOUT_MS,
+  ): Promise<Response> {
     try {
       return await fetch(this.url(path), {
         ...init,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       throw new InstamartError('unavailable', 'Swiggy could not be reached');
@@ -275,11 +358,12 @@ export class SwiggyInstamartClient implements InstamartClient {
     method: string,
     params: Json,
     notification = false,
+    timeoutMs?: number,
   ): Promise<Json> {
     const message = notification
       ? { jsonrpc: '2.0', method, params }
       : { jsonrpc: '2.0', id: Date.now(), method, params };
-    const response = await this.send('/im', {
+    const request = {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -287,7 +371,8 @@ export class SwiggyInstamartClient implements InstamartClient {
         Accept: 'application/json, text/event-stream',
       },
       body: JSON.stringify(message),
-    });
+    };
+    const response = await this.send('/im', request, timeoutMs);
     if (response.status === 401)
       throw new InstamartError('auth', 'Swiggy refused the access token');
     if (response.status === 419)
@@ -333,21 +418,36 @@ export class SwiggyInstamartClient implements InstamartClient {
   }
 
   /**
-   * Calls one Instamart tool and returns its `data`. These tools are reads or absolute cart updates, which
-   * Swiggy says are safe to retry: so time-outs, 5xx and 429 are tried again with back-off.
+   * Calls one Instamart tool and returns its `data`. Reads, absolute cart updates and confirm_order are safe to
+   * retry, Swiggy says: so time-outs, 5xx and 429 are tried again with back-off. `once` is for the others.
    */
-  private async tool(accessToken: string, name: string, args: Json): Promise<Json> {
-    if (!ALLOWED_TOOLS.has(name)) throw new Error(`The Instamart tool "${name}" is not allowed`);
+  private async tool(
+    accessToken: string,
+    name: string,
+    args: Json,
+    { once = false, timeoutMs }: { once?: boolean; timeoutMs?: number } = {},
+  ): Promise<Json> {
+    const allowed = ALLOWED_TOOLS.has(name) || (this.checkoutEnabled && ORDER_TOOLS.has(name));
+    if (!allowed) throw new Error(`The Instamart tool "${name}" is not allowed`);
     for (let attempt = 0; ; attempt++) {
       try {
         await this.ensureInitialized(accessToken);
-        const result = await this.rpc(accessToken, 'tools/call', { name, arguments: args });
+        const result = await this.rpc(
+          accessToken,
+          'tools/call',
+          { name, arguments: args },
+          false,
+          timeoutMs,
+        );
         const content = arr(result.content).find((c) => c.type === 'text');
         const payload =
           (result.structuredContent as Json | undefined) ??
           (content ? parseRpcBody(str(content.text)) : {});
         if (!payload)
-          throw new InstamartError('rejected', `${name} sent an answer we could not read`);
+          throw new InstamartError(
+            once ? 'uncertain' : 'rejected',
+            `${name} sent an answer we could not read`,
+          );
         if (result.isError === true || payload.success === false) {
           const error = (payload.error ?? {}) as Json;
           // The message is Swiggy's own short text (for example "Item out of stock"). It never holds tokens.
@@ -359,7 +459,7 @@ export class SwiggyInstamartClient implements InstamartClient {
         return ((payload.data ?? payload) as Json) ?? {};
       } catch (err) {
         const retryable = err instanceof InstamartError && err.kind === 'unavailable';
-        if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw err;
+        if (once || !retryable || attempt >= RETRY_DELAYS_MS.length) throw err;
         const retryAfterS = (err as { retryAfterS?: number }).retryAfterS;
         await sleep(retryAfterS ? retryAfterS * 1000 : jitter(RETRY_DELAYS_MS[attempt]!));
       }
@@ -407,5 +507,63 @@ export class SwiggyInstamartClient implements InstamartClient {
         reason: r.reason ? str(r.reason) : undefined,
       })),
     };
+  }
+
+  async getPaymentOptions(accessToken: string): Promise<PaymentOption[]> {
+    return toPaymentOptions(await this.tool(accessToken, 'get_payment_options', {}));
+  }
+
+  async recentOrderIds(accessToken: string): Promise<string[]> {
+    const data = await this.tool(accessToken, 'get_orders', { count: 20 });
+    return arr(data.orders)
+      .map((o) => str(o.orderId))
+      .filter(Boolean);
+  }
+
+  async checkout(
+    accessToken: string,
+    { addressId, payment }: { addressId: string; payment: PaymentOption },
+  ): Promise<CheckoutResult> {
+    // The handshake first: if it fails, no order was sent, so it is an ordinary "unavailable".
+    if (this.checkoutEnabled) await this.ensureInitialized(accessToken);
+    const args: Json =
+      payment.kind === 'cash'
+        ? { addressId, paymentMethod: 'Cash' }
+        : payment.intentApp
+          ? { addressId, paymentMethod: 'UPI', intentApp: payment.intentApp }
+          : { addressId, paymentMethod: 'UPI', generateUPIQR: true };
+    try {
+      const data = await this.tool(accessToken, 'checkout', args, {
+        once: true,
+        timeoutMs: ORDER_TIMEOUT_MS,
+      });
+      return toCheckoutResult(data, payment);
+    } catch (err) {
+      if (err instanceof InstamartError && err.kind === 'unavailable')
+        throw new InstamartError('uncertain', 'Swiggy did not say if the order was placed');
+      throw err;
+    }
+  }
+
+  async checkPayment(
+    accessToken: string,
+    { orderId, paasId }: PaymentRef,
+  ): Promise<PaymentStatus> {
+    const args = { orderId, paasId };
+    return toPaymentStatus(
+      await this.tool(accessToken, 'check_payment_status', args, {
+        once: true,
+        timeoutMs: PAYMENT_CHECK_TIMEOUT_MS,
+      }),
+    );
+  }
+
+  async confirmOrder(
+    accessToken: string,
+    { orderId, paasId }: PaymentRef,
+  ): Promise<'success' | 'failed' | 'pending'> {
+    const data = await this.tool(accessToken, 'confirm_order', { orderId, paasId });
+    const result = str(data.result).toLowerCase();
+    return result === 'success' || result === 'failed' ? result : 'pending';
   }
 }

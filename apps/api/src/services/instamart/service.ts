@@ -4,9 +4,11 @@ import type { Allergen, UserDietType } from '@eat2goal/shared';
 import { INSTAMART_APP_DEEP_LINK } from '../../config/constants.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { FoodModel } from '../../models/Food.js';
+import { GroceryItemModel } from '../../models/GroceryItem.js';
 import {
   InstamartAuthStateModel,
   InstamartConnectionModel,
+  InstamartOrderModel,
   InstamartPendingLinkModel,
   InstamartPreviewModel,
   InstamartRegistrationModel,
@@ -18,6 +20,7 @@ import { ProfileModel } from '../../models/Profile.js';
 import { decrypt, encrypt } from '../encryption.js';
 import { loadGroceryList } from '../grocery/groceryList.js';
 import { notEligibleError } from '../planner/plannerContext.js';
+import { InstamartCheckout } from './checkout.js';
 import { InstamartError } from './errors.js';
 import { mapWithLimit, searchAndMatch } from './match.js';
 import type { CartLine, InstamartCart, InstamartClient, UpdateCartResult } from './types.js';
@@ -30,6 +33,8 @@ export const FILL_STALE_MS = 2 * 60 * 1000;
 /** Refresh the access token when less than this is left (Swiggy's advice: 60 s). */
 const REFRESH_MARGIN_MS = 60 * 1000;
 const SEARCH_CONCURRENCY = 3;
+/** Extra of a food that keeps for at most this long gets a "use within" tip. */
+const SPOILS_SOON_DAYS = 14;
 export const MINIMUM_ORDER_INR = 99;
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -43,6 +48,8 @@ export interface InstamartServiceOptions {
   tokenKey: string;
   redirectUri: string;
   now?: () => Date;
+  /** INSTAMART_CHECKOUT_ENABLED: the user may order and pay from the app. Off: the app only fills the cart. */
+  checkoutEnabled?: boolean;
 }
 
 /** Swiggy failures as API errors. "Reconnect" is 409, not 401, so the app does not log the user out of Eat2Goal. */
@@ -55,7 +62,7 @@ export function toApiError(err: unknown): unknown {
       'Your Swiggy connection has ended. Connect Swiggy again.',
     );
   }
-  if (err.kind === 'unavailable')
+  if (err.kind === 'unavailable' || err.kind === 'uncertain')
     return new ApiError(
       503,
       'INSTAMART_UNAVAILABLE',
@@ -74,13 +81,20 @@ export async function deleteExpiredInstamartData(now: Date = new Date()): Promis
   ]);
 }
 
-/** Removes everything Instamart keeps for a user: connection, pending links, login states and previews. For disconnect and delete account. */
-export async function deleteInstamartUserData(userId: string | Types.ObjectId): Promise<void> {
+/**
+ * Removes everything Instamart keeps for a user: connection, pending links, login states, previews and orders. For
+ * delete account, and for disconnect, which keeps an order that is still open so it cannot be placed a second time.
+ */
+export async function deleteInstamartUserData(
+  userId: string | Types.ObjectId,
+  { keepOpenOrder = false } = {},
+): Promise<void> {
   await Promise.all([
     InstamartConnectionModel.deleteMany({ userId }),
     InstamartPendingLinkModel.deleteMany({ userId }),
     InstamartAuthStateModel.deleteMany({ userId }),
     InstamartPreviewModel.deleteMany({ userId }),
+    InstamartOrderModel.deleteMany({ userId, ...(keepOpenOrder ? { active: { $ne: true } } : {}) }),
   ]);
 }
 
@@ -91,12 +105,31 @@ export class InstamartService {
   private readonly now: () => Date;
   /** One refresh at a time per user in this process: refresh tokens rotate, so a second refresh with the old one would fail. */
   private readonly refreshing = new Map<string, Promise<string>>();
+  private readonly openCheckout: InstamartCheckout | null;
 
-  constructor({ client, tokenKey, redirectUri, now }: InstamartServiceOptions) {
+  constructor({ client, tokenKey, redirectUri, now, checkoutEnabled }: InstamartServiceOptions) {
     this.client = client;
     this.tokenKey = tokenKey;
     this.redirectUri = redirectUri;
     this.now = now ?? (() => new Date());
+    this.openCheckout = checkoutEnabled
+      ? new InstamartCheckout({
+          client,
+          withToken: (userId, call) => this.withToken(userId, call),
+          now: this.now,
+        })
+      : null;
+  }
+
+  /** Ordering and payment. Refused while INSTAMART_CHECKOUT_ENABLED is not true. */
+  get checkout(): InstamartCheckout {
+    if (!this.openCheckout)
+      throw new ApiError(
+        404,
+        'CHECKOUT_DISABLED',
+        'Ordering from Eat2Goal is not available. Open Swiggy to pay.',
+      );
+    return this.openCheckout;
   }
 
   private seal = (value: string) => encrypt(value, this.tokenKey);
@@ -230,11 +263,14 @@ export class InstamartService {
     return { connected: true, connectedAt: connectedAt.toISOString() };
   }
 
-  async status(userId: string): Promise<{ connected: boolean; connectedAt: string | null }> {
+  async status(userId: string) {
     const connection = await InstamartConnectionModel.findOne({ userId }).lean();
     return {
       connected: Boolean(connection),
       connectedAt: connection?.connectedAt.toISOString() ?? null,
+      checkoutEnabled: this.openCheckout !== null,
+      /** An order that is still open, so the app can go on with it. */
+      activeOrderId: (await this.openCheckout?.activeOrderId(userId)) ?? null,
     };
   }
 
@@ -243,7 +279,7 @@ export class InstamartService {
     const connection = await InstamartConnectionModel.findOne({ userId }).lean();
     if (connection)
       await this.client.logout(this.open(connection.accessTokenEnc)).catch(() => undefined);
-    await deleteInstamartUserData(userId);
+    await deleteInstamartUserData(userId, { keepOpenOrder: true });
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -383,8 +419,9 @@ export class InstamartService {
       throw new ApiError(409, 'NOTHING_TO_BUY', 'You have everything for this plan at home.');
     const foods = await FoodModel.find(
       { _id: { $in: toBuy.map((i) => i.foodId) } },
-      { name: 1, localNames: 1, category: 1, densityGPerMl: 1 },
+      { name: 1, localNames: 1, category: 1, densityGPerMl: 1, gramsPerPiece: 1, gramsPerBunch: 1 },
     ).lean();
+    const shelfLife = await shelfLifeByFood(toBuy.map((i) => i.foodId));
     const foodById = new Map(foods.map((f) => [f._id.toString(), f]));
     const user = {
       dietType: profile?.dietType as UserDietType | undefined,
@@ -399,7 +436,7 @@ export class InstamartService {
         const name = food?.name ?? item.name;
         try {
           // Only the food's names go to Swiggy: never health details, goals or anything about the user.
-          return await searchAndMatch(
+          const line = await searchAndMatch(
             {
               foodId: item.foodId,
               name,
@@ -407,11 +444,17 @@ export class InstamartService {
               category: food?.category ?? 'other',
               toBuyGrams: item.toBuyGrams,
               densityGPerMl: food?.densityGPerMl,
+              gramsPerPiece: food?.gramsPerPiece,
+              gramsPerBunch: food?.gramsPerBunch,
             },
             user,
             (query) =>
               this.withToken(userId, (t) => this.client.searchProducts(t, { query, addressId })),
           );
+          const days = shelfLife.get(item.foodId);
+          if (line.choice?.extraGrams && days !== undefined && days <= SPOILS_SOON_DAYS)
+            line.choice.useWithinDays = days;
+          return line;
         } catch (err) {
           if (
             err instanceof ApiError ||
@@ -452,6 +495,12 @@ export class InstamartService {
     previewId: string,
     options: { include: string[]; replaceCart: boolean },
   ) {
+    if (await this.openCheckout?.activeOrderId(userId))
+      throw new ApiError(
+        409,
+        'ORDER_IN_PROGRESS',
+        'You have an order in progress. Wait for it to finish before you change the cart.',
+      );
     const now = this.now();
     const staleBefore = new Date(now.getTime() - FILL_STALE_MS);
     // Atomic claim: a double tap fills once. A fill cut off long ago may be tried again.
@@ -531,12 +580,25 @@ export class InstamartService {
         { _id: previewId },
         { $set: { status: 'filled', filledAt: this.now() }, $unset: { fillStartedAt: 1 } },
       );
-      return fillReport(before.lines, chosen, updated, cart);
+      return fillReport(before.lines, chosen, updated, cart, this.openCheckout !== null);
     } catch (err) {
       await release();
       throw err;
     }
   }
+}
+
+/** The shortest shelf life saved for each food's grocery items. */
+async function shelfLifeByFood(foodIds: string[]): Promise<Map<string, number>> {
+  const items = await GroceryItemModel.find(
+    { foodIds: { $in: foodIds } },
+    { foodIds: 1, shelfLifeDays: 1 },
+  ).lean();
+  const days = new Map<string, number>();
+  for (const item of items)
+    for (const id of item.foodIds.map(String))
+      days.set(id, Math.min(days.get(id) ?? Infinity, item.shelfLifeDays));
+  return days;
 }
 
 function toPreviewDto(preview: InstamartPreviewDocument & { _id: Types.ObjectId }) {
@@ -574,6 +636,7 @@ function fillReport(
   chosen: PreviewLine[],
   updated: UpdateCartResult,
   cart: InstamartCart,
+  canOrderHere: boolean,
 ) {
   const inCart = new Map(cart.items.map((i) => [i.spinId, i]));
   const removed: { name: string; reason: string }[] = [];
@@ -643,7 +706,8 @@ function fillReport(
     belowMinimum: itemsTotalInr < MINIMUM_ORDER_INR,
     minimumOrderInr: MINIMUM_ORDER_INR,
     warnings: [cart.addressWarning, cart.cartWarning].filter((w): w is string => Boolean(w)),
-    message:
-      'Your Instamart cart is ready. Open the Swiggy app to check it and pay. Eat2Goal never places the order.',
+    message: canOrderHere
+      ? 'Your Instamart cart is ready. Nothing is ordered yet. Check the bill next.'
+      : 'Your Instamart cart is ready. Open the Swiggy app to check it and pay. Eat2Goal never places the order.',
   };
 }

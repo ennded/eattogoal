@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gramsToMl } from '@eat2goal/shared';
 import {
   extraTypeWords,
+  isSmallVariety,
   packGramsFor,
   searchAndMatch,
   mapWithLimit,
@@ -64,7 +65,10 @@ describe('parsePackSize', () => {
     expect(parsePackSize('6 pieces')).toEqual({ amount: 6, unit: 'piece' });
     expect(parsePackSize('1 dozen')).toEqual({ amount: 12, unit: 'piece' });
     expect(parsePackSize('Pack of 6')).toEqual({ amount: 6, unit: 'piece' });
-    expect(parsePackSize('1 bunch')).toBeNull();
+    expect(parsePackSize('1 Bunch')).toEqual({ amount: 1, unit: 'bunch' });
+    expect(parsePackSize('2 bunches')).toEqual({ amount: 2, unit: 'bunch' });
+    expect(parsePackSize('1 bunch (250 g)')).toEqual({ amount: 250, unit: 'g' });
+    expect(parsePackSize('1 box')).toBeNull();
   });
 
   it('converts packs to grams: density for ml, 50 g per egg, other pieces unknown', () => {
@@ -72,11 +76,18 @@ describe('parsePackSize', () => {
     expect(packGramsFor(milk, '500 ml')).toEqual({ grams: 515 });
     expect(packGramsFor({ category: 'fat_oil' as const }, '1 L')).toEqual({
       grams: 1000,
-      note: 'Sold by volume. Check that it is enough.',
+      note: 'Sold by volume, so the weight is a guess.',
     });
     expect(packGramsFor({ category: 'egg' as const }, '12 pieces')).toEqual({ grams: 600 });
     expect(packGramsFor({ category: 'egg' as const }, '30 Eggs')).toEqual({ grams: 1500 });
     expect(packGramsFor({ category: 'fruit' as const }, '4 Pieces').grams).toBeNull();
+    const banana = { category: 'fruit' as const, gramsPerPiece: 100 };
+    expect(packGramsFor(banana, '4 Pieces')).toEqual({ grams: 400, approx: true });
+    expect(packGramsFor(banana, '4 Pieces', true)).toEqual({ grams: 240, approx: true });
+    expect(packGramsFor(banana, '500 g')).toEqual({ grams: 500 });
+    const spinach = { category: 'vegetable' as const, gramsPerBunch: 250 };
+    expect(packGramsFor(spinach, '1 Bunch')).toEqual({ grams: 250, approx: true });
+    expect(packGramsFor(spinach, '2 Pieces').grams).toBeNull();
   });
 });
 
@@ -120,8 +131,8 @@ describe('pack choice', () => {
     );
     expect(line).toMatchObject({
       status: 'check',
-      choice: { count: 1 },
-      notes: ['Short by 50 g (450 g of 500 g).'],
+      choice: { count: 1, totalGrams: 450, shortGrams: 50, approxWeight: false },
+      notes: [],
     });
   });
 
@@ -183,7 +194,7 @@ describe('pack choice', () => {
     });
   });
 
-  it('eggs in pieces are 50 g each; bananas in pieces stay "please check"', () => {
+  it('eggs in pieces are 50 g each; pieces with no known weight stay "please check"', () => {
     const eggs = matchLine(
       need('Egg', 600, { category: 'egg', localNames: ['Eggs'] }),
       [product('Farm Fresh Eggs', [{ quantityDescription: '6 pieces', offerPrice: 48 }])],
@@ -196,7 +207,67 @@ describe('pack choice', () => {
       anyone,
     );
     expect(bananas.status).toBe('check');
-    expect(bananas.notes[0]).toMatch(/not in grams/);
+    expect(bananas.notes[0]).toMatch(/does not show the weight/);
+    expect(bananas.choice?.totalGrams).toBeUndefined();
+  });
+
+  it('pieces with an estimated weight are added, and say how much is extra', () => {
+    const banana = need('Banana', 120, { category: 'fruit', gramsPerPiece: 100 });
+    const line = matchLine(
+      banana,
+      [product('Baby Banana (Keli)', [{ quantityDescription: '4 Pieces', offerPrice: 25 }])],
+      anyone,
+    );
+    // Small pieces: 4 x 100 g x 0.6 = 240 g.
+    expect(line).toMatchObject({
+      status: 'matched',
+      notes: [],
+      choice: { count: 1, totalGrams: 240, extraGrams: 120, approxWeight: true, smallVariety: true },
+    });
+    expect(line.choice?.shortGrams).toBeUndefined();
+  });
+
+  it('buys 2 when 1 piece is too small, and takes a normal size before a small one', () => {
+    const cauliflower = need('Cauliflower', 420, { category: 'vegetable', gramsPerPiece: 500 });
+    const small = product('Small Cauliflower (Chhota Phulkobi)', [
+      { quantityDescription: '1 Piece', offerPrice: 21 },
+    ]);
+    expect(matchLine(cauliflower, [small], anyone)).toMatchObject({
+      status: 'matched',
+      choice: { count: 2, totalInr: 42, totalGrams: 600, extraGrams: 180 },
+    });
+    const normal = product('Cauliflower', [{ quantityDescription: '1 Piece', offerPrice: 45 }]);
+    expect(matchLine(cauliflower, [small, normal], anyone).choice).toMatchObject({
+      productName: 'Cauliflower',
+      count: 1,
+      smallVariety: false,
+    });
+  });
+
+  it('an estimated weight that is a little short is "please check", with the shortage', () => {
+    const line = matchLine(
+      need('Spinach', 270, { category: 'vegetable', gramsPerBunch: 250 }),
+      [product('Spinach (Palak)', [{ quantityDescription: '1 Bunch', offerPrice: 25, maxQuantity: 1 }])],
+      anyone,
+    );
+    expect(line).toMatchObject({ status: 'check', notes: [], choice: { totalGrams: 250, shortGrams: 20 } });
+  });
+
+  it('an allergy or unclear veg mark still needs a check, even when the amount is enough', () => {
+    const line = matchLine(
+      need('Banana', 120, { category: 'fruit', gramsPerPiece: 100 }),
+      [product('Banana', [{ quantityDescription: '2 Pieces', vegClassifier: undefined }])],
+      { dietType: 'veg', allergens: [] },
+    );
+    expect(line).toMatchObject({ status: 'check', choice: { totalGrams: 200, extraGrams: 80 } });
+  });
+
+  it('only fresh food has small varieties', () => {
+    const fresh = { name: 'Potato', localNames: [], category: 'vegetable' as const };
+    expect(isSmallVariety(fresh, 'Baby Potato')).toBe(true);
+    expect(isSmallVariety(fresh, 'Potato')).toBe(false);
+    expect(isSmallVariety({ ...fresh, name: 'Baby Corn' }, 'Baby Corn')).toBe(false);
+    expect(isSmallVariety({ ...fresh, name: 'Rice', category: 'grain' }, 'Baby Rice Cereal')).toBe(false);
   });
 
   it('out-of-stock products and products that break diet or allergy rules are never chosen', () => {
@@ -361,7 +432,7 @@ describe('matchLine', () => {
       veg,
     );
     expect(line.status).toBe('check');
-    expect(line.notes[0]).toMatch(/not in grams/);
+    expect(line.notes[0]).toMatch(/does not show the weight/);
     const oil = matchLine(
       { ...toorDal, name: 'Mustard Oil', localNames: [], category: 'fat_oil' },
       [product('Mustard Oil', [{ quantityDescription: '1 L' }])],
@@ -369,8 +440,9 @@ describe('matchLine', () => {
     );
     expect(oil).toMatchObject({
       status: 'check',
-      notes: ['Sold by volume. Check that it is enough.'],
+      notes: ['Sold by volume, so the weight is a guess.'],
     });
+    expect(oil.choice?.totalGrams).toBeUndefined();
   });
 
   it('a missing or unknown veg field is "please check" for veg and Jain users, not for others', () => {
@@ -436,7 +508,7 @@ describe('matchLine', () => {
     ).toBe('not_available');
     expect(matchLine(atta, [product('Wheat Atta', [{}])], milkAllergy)).toMatchObject({
       status: 'check',
-      notes: ['Packaged food: check the ingredients for your allergies.'],
+      notes: ['Check the ingredients for your allergies.'],
     });
     const tomato: MatchFood = {
       foodId: 'f5',
@@ -495,7 +567,7 @@ describe('type words', () => {
   ])('only "%s" exists: please check', (name) => {
     const line = matchLine(rice, [product(name, [{}])], anyone);
     expect(line.status).toBe('check');
-    expect(line.notes[0]).toMatch(/specific type/);
+    expect(line.notes[0]).toMatch(/Different type/);
   });
 });
 
