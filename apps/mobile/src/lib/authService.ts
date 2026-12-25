@@ -6,18 +6,39 @@ import {
   type OtpSendResponse,
 } from './authSchemas';
 import { syncPendingGoals } from './goalsService';
-import { clearRefreshToken, getRefreshToken, saveRefreshToken } from './secureStore';
+import { clearOtpRequest, clearRefreshToken, getRefreshToken, saveOtpRequest, saveRefreshToken } from './secureStore';
 import { useAuthStore } from '../stores/authStore';
 
-/** POST /auth/otp/send. `phone` is E.164, for example +919876543210. */
+/** The API allows a new code only after 60 seconds. It also says so in its answers. */
+export const RESEND_SECONDS = 60;
+
+/** How long the server says to wait, when it refused to send because a code was sent a moment ago. Else null. */
+export function retryAfterSeconds(err: unknown): number | null {
+  const seconds = err instanceof ApiError && err.status === 429 ? err.details.retryAfterSeconds : null;
+  return typeof seconds === 'number' && seconds > 0 ? seconds : null;
+}
+
+/**
+ * POST /auth/otp/send. `phone` is E.164, for example +919876543210. The time of the next allowed code is saved, so the
+ * countdown is right on every screen and after a restart.
+ */
 export async function sendOtp(phone: string): Promise<OtpSendResponse> {
   const body = otpSendRequestSchema.safeParse({ phone });
   if (!body.success) throw new Error('Enter a valid Indian mobile number.');
-  return apiRequest('/auth/otp/send', otpSendResponseSchema, {
-    method: 'POST',
-    body: body.data,
-    auth: false,
-  });
+  const waitFrom = (seconds: number) => saveOtpRequest({ phone, resendAt: Date.now() + seconds * 1000 });
+  try {
+    const sent = await apiRequest('/auth/otp/send', otpSendResponseSchema, {
+      method: 'POST',
+      body: body.data,
+      auth: false,
+    });
+    await waitFrom(sent.resendInSeconds ?? RESEND_SECONDS);
+    return sent;
+  } catch (err) {
+    const wait = retryAfterSeconds(err);
+    if (wait !== null) await waitFrom(wait);
+    throw err;
+  }
 }
 
 /** POST /auth/otp/verify. On success the session is saved (refresh token in SecureStore). */
@@ -30,6 +51,7 @@ export async function verifyOtp(phone: string, code: string): Promise<void> {
     auth: false,
   });
   await saveRefreshToken(result.refreshToken);
+  await clearOtpRequest();
   useAuthStore.getState().setSession(result.accessToken, result.user);
   // Goals picked before login are saved now. If this fails the picks stay on the phone and Home tries again.
   await syncPendingGoals().catch(() => undefined);

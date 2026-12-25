@@ -10,7 +10,7 @@ import { PLAN_ID, planBody } from '../test-utils/planBody';
 
 // Made-up answers only: nothing here reaches Swiggy.
 const mockBack = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack, replace: jest.fn(), push: jest.fn(), canGoBack: () => true }) }));
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]), useRouter: () => ({ back: mockBack, replace: jest.fn(), push: jest.fn(), canGoBack: () => true }) }));
 
 type Answer = () => unknown;
 const ok = (body: unknown): Answer => () => jsonResponse(200, body);

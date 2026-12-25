@@ -17,9 +17,10 @@ import { errorBody, jsonResponse, profileBody, testUser } from '../test-utils/he
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
-const mockBack = jest.fn();
+const mockDismissTo = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack, canGoBack: () => true }),
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, dismissTo: mockDismissTo }),
   useLocalSearchParams: () => ({}),
 }));
 jest.mock('../src/lib/authService', () => ({
@@ -336,10 +337,10 @@ describe('Doctor screen (mockup 12b)', () => {
     await renderWithQuery(<DoctorScreen />);
 
     await fireEvent.press(screen.getByText('Change my answers'));
-    expect(mockReplace).toHaveBeenCalledWith('/about-you/health-check');
-    mockReplace.mockClear();
+    expect(mockDismissTo).toHaveBeenCalledWith('/about-you/health-check');
+    mockDismissTo.mockClear();
     await fireEvent.press(screen.getByLabelText('Back'));
-    expect(mockReplace).toHaveBeenCalledWith('/about-you/health-check');
+    expect(mockDismissTo).toHaveBeenCalledWith('/about-you/health-check');
   });
 
   it('has a small "Log out" link', async () => {

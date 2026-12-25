@@ -20,3 +20,17 @@ const otpSchema = new Schema<IOtp>({
 otpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const OtpModel = model<IOtp>('Otp', otpSchema);
+
+/** When a phone may get its next code. Kept apart from the code, which is deleted after too many wrong tries. */
+export interface IOtpSend {
+  /** The phone number: one row per phone. */
+  _id: string;
+  nextAllowedAt: Date;
+}
+
+const otpSendSchema = new Schema<IOtpSend>({
+  _id: { type: String, required: true },
+  nextAllowedAt: { type: Date, required: true, expires: 0 },
+});
+
+export const OtpSendModel = model<IOtpSend>('OtpSend', otpSendSchema);

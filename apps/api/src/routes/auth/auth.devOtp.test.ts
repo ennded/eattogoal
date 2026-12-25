@@ -54,7 +54,7 @@ describe('POST /auth/otp/send: devOtp', () => {
     expect(send.status).toBe(200);
     expect(send.body.message).toBe('OTP sent');
     expect(send.body.devOtp).toMatch(/^\d{6}$/);
-    expect(Object.keys(send.body).sort()).toEqual(['devOtp', 'message']);
+    expect(Object.keys(send.body).sort()).toEqual(['devOtp', 'message', 'resendInSeconds']);
 
     const verify = await request(app)
       .post('/api/v1/auth/otp/verify')
@@ -67,7 +67,7 @@ describe('POST /auth/otp/send: devOtp', () => {
     const app = buildApp({ nodeEnv: 'development', sms });
     const send = await request(app).post('/api/v1/auth/otp/send').send({ phone: '+919900000002' });
     expect(send.status).toBe(200);
-    expect(send.body).toEqual({ message: 'OTP sent' });
+    expect(send.body).toEqual({ message: 'OTP sent', resendInSeconds: 60 });
     expect(sms.sent).toHaveLength(1);
     expect(sms.sent[0]?.message).toMatch(/\d{6}/);
   });
@@ -76,7 +76,7 @@ describe('POST /auth/otp/send: devOtp', () => {
     const app = buildApp({ nodeEnv: 'production', sms: quietConsoleProvider() });
     const send = await request(app).post('/api/v1/auth/otp/send').send({ phone: '+919900000003' });
     expect(send.status).toBe(200);
-    expect(send.body).toEqual({ message: 'OTP sent' });
+    expect(send.body).toEqual({ message: 'OTP sent', resendInSeconds: 60 });
     expect(JSON.stringify(send.body)).not.toContain('devOtp');
     // The OTP was still created, so login works through the real channel.
     expect(await OtpModel.countDocuments({ phone: '+919900000003' })).toBe(1);
@@ -85,13 +85,13 @@ describe('POST /auth/otp/send: devOtp', () => {
   it('test environment + console provider: no devOtp', async () => {
     const app = buildApp({ nodeEnv: 'test', sms: quietConsoleProvider() });
     const send = await request(app).post('/api/v1/auth/otp/send').send({ phone: '+919900000005' });
-    expect(send.body).toEqual({ message: 'OTP sent' });
+    expect(send.body).toEqual({ message: 'OTP sent', resendInSeconds: 60 });
   });
 
   it('nodeEnv not given (default): no devOtp', async () => {
     const app = buildApp({ nodeEnv: undefined, sms: quietConsoleProvider() });
     const send = await request(app).post('/api/v1/auth/otp/send').send({ phone: '+919900000006' });
-    expect(send.body).toEqual({ message: 'OTP sent' });
+    expect(send.body).toEqual({ message: 'OTP sent', resendInSeconds: 60 });
   });
 
   it('a rejected send (cooldown) never leaks a code', async () => {

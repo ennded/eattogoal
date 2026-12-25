@@ -63,6 +63,41 @@ describe('POST /auth/otp/send', () => {
   });
 });
 
+describe('OTP resend: 60 seconds on the server', () => {
+  const send = (app: ReturnType<typeof buildTestApp>, phone: string) =>
+    request(app).post('/api/v1/auth/otp/send').send({ phone });
+
+  it('says how long to wait', async () => {
+    const app = buildTestApp();
+    const phone = '+916600000101';
+    expect((await send(app, phone)).body.resendInSeconds).toBe(60);
+    const blocked = await send(app, phone);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(blocked.body.error.details.retryAfterSeconds).toBeGreaterThan(50);
+    expect(blocked.body.error.details.retryAfterSeconds).toBeLessThanOrEqual(60);
+  });
+
+  it('stays blocked after too many wrong codes', async () => {
+    const app = buildTestApp();
+    const phone = '+916600000102';
+    await send(app, phone);
+    for (let i = 0; i < 6; i++) {
+      await request(app).post('/api/v1/auth/otp/verify').send({ phone, code: '000000' });
+    }
+    expect(await OtpModel.findOne({ phone })).toBeNull();
+    expect((await send(app, phone)).status).toBe(429);
+  });
+
+  it('several requests at once send one code', async () => {
+    const app = buildTestApp();
+    const phone = '+916600000103';
+    const answers = await Promise.all([send(app, phone), send(app, phone), send(app, phone)]);
+    expect(answers.map((a) => a.status).sort()).toEqual([200, 429, 429]);
+    expect(await OtpModel.countDocuments({ phone })).toBe(1);
+  });
+});
+
 describe('POST /auth/otp/verify', () => {
   async function seedOtp(phone: string, otp: string, overrides?: Partial<{ attempts: number; expiresAt: Date }>) {
     return OtpModel.create({

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
@@ -31,21 +32,25 @@ const SEX_ROWS = [
 
 export default function BodyScreen() {
   const router = useRouter();
-  const draft = useProfileDraftStore((s) => s.body);
-  const setBody = useProfileDraftStore((s) => s.setBody);
+  // Read once: the form holds the answers, and every change is copied to the draft below.
+  const [draft] = useState(() => useProfileDraftStore.getState().body);
   const {
     control,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<Basics>({
     resolver: zodResolver(basicsSchema),
     defaultValues: { age: draft.age, sex: draft.sex },
   });
 
-  const submit = handleSubmit((values) => {
-    setBody(values);
-    router.push('/about-you/body-size');
-  });
+  // Kept as it is typed, so going back never loses it.
+  useEffect(() => {
+    const typed = watch((values) => useProfileDraftStore.getState().setBody(values));
+    return () => typed.unsubscribe();
+  }, [watch]);
+
+  const submit = handleSubmit(() => router.push('/about-you/body-size'));
 
   const ageError = errors.age ? (errors.age.type === 'invalid_type' ? 'Enter your age' : errors.age.message) : undefined;
 
@@ -53,8 +58,8 @@ export default function BodyScreen() {
     <Screen
       gap={20}
       paddingTop={20}
-      // First About you screen: no back button (you cannot go back to the OTP after logging in).
-      header={<FlowHeader title="Step 2 of 3" progress={40} />}
+      // Back to Goals, never to the login.
+      header={<FlowHeader title="Step 2 of 3" progress={40} onBack={() => router.dismissTo('/goals')} />}
       footer={<Button title="Continue" onPress={() => void submit()} testID="body-continue" />}
     >
       <Text style={text.title} accessibilityRole="header">

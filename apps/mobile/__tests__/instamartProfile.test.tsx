@@ -5,7 +5,7 @@ import { useAuthStore } from '../src/stores/authStore';
 import { useInstamartStore } from '../src/stores/instamartStore';
 import { errorBody, jsonResponse, testUser } from '../test-utils/helpers';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]), useRouter: () => ({ push: jest.fn() }) }));
 
 const originalFetch = globalThis.fetch;
 function setApi(status: () => unknown, disconnect: () => unknown = () => ({ ok: true, status: 204, json: async () => null })) {

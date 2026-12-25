@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '../../src/components/Button';
@@ -7,15 +7,50 @@ import { DevOtpBanner } from '../../src/components/DevOtpBanner';
 import { FlowHeader } from '../../src/components/FlowHeader';
 import { OTP_LENGTH, OtpBoxes } from '../../src/components/OtpBoxes';
 import { Screen } from '../../src/components/Screen';
-import { sendOtp, verifyOtp } from '../../src/lib/authService';
+import { RESEND_SECONDS, retryAfterSeconds, sendOtp, verifyOtp } from '../../src/lib/authService';
 import { formatE164 } from '../../src/lib/phone';
+import { getOtpRequest } from '../../src/lib/secureStore';
 import { colors, fontFamily, spacing, text } from '../../src/theme/tokens';
 
-// The API allows a new code only after 60 seconds, so the countdown matches it.
-export const RESEND_SECONDS = 60;
+/**
+ * Seconds until a new code may be asked for. It is worked out from the clock, not by counting ticks, so it stays right
+ * while the app is in the background or closed. null: the saved time is still being read.
+ */
+function useResendCountdown(phone: string) {
+  const [resendAt, setResendAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const restart = (at: number) => {
+    setResendAt(at);
+    setNow(Date.now());
+  };
 
-function formatCountdown(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  useEffect(() => {
+    let open = true;
+    void getOtpRequest().then((last) => {
+      if (open) restart(last?.phone === phone ? last.resendAt : 0);
+    });
+    return () => {
+      open = false;
+    };
+  }, [phone]);
+
+  // Never more than 60, even if the phone's clock was changed.
+  const seconds = resendAt === null ? null : Math.min(RESEND_SECONDS, Math.max(0, Math.ceil((resendAt - now) / 1000)));
+  const running = seconds !== null && seconds > 0;
+  useEffect(() => {
+    if (!running) return undefined;
+    const update = () => setNow(Date.now());
+    const timer = setInterval(update, 1000);
+    const back = AppState.addEventListener('change', (state) => {
+      if (state === 'active') update();
+    });
+    return () => {
+      clearInterval(timer);
+      back.remove();
+    };
+  }, [running]);
+
+  return { seconds, restart };
 }
 
 function messageOf(error: unknown): string {
@@ -32,13 +67,7 @@ export default function OtpScreen() {
   const [devOtp, setDevOtp] = useState<string | undefined>(params.devOtp);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [seconds, setSeconds] = useState(RESEND_SECONDS);
-
-  useEffect(() => {
-    if (seconds <= 0) return;
-    const timer = setTimeout(() => setSeconds((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [seconds]);
+  const { seconds, restart } = useResendCountdown(phone);
 
   const verify = useMutation({
     mutationFn: () => verifyOtp(phone, code),
@@ -53,12 +82,14 @@ export default function OtpScreen() {
       setError(null);
       setNotice('A new code was sent.');
       setDevOtp(data.devOtp);
-      setSeconds(RESEND_SECONDS);
+      restart(Date.now() + (data.resendInSeconds ?? RESEND_SECONDS) * 1000);
       inputRef.current?.focus();
     },
     onError: (err) => {
       setNotice(null);
       setError(messageOf(err));
+      const wait = retryAfterSeconds(err);
+      if (wait !== null) restart(Date.now() + wait * 1000);
     },
   });
 
@@ -66,7 +97,7 @@ export default function OtpScreen() {
 
   return (
     <Screen
-      header={<FlowHeader title="Step 1 of 3" onBack={() => router.back()} />}
+      header={<FlowHeader title="Step 1 of 3" onBack={() => router.dismissTo('/login')} />}
       footer={
         <Button
           title="Verify and continue"
@@ -86,7 +117,7 @@ export default function OtpScreen() {
         </Text>
         <Text style={text.body}>
           Sent to {formatE164(phone)}.{' '}
-          <Text style={styles.link} onPress={() => router.back()} accessibilityRole="link">
+          <Text style={styles.link} onPress={() => router.dismissTo('/login')} accessibilityRole="link">
             Change
           </Text>
         </Text>
@@ -126,19 +157,19 @@ export default function OtpScreen() {
       />
 
       <View style={styles.resendRow}>
-        {seconds > 0 ? (
-          <Text style={[text.body, styles.center]}>
-            Didn't get it? Resend code in <Text style={styles.countdown}>{formatCountdown(seconds)}</Text>
+        {seconds === null ? null : seconds > 0 ? (
+          <Text style={[text.body, styles.center]} testID="resend-countdown">
+            Didn't get it? Resend in <Text style={styles.countdown}>{`0:${String(seconds).padStart(2, '0')}`}</Text>
           </Text>
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Resend code"
+            accessibilityLabel="Resend"
             disabled={resend.isPending}
             onPress={() => resend.mutate()}
             style={styles.resendButton}
           >
-            <Text style={styles.resendText}>{resend.isPending ? 'Sending…' : 'Resend code'}</Text>
+            <Text style={styles.resendText}>{resend.isPending ? 'Sending…' : 'Resend'}</Text>
           </Pressable>
         )}
       </View>

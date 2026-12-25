@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { CircleAlert, Plug, WifiOff } from 'lucide-react-native';
+import { BackHeader } from '../../../src/components/BackHeader';
 import { BusyCard } from '../../../src/components/instamart/BusyCard';
 import { Button } from '../../../src/components/Button';
 import { CenterMessage } from '../../../src/components/CenterMessage';
@@ -30,6 +31,8 @@ export default function InstamartConnected() {
     else router.replace('/instamart');
   };
 
+  const header = <BackHeader title="Connect Swiggy" onBack={backToFlow} />;
+
   const complete = useMutation({
     mutationFn: completeConnect,
     onSuccess: async () => {
@@ -52,7 +55,7 @@ export default function InstamartConnected() {
   if (!code) {
     const words = returnErrorText('error' in params ? params.error : 'missing');
     return (
-      <Screen footer={again}>
+      <Screen header={header} footer={again}>
         <CenterMessage icon={<Plug {...ICON} />} title={words.title} message={words.message} />
       </Screen>
     );
@@ -63,6 +66,7 @@ export default function InstamartConnected() {
     const retry = p.offline || p.kind === 'down';
     return (
       <Screen
+        header={header}
         footer={retry ? <Button title="Try again" onPress={() => complete.mutate(code)} testID="connected-retry" /> : again}
       >
         <CenterMessage icon={p.offline ? <WifiOff {...ICON} /> : <CircleAlert {...ICON} />} title={p.title} message={p.message} />
@@ -71,7 +75,7 @@ export default function InstamartConnected() {
   }
 
   return (
-    <Screen>
+    <Screen header={header}>
       <BusyCard title="Connecting Swiggy" message="Linking Swiggy with your Eat2Goal account." testID="connected-busy" />
     </Screen>
   );

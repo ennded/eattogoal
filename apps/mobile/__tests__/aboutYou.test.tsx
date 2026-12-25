@@ -12,10 +12,10 @@ import { errorBody, jsonResponse, profileBody, testUser } from '../test-utils/he
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
-const mockBack = jest.fn();
-let mockCanGoBack = true;
+const mockDismissTo = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack, canGoBack: () => mockCanGoBack }),
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
+  useRouter: () => ({ push: mockPush, replace: mockReplace, dismissTo: mockDismissTo }),
   useLocalSearchParams: () => ({}),
 }));
 
@@ -29,6 +29,11 @@ async function renderWithQuery(ui: ComponentProps<typeof QueryClientProvider>['c
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: 0 } } });
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
+/** The age is typed after a tap on the wheel's middle number. */
+async function typeAge(value: string) {
+  if (!screen.queryByTestId('age-input')) await fireEvent.press(screen.getByTestId('age-row-27'));
+  await fireEvent.changeText(screen.getByTestId('age-input'), value);
+}
 async function chooseSex(value: string) {
   await fireEvent.press(screen.getByTestId(`sex-${value}`));
 }
@@ -38,7 +43,6 @@ async function moveSlider(label: string, value: number) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockCanGoBack = true;
   useProfileDraftStore.getState().reset();
   useAuthStore.setState({ status: 'signedIn', accessToken: 'access-1', user: testUser });
 });
@@ -47,14 +51,15 @@ afterEach(() => {
 });
 
 describe('Body (gender and age)', () => {
-  it('shows the mockup 07 content and no back button on the first screen', async () => {
+  it('shows the mockup 07 content, and Back goes to Goals (never to the login)', async () => {
     await renderWithQuery(<BodyScreen />);
 
     expect(screen.getByText('Tell us a little about you')).toBeTruthy();
     expect(screen.getByText('Step 2 of 3')).toBeTruthy();
     for (const label of ['Male', 'Female', 'Other', 'Prefer not to say']) expect(screen.getByText(label)).toBeTruthy();
     expect(screen.getByText('Used only to calculate your plan. Never shared.')).toBeTruthy();
-    expect(screen.queryByLabelText('Back')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(mockDismissTo).toHaveBeenCalledWith('/goals');
     expect(screen.queryByText(/Hi /)).toBeNull(); // greeting needs a name: hidden, as on the web
     expect(screen.queryByText('Your numbers')).toBeNull(); // live calories panel: hidden, as on the web
   });
@@ -73,7 +78,7 @@ describe('Body (gender and age)', () => {
     await renderWithQuery(<BodyScreen />);
 
     await chooseSex('female');
-    await fireEvent.changeText(screen.getByTestId('age-input'), '17');
+    await typeAge('17');
     await fireEvent.press(screen.getByText('Continue'));
 
     expect(await screen.findByText('Must be at least 18')).toBeTruthy();
@@ -84,7 +89,7 @@ describe('Body (gender and age)', () => {
     await renderWithQuery(<BodyScreen />);
 
     await chooseSex('male');
-    await fireEvent.changeText(screen.getByTestId('age-input'), '27');
+    await typeAge('27');
     await fireEvent.press(screen.getByText('Continue'));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/about-you/body-size'));
@@ -94,10 +99,11 @@ describe('Body (gender and age)', () => {
   it('lets you tap a neighbour number to change the age', async () => {
     await renderWithQuery(<BodyScreen />);
 
-    await fireEvent.changeText(screen.getByTestId('age-input'), '30');
-    await fireEvent.press(screen.getByLabelText('Set age to 31'));
+    await typeAge('30');
+    await fireEvent(screen.getByTestId('age-input'), 'blur');
+    await fireEvent.press(screen.getByTestId('age-row-31'));
 
-    expect(screen.getByTestId('age-input').props.value).toBe('31');
+    expect(useProfileDraftStore.getState().body.age).toBe(31);
   });
 });
 
@@ -258,11 +264,11 @@ describe('Activity', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('hides the back button when the app was reopened here (nothing to go back to)', async () => {
-    mockCanGoBack = false;
+  it('has a back button, also when the app was reopened here', async () => {
     await renderWithQuery(<ActivityScreen />);
 
-    expect(screen.queryByLabelText('Back')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(mockDismissTo).toHaveBeenCalledWith('/about-you/body-size');
   });
 });
 
@@ -286,7 +292,7 @@ describe('privacy: health answers stay in memory', () => {
   it('Body answers are not written to AsyncStorage or SecureStore', async () => {
     await renderWithQuery(<BodyScreen />);
     await chooseSex('female');
-    await fireEvent.changeText(screen.getByTestId('age-input'), '41');
+    await typeAge('41');
     await fireEvent.press(screen.getByText('Continue'));
     await waitFor(() => expect(mockPush).toHaveBeenCalled());
 

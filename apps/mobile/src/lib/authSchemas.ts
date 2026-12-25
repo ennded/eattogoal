@@ -13,6 +13,8 @@ export type MobileAuthResponse = z.infer<typeof mobileAuthResponseSchema>;
 /** POST /auth/otp/send. `devOtp` only exists in local development (see the API's SmsProvider). */
 export const otpSendResponseSchema = z.object({
   message: z.string(),
+  /** Seconds until the server allows a new code. */
+  resendInSeconds: z.number().positive().optional(),
   devOtp: z
     .string()
     .regex(/^\d{6}$/)
@@ -22,7 +24,7 @@ export type OtpSendResponse = z.infer<typeof otpSendResponseSchema>;
 
 /** Error body used by every API error. */
 export const apiErrorBodySchema = z.object({
-  error: z.object({ code: z.string(), message: z.string() }),
+  error: z.object({ code: z.string(), message: z.string(), details: z.record(z.string(), z.unknown()).optional() }),
 });
 
 export { userSchema };

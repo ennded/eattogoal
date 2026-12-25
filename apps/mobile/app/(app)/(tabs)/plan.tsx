@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -37,6 +37,7 @@ import {
   swapMealSafely,
   type PlanProblem,
 } from '../../../src/lib/planService';
+import { useAndroidBack } from '../../../src/lib/useAndroidBack';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../../src/theme/tokens';
 
@@ -58,6 +59,8 @@ const successHaptic = () => {
 
 /** The week plan (mockup 15): build it, look at each day, swap a meal, approve it. */
 export default function PlanScreen() {
+  // The first main screen: Android back leaves the app. It never goes back to About you, Goals or the login.
+  useAndroidBack(BackHandler.exitApp);
   const router = useRouter();
   const queryClient = useQueryClient();
   const userId = useAuthStore((s) => s.user?.id);

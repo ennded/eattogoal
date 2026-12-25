@@ -12,8 +12,8 @@ import { colors, fontFamily, radius, text } from '../../../src/theme/tokens';
 export default function DoctorScreen() {
   const router = useRouter();
   const signOut = useMutation({ mutationFn: logout });
-  // The back arrow and the button do the same: go back to the health check to change the answers.
-  const changeAnswers = () => router.replace('/about-you/health-check');
+  // The back arrow, Android back and the button do the same: go back to the health check to change the answers.
+  const changeAnswers = () => router.dismissTo('/about-you/health-check');
 
   return (
     <Screen

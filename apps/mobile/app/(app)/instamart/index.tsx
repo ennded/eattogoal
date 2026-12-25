@@ -14,6 +14,7 @@ import { Toast } from '../../../src/components/Toast';
 import { Sheet } from '../../../src/components/grocery/Sheet';
 import { AddressCard } from '../../../src/components/instamart/AddressCard';
 import { BusyCard } from '../../../src/components/instamart/BusyCard';
+import { OpenWebsiteSheet } from '../../../src/components/instamart/OpenWebsiteSheet';
 import { ConnectIntro } from '../../../src/components/instamart/ConnectIntro';
 import { FillResultView } from '../../../src/components/instamart/FillResultView';
 import { FlowProgress, ORDER_STEPS } from '../../../src/components/instamart/FlowProgress';
@@ -33,7 +34,8 @@ import {
   isTickable,
   itemsToAdd,
   openPayment,
-  openSwiggy,
+  openSwiggyApp,
+  openSwiggyWebsite,
   previewTotal,
   returnErrorText,
   type CartPreview,
@@ -100,15 +102,18 @@ export default function InstamartScreen() {
   const canOrder = status.data?.checkoutEnabled === true;
   // The order just placed, or one still open from before the app was closed.
   const orderId = flow.order?.id ?? status.data?.activeOrderId ?? null;
+  // After a new login the preview is kept, but the address must be one of this Swiggy account.
+  const [relinked, setRelinked] = useState(false);
   const addresses = useQuery({
     queryKey: ['instamart', userId, 'addresses'],
     queryFn: fetchAddresses,
-    enabled: connected && !preview && !result && !orderId,
+    enabled: connected && !orderId && (relinked || (!preview && !result)),
     retry: shouldRetry,
   });
 
   const [problem, setProblem] = useState<InstamartProblem | null>(null);
   const [sheet, setSheet] = useState<null | 'confirm' | { replace: string }>(null);
+  const [askWebsite, setAskWebsite] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
   const [serverExpired, setServerExpired] = useState(false);
@@ -127,13 +132,14 @@ export default function InstamartScreen() {
     };
   }, []);
 
-  /** Shows the problem. A lost Swiggy connection goes back to the Connect step. */
+  /** Shows the problem. When Swiggy ended the login: the Connect step, and after it the same cart step again. */
   const fail = (err: unknown) => {
     const p = describeInstamartError(err);
     haptic(Haptics.NotificationFeedbackType.Error);
     if (p.kind === 'reconnect' || p.kind === 'notConnected') {
       queryClient.setQueryData(statusKey, { connected: false, connectedAt: null });
-      useInstamartStore.getState().dropPreview();
+      queryClient.removeQueries({ queryKey: [...statusKey, 'addresses'] });
+      setRelinked(true);
     }
     if (p.kind === 'expired') setServerExpired(true);
     setProblem(p);
@@ -236,16 +242,26 @@ export default function InstamartScreen() {
     flow.dropPreview();
   };
   const pay = async () => {
-    if (!(await openSwiggy())) setToast('Could not open Swiggy. Open the Swiggy app yourself to pay.');
+    if (!(await openSwiggyApp())) setAskWebsite(true);
   };
+  const payOnWebsite = async () => {
+    setAskWebsite(false);
+    if (!(await openSwiggyWebsite())) setToast('Could not open Swiggy. Open the Swiggy app yourself to pay.');
+  };
+  /** Leaves the cart fill for the main tabs, also when the app was opened here by the Swiggy link. */
+  const leave = () => (router.canGoBack() ? router.back() : router.replace('/grocery'));
   const onBack = () => {
     if (busy) return;
+    if (!connected) {
+      leave();
+      return;
+    }
     if (flow.reviewing && !orderId) {
       flow.setReviewing(false);
       return;
     }
     if (preview && !result) toAddress();
-    else router.back();
+    else leave();
   };
 
   const onOrdered = async (order: NewSwiggyOrder) => {
@@ -268,6 +284,12 @@ export default function InstamartScreen() {
   // Pick the only address by itself.
   const list = addresses.data;
   useEffect(() => {
+    if (!relinked || !connected || !list) return;
+    // Another Swiggy account: its cart needs one of its own addresses, and new prices.
+    if (addressId && !list.some((a) => a.id === addressId)) useInstamartStore.getState().reset();
+    setRelinked(false);
+  }, [relinked, connected, list, addressId]);
+  useEffect(() => {
     const only = list?.length === 1 ? list[0] : undefined;
     if (only && addressId !== only.id) useInstamartStore.getState().setAddress(only.id);
   }, [list, addressId]);
@@ -282,9 +304,19 @@ export default function InstamartScreen() {
       {step ? <FlowProgress step={step} steps={canOrder ? ORDER_STEPS : undefined} /> : null}
     </View>
   );
-  const goBack = <Button title="Back to grocery" variant="secondary" onPress={() => router.back()} testID="instamart-leave" />;
+  const goBack = <Button title="Back to grocery" variant="secondary" onPress={leave} testID="instamart-leave" />;
+  const overlay = (
+    <>
+      {toast ? <Toast message={toast} bottom={spacing.xxxl * 4} onHide={hideToast} /> : null}
+      {askWebsite ? <OpenWebsiteSheet onOpen={() => void payOnWebsite()} onClose={() => setAskWebsite(false)} /> : null}
+    </>
+  );
 
-  if (status.isPending || plan.isPending) {
+  // An old "not connected" answer is checked again before the user is asked to log in.
+  const checkingLogin = !connected && !status.isFetchedAfterMount;
+  const checkingAddress = connected && relinked && addresses.isPending;
+
+  if (status.isPending || plan.isPending || (checkingLogin && !status.isError) || checkingAddress) {
     return (
       <Screen header={header()} gap={14}>
         <BlockSkeleton blocks={[120, 72, 72]} label="Loading Swiggy" testID="instamart-loading" />
@@ -345,9 +377,9 @@ export default function InstamartScreen() {
           onTryAgain={() => flow.setOrder(null)}
           onConnectionLost={fail}
           onOpenSwiggy={() => void pay()}
-          onDone={() => router.back()}
+          onDone={leave}
         />
-        {toast ? <Toast message={toast} bottom={spacing.xxxl * 4} onHide={hideToast} /> : null}
+        {overlay}
       </View>
     );
   }
@@ -406,7 +438,7 @@ export default function InstamartScreen() {
           onStartOver={toAddress}
           onOpenSwiggy={() => void pay()}
         />
-        {toast ? <Toast message={toast} bottom={spacing.xxxl * 4} onHide={hideToast} /> : null}
+        {overlay}
       </View>
     );
   }
@@ -422,12 +454,13 @@ export default function InstamartScreen() {
               {canOrder ? <Button title="Review and pay" onPress={() => flow.setReviewing(true)} testID="instamart-review" /> : null}
               <Button title="Open Swiggy to pay" variant={canOrder ? 'secondary' : 'primary'} onPress={() => void pay()} testID="instamart-pay" />
               {canOrder ? null : <Button title="Fill again" variant="secondary" onPress={toAddress} testID="instamart-fill-again" />}
+              {goBack}
             </>
           }
         >
           <FillResultView result={result} />
         </Screen>
-        {toast ? <Toast message={toast} bottom={spacing.xxxl * 4} onHide={hideToast} /> : null}
+        {overlay}
       </View>
     );
   }
@@ -520,6 +553,7 @@ export default function InstamartScreen() {
           )}
         </Screen>
 
+        {overlay}
         {sheet === 'confirm' ? (
           <Sheet title="Fill your Swiggy cart?" subtitle={address ? `Deliver to ${address.label}` : undefined} onClose={closeSheet} testID="confirm-sheet">
             <Text style={text.body}>

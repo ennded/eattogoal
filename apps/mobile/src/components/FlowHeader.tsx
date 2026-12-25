@@ -1,11 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
+import { useAndroidBack } from '../lib/useAndroidBack';
 import { colors, sizes, text } from '../theme/tokens';
 
 interface FlowHeaderProps {
   /** Centre text, for example "Step 1 of 3". */
   title?: string;
-  /** When missing, an empty spacer keeps the title centred (first screen of a flow). */
+  /** Also what Android back does. When missing, an empty spacer keeps the title centred (first screen of a flow). */
   onBack?: () => void;
   /** Optional progress bar under the row, 0 to 100 (mockup 02 shows 15). */
   progress?: number;
@@ -13,6 +14,7 @@ interface FlowHeaderProps {
 
 /** Back button (44 px round) on the left, optional centre title, spacer on the right. */
 export function FlowHeader({ title, onBack, progress }: FlowHeaderProps) {
+  useAndroidBack(onBack);
   return (
     <View style={styles.wrapper}>
     <View style={styles.row}>

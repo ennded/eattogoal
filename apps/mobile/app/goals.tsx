@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -31,6 +31,7 @@ import {
 import { saveGoals } from '../src/lib/goalsService';
 import { useAuthStore } from '../src/stores/authStore';
 import { useGoalStore } from '../src/stores/goalStore';
+import { useProfileDraftStore } from '../src/stores/profileDraftStore';
 import { colors, goalTints, radius, spacing, text } from '../src/theme/tokens';
 
 const ICON_SIZE = 22;
@@ -72,6 +73,14 @@ export default function GoalsScreen() {
   const addOns = useGoalStore((s) => s.addOns);
   const setPicks = useGoalStore((s) => s.setPicks);
   const [error, setError] = useState<string | null>(null);
+
+  // Back from About you: the picks were already saved and removed from the phone, so show the saved ones.
+  useFocusEffect(
+    useCallback(() => {
+      const saved = useProfileDraftStore.getState().goals;
+      if (signedIn && saved && countPicks(useGoalStore.getState()) === 0) setPicks(saved.mainGoal, saved.addOns);
+    }, [signedIn, setPicks]),
+  );
 
   const picks = useMemo(() => ({ mainGoal, addOns }), [mainGoal, addOns]);
   const count = countPicks(picks);

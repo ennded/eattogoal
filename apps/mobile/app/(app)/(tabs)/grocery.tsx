@@ -14,7 +14,7 @@ import { Toast } from '../../../src/components/Toast';
 import { AtHomeRow, GroceryRow } from '../../../src/components/grocery/GroceryRow';
 import { GrocerySkeleton } from '../../../src/components/grocery/GrocerySkeleton';
 import { GrocerySummary } from '../../../src/components/grocery/GrocerySummary';
-import { PantrySheet } from '../../../src/components/grocery/PantrySheet';
+import { PantrySheet, type PantryDraft } from '../../../src/components/grocery/PantrySheet';
 import { ShopSheet } from '../../../src/components/grocery/ShopSheet';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { describeGroceryError, fetchGroceryList, formatGrams, setPantryAmount } from '../../../src/lib/groceryService';
@@ -70,6 +70,8 @@ export default function GroceryScreen() {
 
   // "I have this" sheet and "Find in shop" sheet.
   const [haveLine, setHaveLine] = useState<GroceryLineResponse | null>(null);
+  // Amounts typed but not saved, per food. Closing the sheet keeps them; saving removes them.
+  const [drafts, setDrafts] = useState<Record<string, PantryDraft | undefined>>({});
   const [shopLine, setShopLine] = useState<GroceryLineResponse | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
@@ -80,6 +82,7 @@ export default function GroceryScreen() {
     onSuccess: async (_pantry, { line, grams }) => {
       successHaptic();
       setHaveLine(null);
+      setDrafts((all) => ({ ...all, [line.foodId]: undefined }));
       setToast(grams > 0 ? `Saved: ${formatGrams(grams)} of ${line.name} at home` : `${line.name} taken off your list at home`);
       await queryClient.invalidateQueries({ queryKey: ['grocery', userId] });
     },
@@ -224,7 +227,15 @@ export default function GroceryScreen() {
       {toast ? <Toast message={toast} bottom={spacing.md} onHide={hideToast} /> : null}
 
       {haveLine ? (
-        <PantrySheet line={haveLine} pending={save.isPending} error={save.error} onSave={sendSave} onClose={closeHave} />
+        <PantrySheet
+          line={haveLine}
+          pending={save.isPending}
+          error={save.error}
+          draft={drafts[haveLine.foodId]}
+          onDraft={(draft) => setDrafts((all) => ({ ...all, [haveLine.foodId]: draft }))}
+          onSave={sendSave}
+          onClose={closeHave}
+        />
       ) : null}
       {shopLine ? <ShopSheet itemName={shopLine.itemName ?? shopLine.name} onClose={() => setShopLine(null)} /> : null}
     </View>

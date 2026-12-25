@@ -465,6 +465,44 @@ describe('tokens', () => {
     expectError(await user.call('get', '/addresses'), 409, 'INSTAMART_NOT_CONNECTED');
   });
 
+  it('a session ended by Swiggy (419) is not kept as connected', async () => {
+    const user = await newUser();
+    await user.connect();
+    mock.failNext('get_addresses', 'reconnect');
+    expectError(await user.call('get', '/addresses'), 409, 'INSTAMART_RECONNECT');
+    expect((await user.call('get', '/status')).body.connected).toBe(false);
+  });
+
+  it('a second fill needs no new login, also after an API restart and a renewed token', async () => {
+    const user = await newUser();
+    await user.connect();
+    const first = await user.preview();
+    const fill = (id: string) =>
+      user.call('post', `/cart-previews/${id}/fill`, { confirm: true, replaceCart: true });
+    expect((await fill(first.id)).status).toBe(200);
+    app = makeApp(); // a new service with nothing in memory, as after a restart
+    clock = new Date(clock.getTime() + 432_000 * 1000); // the access token is over: it must be renewed
+    expect((await user.call('get', '/status')).body.connected).toBe(true);
+    const second = await user.preview();
+    const filled = await fill(second.id);
+    expect(filled.status, JSON.stringify(filled.body)).toBe(200);
+    expect(mock.calls.filter((c) => c.name === 'refresh')).toHaveLength(1);
+    expect(mock.calls.filter((c) => c.name === 'exchange')).toHaveLength(1);
+  });
+
+  it.each(['get_addresses', 'refresh'])(
+    'Swiggy not answering (%s) keeps the connection',
+    async (tool) => {
+      const user = await newUser();
+      await user.connect();
+      if (tool === 'refresh') mock.expireAccessTokens();
+      mock.failNext(tool, 'unavailable');
+      expectError(await user.call('get', '/addresses'), 503, 'INSTAMART_UNAVAILABLE');
+      expect((await user.call('get', '/status')).body.connected).toBe(true);
+      expect((await user.call('get', '/addresses')).status).toBe(200);
+    },
+  );
+
   it('tokens, codes and states never appear in logs', async () => {
     const user = await newUser();
     const { code, state } = await user.startLogin();

@@ -17,9 +17,11 @@ import {
 } from '@eat2goal/shared';
 import { ApiError, apiRequest } from './api';
 import { syncPendingGoals } from './goalsService';
+import { useAuthStore } from '../stores/authStore';
+import { useProfileDraftStore } from '../stores/profileDraftStore';
 
 // The API answers with the whole profile. These are the fields the app reads.
-// Health answers are only ever kept in memory (see stores/profileDraftStore.ts), never on disk.
+// Answers are only ever kept in memory (see stores/profileDraftStore.ts), never on disk.
 export const profileSchema = z.object({
   mainGoal: mainGoalCardSchema,
   addOns: z.array(addOnCardSchema),
@@ -66,7 +68,7 @@ export function saveBudget(values: Budget): Promise<Profile> {
 const healthResultSchema = z.object({ eligible: z.boolean(), doctorMessage: z.boolean() });
 export type HealthResult = z.infer<typeof healthResultSchema>;
 
-/** POST /profile/health-check. The answers are sent once and never kept on the phone. */
+/** POST /profile/health-check. The answer is never written to the phone's storage. */
 export function submitHealthCheck(answers: HealthCheck): Promise<HealthResult> {
   return apiRequest('/profile/health-check', healthResultSchema, {
     method: 'POST',
@@ -119,9 +121,37 @@ export function destinationFor(profile: Profile | null): Destination {
 
 /**
  * Used on Home: sends goals that are still waiting on the phone, then asks the server what is saved.
- * Resumes About you from the server's data, so the phone never keeps a copy of the answers.
+ * Resumes About you from the server's data, so the phone never stores a copy of the answers. The saved answers fill
+ * the earlier steps (in memory), so going back after a restart does not show empty screens.
  */
 export async function resolveDestination(): Promise<Destination> {
+  const userId = useAuthStore.getState().user?.id;
   await syncPendingGoals();
-  return destinationFor(await fetchProfile());
+  const profile = await fetchProfile();
+  const destination = destinationFor(profile);
+  // Not when About you is finished, and never for someone else who logged in while this was loading.
+  if (profile && destination !== '/plan' && userId === useAuthStore.getState().user?.id) {
+    useProfileDraftStore.getState().fillFromServer(savedAnswers(profile));
+  }
+  return destination;
+}
+
+function savedAnswers(p: Profile) {
+  const keep = <T>(value: T | null | undefined): T | undefined => value ?? undefined;
+  return {
+    goals: { mainGoal: p.mainGoal, addOns: p.addOns },
+    body: { age: keep(p.age), sex: keep(p.sex), heightCm: keep(p.heightCm), weightKg: keep(p.weightKg) },
+    activity: { activityLevel: keep(p.activityLevel), workoutDaysPerWeek: keep(p.workoutDaysPerWeek) },
+    food: {
+      dietType: keep(p.dietType),
+      allergens: keep(p.allergens) as FoodHabits['allergens'] | undefined,
+      foodStyle: keep(p.foodStyle),
+      region: keep(p.region),
+    },
+    budget: {
+      weeklyBudgetInr: keep(p.weeklyBudgetInr),
+      householdSize: keep(p.householdSize),
+      treatMealsPerWeek: keep(p.treatMealsPerWeek),
+    },
+  };
 }
