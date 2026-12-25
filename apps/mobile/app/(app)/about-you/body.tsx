@@ -17,10 +17,16 @@ import { text } from '../../../src/theme/tokens';
 const basicsSchema = z.object({ age: bodySchema.shape.age, sex: bodySchema.shape.sex });
 type Basics = z.infer<typeof basicsSchema>;
 
-const SEX_OPTIONS = [
-  { value: 'male', label: 'Male' },
-  { value: 'female', label: 'Female' },
-  { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+/** Two rows of two tiles. */
+const SEX_ROWS = [
+  [
+    { value: 'male', label: 'Male' },
+    { value: 'female', label: 'Female' },
+  ],
+  [
+    { value: 'other', label: 'Other' },
+    { value: 'prefer_not_to_say', label: 'Prefer not to say' },
+  ],
 ] as const;
 
 export default function BodyScreen() {
@@ -61,20 +67,27 @@ export default function BodyScreen() {
           control={control}
           name="sex"
           render={({ field: { value, onChange } }) => (
-            <View style={styles.tiles}>
-              {SEX_OPTIONS.map((option) => (
-                <ChoiceTile
-                  key={option.value}
-                  testID={`sex-${option.value}`}
-                  label={option.label}
-                  selected={value === option.value}
-                  onPress={() => onChange(option.value)}
-                />
+            <View style={styles.tileRows}>
+              {SEX_ROWS.map((row) => (
+                <View key={row[0].value} style={styles.tiles}>
+                  {row.map((option) => (
+                    <ChoiceTile
+                      key={option.value}
+                      testID={`sex-${option.value}`}
+                      label={option.label}
+                      selected={value === option.value}
+                      onPress={() => onChange(option.value)}
+                    />
+                  ))}
+                </View>
               ))}
             </View>
           )}
         />
         {errors.sex ? <Text style={text.error}>Choose an option</Text> : null}
+        <Text style={text.small}>
+          We use this to work out your calories and choose the right health questions. If Male or Female doesn't fit, choose Other.
+        </Text>
       </View>
 
       <View style={styles.block}>
@@ -99,5 +112,6 @@ export default function BodyScreen() {
 const styles = StyleSheet.create({
   block: { gap: 10 },
   heading: { ...text.label, fontSize: 15, fontFamily: 'PlusJakartaSans_700Bold' },
+  tileRows: { gap: 8 },
   tiles: { flexDirection: 'row', gap: 8 },
 });

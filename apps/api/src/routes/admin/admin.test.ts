@@ -422,6 +422,23 @@ describe('PATCH /admin/foods/:id', () => {
       .send(body);
   }
 
+  it('saves a density, and an edit without it keeps the saved value', async () => {
+    const recipe = await seedOneDraftRecipe();
+    const foodId = recipe.ingredients[0]!.foodId.toString();
+    expect((await patchFood(foodId, { densityGPerMl: 1.03 })).body.densityGPerMl).toBe(1.03);
+    const edited = await patchFood(foodId, { name: 'Renamed food' });
+    expect(edited.body).toMatchObject({ name: 'Renamed food', densityGPerMl: 1.03 });
+    expect((await patchFood(foodId, { densityGPerMl: 0 })).status).toBe(400);
+  });
+
+  it('saves the estimated piece and bunch weights', async () => {
+    const recipe = await seedOneDraftRecipe();
+    const foodId = recipe.ingredients[0]!.foodId.toString();
+    const saved = await patchFood(foodId, { gramsPerPiece: 110, gramsPerBunch: 240 });
+    expect(saved.body).toMatchObject({ gramsPerPiece: 110, gramsPerBunch: 240 });
+    expect((await patchFood(foodId, { gramsPerPiece: 0 })).status).toBe(400);
+  });
+
   it('recalculates the recipes that use the food, and keeps their status and raw grams', async () => {
     const recipe = await seedOneDraftRecipe();
     await RecipeModel.updateOne({ _id: recipe._id }, { status: 'approved' });

@@ -59,6 +59,8 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
     onSubmit(values);
     // Clear it first: reset() alone keeps a field whose default is empty, so the next food would get this factor.
     setValue('yieldFactor', undefined);
+    setValue('gramsPerPiece', undefined);
+    setValue('gramsPerBunch', undefined);
     reset(DEFAULT_VALUES);
   }
 
@@ -149,6 +151,31 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
           <span className="text-xs text-danger">{errors.yieldFactor.message}</span>
         ) : null}
       </label>
+
+      <div className="flex flex-wrap gap-4">
+        {(
+          [
+            ['gramsPerPiece', 'Grams per piece (optional, estimate)'],
+            ['gramsPerBunch', 'Grams per bunch (optional, estimate)'],
+          ] as const
+        ).map(([field, label]) => (
+          <label key={field} className="flex flex-col gap-1 text-sm text-ink-soft">
+            {label}
+            <input
+              type="number"
+              step="any"
+              {...register(field, {
+                setValueAs: (value: unknown) =>
+                  value === '' || value === undefined || value === null ? undefined : Number(value),
+              })}
+              className="w-32 rounded-lg border border-line px-3 py-2 text-ink"
+            />
+            {errors[field] ? (
+              <span className="text-xs text-danger">{errors[field]?.message}</span>
+            ) : null}
+          </label>
+        ))}
+      </div>
 
       <div className="flex flex-wrap gap-2">
         {ALLERGENS.map((allergen) => {

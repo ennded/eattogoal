@@ -112,7 +112,8 @@ export async function importSampleData(
       continue;
     }
 
-    const value = { ...result.data, source: SAMPLE_SOURCE };
+    // These file values are only starting values: a saved one (for example edited by an admin) is kept.
+    const { densityGPerMl, gramsPerPiece, gramsPerBunch, ...value } = { ...result.data, source: SAMPLE_SOURCE };
     const doc = await FoodModel.findOneAndUpdate(
       { name: value.name },
       { $set: value },
@@ -120,6 +121,11 @@ export async function importSampleData(
     );
     if (!doc) {
       throw new Error(`Failed to upsert food "${value.name}"`);
+    }
+    for (const [field, start] of Object.entries({ densityGPerMl, gramsPerPiece, gramsPerBunch })) {
+      if (start !== undefined) {
+        await FoodModel.updateOne({ _id: doc._id, [field]: { $exists: false } }, { $set: { [field]: start } });
+      }
     }
     foodIdByName.set(value.name, doc._id);
     inserted.foods++;

@@ -49,8 +49,8 @@ describe('goalCalories', () => {
     expect(result.floorApplied).toBe(true);
   });
 
-  it('applies the "prefer not to say" floor of 1350', () => {
-    const result = goalCalories(1000, 'lose', 'prefer_not_to_say');
+  it.each(['other', 'prefer_not_to_say'] as const)('applies the "%s" floor of 1350', (sex) => {
+    const result = goalCalories(1000, 'lose', sex);
     expect(result.calories).toBe(1350);
     expect(result.floorApplied).toBe(true);
   });

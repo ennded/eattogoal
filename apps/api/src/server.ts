@@ -8,6 +8,8 @@ import { connectWithRetry, disconnect } from './db/connect.js';
 import { ConsoleSmsProvider } from './services/sms/SmsProvider.js';
 import { MockGoalParser } from './services/goal/GoalParser.js';
 import { MockGoogleVerifier, RealGoogleVerifier } from './services/google/GoogleVerifier.js';
+import { MockInstamartClient } from './services/instamart/mockClient.js';
+import { SwiggyInstamartClient } from './services/instamart/swiggyClient.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 dotenv.config({ path: path.join(repoRoot, '.env') });
@@ -37,6 +39,17 @@ if (env.NODE_ENV === 'production') {
   }
 }
 
+// Instamart is off unless INSTAMART_ENABLED=true. loadEnv() already refuses the mock client in production.
+const instamart =
+  env.INSTAMART_ENABLED && env.INSTAMART_TOKEN_KEY && env.SWIGGY_REDIRECT_URI
+    ? {
+        client: env.INSTAMART_CLIENT === 'swiggy' ? new SwiggyInstamartClient(env.SWIGGY_BASE_URL, env.INSTAMART_CHECKOUT_ENABLED) : new MockInstamartClient(),
+        tokenKey: env.INSTAMART_TOKEN_KEY,
+        redirectUri: env.SWIGGY_REDIRECT_URI,
+        checkoutEnabled: env.INSTAMART_CHECKOUT_ENABLED,
+      }
+    : undefined;
+
 const logger = pino({ level: env.LOG_LEVEL });
 
 const app = createApp({
@@ -51,6 +64,7 @@ const app = createApp({
   googleVerifier,
   healthEncryptionKey: env.HEALTH_ENCRYPTION_KEY,
   nodeEnv: env.NODE_ENV,
+  instamart,
 });
 
 connectWithRetry(env.MONGODB_URI, logger);

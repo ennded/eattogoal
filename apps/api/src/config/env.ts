@@ -16,6 +16,27 @@ const envSchema = z.object({
   HEALTH_ENCRYPTION_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, 'HEALTH_ENCRYPTION_KEY must be a 64-character hex string (32 bytes)'),
+  // Instamart cart fill. Off unless set to "true".
+  INSTAMART_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // "mock" is a fake Swiggy for development and tests. Production refuses it.
+  INSTAMART_CLIENT: z.enum(['swiggy', 'mock']).default('mock'),
+  // Lets users place REAL Swiggy orders from the app, after they confirm. Off unless set to "true".
+  INSTAMART_CHECKOUT_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // Encrypts the Swiggy tokens. 64-char hex = 32 bytes. Use: openssl rand -hex 32
+  INSTAMART_TOKEN_KEY: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'INSTAMART_TOKEN_KEY must be a 64-character hex string (32 bytes)')
+    .optional(),
+  SWIGGY_BASE_URL: z.string().url().default('https://mcp.swiggy.com'),
+  // This API's callback, exactly as registered with Swiggy, e.g. http://localhost:4000/api/v1/instamart/callback
+  SWIGGY_REDIRECT_URI: z.string().url().optional(),
+}).superRefine((env, ctx) => {
+  if (!env.INSTAMART_ENABLED) return;
+  if (!env.INSTAMART_TOKEN_KEY) ctx.addIssue({ code: 'custom', path: ['INSTAMART_TOKEN_KEY'], message: 'INSTAMART_TOKEN_KEY is required when INSTAMART_ENABLED=true' });
+  if (!env.SWIGGY_REDIRECT_URI) ctx.addIssue({ code: 'custom', path: ['SWIGGY_REDIRECT_URI'], message: 'SWIGGY_REDIRECT_URI is required when INSTAMART_ENABLED=true' });
+  if (env.NODE_ENV === 'production' && env.INSTAMART_CLIENT === 'mock') {
+    ctx.addIssue({ code: 'custom', path: ['INSTAMART_CLIENT'], message: 'The mock Instamart client cannot be used in production' });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;

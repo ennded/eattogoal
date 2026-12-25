@@ -30,7 +30,7 @@ Eat2Goal turns a health goal into an exact 7-day Indian meal plan and a grocery 
 - Every number the user sees (calories, protein, carbs, fat, grams, quantities, prices) is calculated by code from the database. AI may only choose dishes from a filtered list and write explanations.
 - Nutrition is stored once per 100 g of raw food. Recipes store raw grams per serving. Everything else is computed. `per100g` and `rawGrams` are always raw, never cooked. The cooked weight is `rawGrams x yieldFactor` (on the Food), computed only for display. Nutrition, cost and grocery amounts use raw grams.
 - Health details are never sent to the AI and are encrypted at field level.
-- The user always confirms before anything is added to a grocery cart. The app never handles grocery payments.
+- The user always confirms before anything is added to a grocery cart. The app may place a Swiggy order only after the user has seen the items, total and address and chosen how to pay (off unless `INSTAMART_CHECKOUT_ENABLED=true`). Payment happens in the UPI app or on Swiggy's page, or in cash. The app never sees or stores payment details.
 - Out-of-scope users (under 18, pregnancy, kidney or liver disease, insulin, diabetes, cholesterol, PCOS in version 1) get a doctor message, not a plan.
 
 ## Design tokens (Tailwind theme)

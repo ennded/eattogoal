@@ -7,6 +7,9 @@ export default function AppLayout() {
       {/* Recipe and targets slide in from the right, over the tabs. */}
       <Stack.Screen name="recipe/[id]" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="targets" options={{ animation: 'slide_from_right' }} />
+      {/* Swiggy cart fill. The connected route is the deep link the Swiggy login comes back to. */}
+      <Stack.Screen name="instamart/index" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="instamart/connected" options={{ animation: 'fade' }} />
     </Stack>
   );
 }

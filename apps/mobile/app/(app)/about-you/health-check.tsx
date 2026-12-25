@@ -1,45 +1,44 @@
-import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useMutation } from '@tanstack/react-query';
-import { healthCheckSchema, type HealthCheck } from '@eat2goal/shared';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { healthConditionsFor } from '@eat2goal/shared';
 import { Button } from '../../../src/components/Button';
 import { FlowHeader } from '../../../src/components/FlowHeader';
-import { PrivacyNote } from '../../../src/components/PrivacyNote';
 import { Screen } from '../../../src/components/Screen';
-import { YesNo } from '../../../src/components/YesNo';
-import { submitHealthCheck } from '../../../src/lib/profileService';
-import { text } from '../../../src/theme/tokens';
+import { fetchProfile, submitHealthCheck } from '../../../src/lib/profileService';
+import { useAuthStore } from '../../../src/stores/authStore';
+import { useProfileDraftStore } from '../../../src/stores/profileDraftStore';
+import { colors, radius, text } from '../../../src/theme/tokens';
 
-const QUESTIONS: Array<{ key: keyof HealthCheck; label: string }> = [
-  { key: 'isPregnant', label: 'Are you currently pregnant?' },
-  { key: 'isBreastfeeding', label: 'Are you currently breastfeeding?' },
-  { key: 'hasKidneyDisease', label: 'Do you have kidney disease?' },
-  { key: 'hasLiverDisease', label: 'Do you have liver disease?' },
-  { key: 'hasDiabetesType1', label: 'Do you have Type 1 diabetes?' },
-  { key: 'hasDiabetesType2', label: 'Do you have Type 2 diabetes?' },
-  { key: 'usesInsulin', label: 'Do you use insulin?' },
-  { key: 'hasHighCholesterol', label: 'Have you been told you have high cholesterol?' },
-  { key: 'hasPcos', label: 'Have you been diagnosed with PCOS?' },
-  { key: 'hasEatingDisorder', label: 'Have you been treated for an eating disorder?' },
-];
-
-type Answers = Record<keyof HealthCheck, boolean | null>;
-const EMPTY = Object.fromEntries(QUESTIONS.map((q) => [q.key, null])) as Answers;
-
+/** One list and one yes/no. PRIVACY: the answer is sent once, never kept on the phone, and never says which condition. */
 export default function HealthCheckScreen() {
   const router = useRouter();
-  // PRIVACY: the answers live only in this screen's state. They are sent once and never stored on the phone.
-  const [answers, setAnswers] = useState<Answers>(EMPTY);
-  const allAnswered = QUESTIONS.every((q) => answers[q.key] !== null);
+  const userId = useAuthStore((s) => s.user?.id);
+  const draftSex = useProfileDraftStore((s) => s.body.sex);
+  // The app was closed midway: ask the server for the gender. If that fails, the full list is shown.
+  const profile = useQuery({ queryKey: ['profile', userId], queryFn: fetchProfile, enabled: !draftSex, retry: false });
+  const loadingSex = !draftSex && profile.isFetching;
+  const conditions = healthConditionsFor(draftSex ?? profile.data?.sex);
 
   const send = useMutation({
-    mutationFn: () => submitHealthCheck(healthCheckSchema.parse(answers)),
+    mutationFn: (anyApply: boolean) => submitHealthCheck({ anyApply }),
     onSuccess: (result) => {
       if (result.eligible) router.push('/about-you/consents');
       else router.replace('/about-you/doctor');
     },
   });
+
+  // Two equal buttons on purpose: a highlighted "No" would push people past a safety question.
+  const answerButton = (title: string, anyApply: boolean, testID: string) => (
+    <Button
+      title={title}
+      variant="secondary"
+      onPress={() => send.mutate(anyApply)}
+      disabled={loadingSex || send.isPending}
+      loading={send.isPending && send.variables === anyApply}
+      testID={testID}
+    />
+  );
 
   return (
     <Screen
@@ -53,28 +52,41 @@ export default function HealthCheckScreen() {
               {send.error instanceof Error ? send.error.message : 'Could not send. Please try again.'}
             </Text>
           ) : null}
-          <Button title="Continue" onPress={() => send.mutate()} disabled={!allAnswered} loading={send.isPending} testID="health-continue" />
+          {answerButton('Yes, one or more', true, 'health-yes')}
+          {answerButton('No, none of these', false, 'health-no')}
         </>
       }
     >
-      <View style={{ gap: 4 }}>
+      <View style={styles.heading}>
         <Text style={text.title} accessibilityRole="header">
-          A quick health check
+          Do any of these apply to you?
         </Text>
-        <Text style={{ ...text.body, fontSize: 14, lineHeight: 21 }}>This keeps your plan safe. Answer what you are comfortable with.</Text>
+        <Text style={styles.intro}>With these, a doctor should set your calories. This keeps your plan safe.</Text>
       </View>
 
-      {QUESTIONS.map((q) => (
-        <YesNo
-          key={q.key}
-          testID={`q-${q.key}`}
-          question={q.label}
-          value={answers[q.key]}
-          onChange={(v) => setAnswers((prev) => ({ ...prev, [q.key]: v }))}
-        />
-      ))}
+      <View style={styles.card}>
+        {loadingSex ? (
+          <ActivityIndicator color={colors.primary} testID="health-loading" />
+        ) : (
+          conditions.map((condition) => (
+            <View key={condition.key} style={styles.row} testID={`condition-${condition.key}`}>
+              <View style={styles.dot} />
+              <Text style={styles.label}>{condition.label}</Text>
+            </View>
+          ))
+        )}
+      </View>
 
-      <PrivacyNote />
+      <Text style={text.small}>You don't need to say which one. We only save yes or no.</Text>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  heading: { gap: 4 },
+  intro: { ...text.body, fontSize: 14, lineHeight: 21 },
+  card: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, padding: 16, gap: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  label: { ...text.label, flex: 1, fontSize: 16, lineHeight: 22 },
+});

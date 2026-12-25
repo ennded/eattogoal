@@ -235,7 +235,8 @@ export default function PlanScreen() {
   }
 
   const isDraft = plan.status === 'draft';
-  // One main button: what fixes the problem, else Approve. The API refuses swaps once a plan is approved.
+  // One main button: what fixes the problem, else Approve on a draft, else the next step (the grocery list).
+  // The API refuses swaps once a plan is approved.
   let footer = isDraft ? (
     <>
       <Text style={styles.footnote} testID="swap-footnote">
@@ -249,7 +250,9 @@ export default function PlanScreen() {
         testID="plan-approve"
       />
     </>
-  ) : undefined;
+  ) : (
+    <Button title="See grocery list" onPress={() => router.navigate('/grocery')} testID="plan-grocery" />
+  );
   if (actionProblem?.fix === 'reload') footer = reloadButton('Reload');
   else if (build.isPending || build.isError || actionProblem?.fix === 'rebuild') footer = buildButton('Build a new plan');
 

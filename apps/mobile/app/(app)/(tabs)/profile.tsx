@@ -5,6 +5,7 @@ import { ChevronRight, Target } from 'lucide-react-native';
 import { Button } from '../../../src/components/Button';
 import { PressableScale } from '../../../src/components/PressableScale';
 import { Screen } from '../../../src/components/Screen';
+import { SwiggyProfileRow } from '../../../src/components/instamart/SwiggyProfileRow';
 import { TabTitle } from '../../../src/components/TabTitle';
 import { logout } from '../../../src/lib/authService';
 import { formatE164 } from '../../../src/lib/phone';
@@ -44,6 +45,7 @@ export default function ProfileScreen() {
         </View>
         <ChevronRight size={20} color={colors.inkSoft} strokeWidth={2} />
       </PressableScale>
+      <SwiggyProfileRow />
     </Screen>
   );
 }

@@ -243,65 +243,77 @@ describe('Home and budget (mockup 11)', () => {
   });
 });
 
-describe('Health check (mockup 12)', () => {
-  async function answerAll(value: 'yes' | 'no', except?: { key: string; value: 'yes' | 'no' }) {
-    const keys = [
-      'isPregnant', 'isBreastfeeding', 'hasKidneyDisease', 'hasLiverDisease', 'hasDiabetesType1',
-      'hasDiabetesType2', 'usesInsulin', 'hasHighCholesterol', 'hasPcos', 'hasEatingDisorder',
-    ];
-    for (const key of keys) {
-      const v = except && except.key === key ? except.value : value;
-      await fireEvent.press(screen.getByTestId(`q-${key}-${v}`));
-    }
-    return keys;
-  }
+describe('Health check (one list, one yes/no)', () => {
+  const eligible = async () => jsonResponse(200, { eligible: true, doctorMessage: false });
+  const shown = () => screen.getAllByTestId(/^condition-/).map((row) => String(row.props.testID).replace('condition-', ''));
+  const EVERYONE = ['kidney_or_liver', 'diabetes_or_insulin', 'high_cholesterol', 'eating_disorder'];
+  const FULL = ['pregnant_or_breastfeeding', 'pcos', ...EVERYONE];
 
-  it('shows all 10 questions with Yes/No pills, and Continue is off until every one is answered', async () => {
-    const fetchMock = setFetch(async () => jsonResponse(200, { eligible: true, doctorMessage: false }));
+  it('male: does not list pregnancy, breastfeeding or PCOS', async () => {
+    const fetchMock = setFetch(eligible);
+    useProfileDraftStore.getState().setBody({ sex: 'male' });
     await renderWithQuery(<HealthCheckScreen />);
 
-    expect(screen.getAllByText('Yes')).toHaveLength(10);
-    expect(screen.getAllByText('No')).toHaveLength(10);
-    expect(screen.getByText('Used only to calculate your plan. Never shared.')).toBeTruthy();
-    expect(screen.getByTestId('health-continue').props.accessibilityState.disabled).toBe(true);
-
-    await fireEvent.press(screen.getByTestId('q-isPregnant-no'));
-    await fireEvent.press(screen.getByTestId('health-continue'));
+    expect(shown()).toEqual(EVERYONE);
+    expect(screen.queryByText(/pregnant/i)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('sends all 10 answers with POST /profile/health-check and goes to Consents when eligible', async () => {
-    const fetchMock = setFetch(async () => jsonResponse(200, { eligible: true, doctorMessage: false }));
+  it.each(['female', 'other', 'prefer_not_to_say'] as const)('%s: lists everything', async (sex) => {
+    setFetch(eligible);
+    useProfileDraftStore.getState().setBody({ sex });
+    await renderWithQuery(<HealthCheckScreen />);
+    expect(shown()).toEqual(FULL);
+  });
+
+  it('app was closed midway: takes the gender from the server', async () => {
+    const fetchMock = setFetch(async () => jsonResponse(200, profileBody({ sex: 'male' })));
     await renderWithQuery(<HealthCheckScreen />);
 
-    const keys = await answerAll('no');
-    await fireEvent.press(screen.getByTestId('health-continue'));
+    expect(await screen.findByText('Kidney or liver disease')).toBeTruthy();
+    expect(shown()).toEqual(EVERYONE);
+    expect(fetchMock.mock.calls[0]![0]).toBe('http://10.0.2.2:4000/api/v1/profile');
+  });
+
+  it('gender cannot be loaded: lists everything', async () => {
+    setFetch(async () => jsonResponse(500, errorBody('SERVER_ERROR', 'Try again later.')));
+    await renderWithQuery(<HealthCheckScreen />);
+
+    expect(await screen.findByText('Pregnant or breastfeeding')).toBeTruthy();
+    expect(shown()).toEqual(FULL);
+  });
+
+  it('"No, none of these" sends one no and goes to Consents', async () => {
+    const fetchMock = setFetch(eligible);
+    useProfileDraftStore.getState().setBody({ sex: 'female' });
+    await renderWithQuery(<HealthCheckScreen />);
+    await fireEvent.press(screen.getByTestId('health-no'));
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/about-you/consents'));
-    const call = sent(fetchMock);
-    expect(call.url).toBe('http://10.0.2.2:4000/api/v1/profile/health-check');
-    expect(call.method).toBe('POST');
-    expect(call.body).toEqual(Object.fromEntries(keys.map((k) => [k, false])));
+    expect(sent(fetchMock)).toEqual({
+      url: 'http://10.0.2.2:4000/api/v1/profile/health-check',
+      method: 'POST',
+      body: { anyApply: false },
+    });
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('a "yes" on a risk question routes to the doctor screen', async () => {
+  it('"Yes, one or more" sends one yes and opens the doctor screen', async () => {
     const fetchMock = setFetch(async () => jsonResponse(200, { eligible: false, doctorMessage: true }));
+    useProfileDraftStore.getState().setBody({ sex: 'female' });
     await renderWithQuery(<HealthCheckScreen />);
-
-    await answerAll('no', { key: 'usesInsulin', value: 'yes' });
-    await fireEvent.press(screen.getByTestId('health-continue'));
+    await fireEvent.press(screen.getByTestId('health-yes'));
 
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you/doctor'));
-    expect((sent(fetchMock).body as Record<string, boolean>).usesInsulin).toBe(true);
+    expect(sent(fetchMock).body).toEqual({ anyApply: true });
     expect(mockPush).not.toHaveBeenCalled();
   });
 
   it('shows the API message and stays here when sending fails', async () => {
     setFetch(async () => jsonResponse(500, errorBody('SERVER_ERROR', 'Try again later.')));
+    useProfileDraftStore.getState().setBody({ sex: 'male' });
     await renderWithQuery(<HealthCheckScreen />);
-    await answerAll('no');
-    await fireEvent.press(screen.getByTestId('health-continue'));
+    await fireEvent.press(screen.getByTestId('health-no'));
 
     expect(await screen.findByText('Try again later.')).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
@@ -440,17 +452,15 @@ describe('privacy: nothing from the new steps reaches storage', () => {
     (SecureStore.setItemAsync as jest.Mock).mockClear();
   });
 
-  it('health answers (even "yes" on every question) are not written to AsyncStorage or SecureStore', async () => {
+  it('the health answer is not written to AsyncStorage or SecureStore', async () => {
     setFetch(async () => jsonResponse(200, { eligible: false, doctorMessage: true }));
+    useProfileDraftStore.getState().setBody({ sex: 'female' });
     await renderWithQuery(<HealthCheckScreen />);
-    for (const key of ['isPregnant', 'isBreastfeeding', 'hasKidneyDisease', 'hasLiverDisease', 'hasDiabetesType1', 'hasDiabetesType2', 'usesInsulin', 'hasHighCholesterol', 'hasPcos', 'hasEatingDisorder']) {
-      await fireEvent.press(screen.getByTestId(`q-${key}-yes`));
-    }
-    await fireEvent.press(screen.getByTestId('health-continue'));
+    await fireEvent.press(screen.getByTestId('health-yes'));
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you/doctor'));
 
     const written = writtenToStorage();
-    for (const key of ['isPregnant', 'usesInsulin', 'hasPcos', 'hasEatingDisorder', 'eligible', 'healthEligible']) {
+    for (const key of ['anyApply', 'eligible', 'healthEligible']) {
       expect(written).not.toContain(key);
     }
   });

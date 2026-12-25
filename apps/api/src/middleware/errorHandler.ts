@@ -4,11 +4,14 @@ import type { Logger } from 'pino';
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** Extra facts for the app, for example how many items a cart already has. Never secrets. */
+  readonly details?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -31,8 +34,9 @@ export function createErrorHandler(logger: Logger, isProduction: boolean) {
 
     logger.error({ err, status, code }, 'Request error');
 
+    const details = isApiError ? err.details : undefined;
     res.status(status).json({
-      error: { code, message },
+      error: details ? { code, message, details } : { code, message },
     });
   };
 }

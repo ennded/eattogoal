@@ -3,10 +3,11 @@ import type { Sex, MainGoal, ActivityLevel, ProteinAddOn } from './schema.js';
 /** Bump this whenever the formulas below change, so stored plans can be re-checked against new logic. */
 export const CALC_VERSION = '1.0.0';
 
-/** Mifflin-St Jeor sex constant. "prefer_not_to_say" uses the average of male and female. */
+/** Mifflin-St Jeor sex constant. "other" and "prefer_not_to_say" use the average of male and female. */
 export const BMR_SEX_CONSTANT: Record<Sex, number> = {
   male: 5,
   female: -161,
+  other: (5 + -161) / 2,
   prefer_not_to_say: (5 + -161) / 2,
 };
 
@@ -41,6 +42,7 @@ export const GOAL_CALORIE_ROUNDING = 10;
 export const CALORIE_FLOOR: Record<Sex, number> = {
   female: 1200,
   male: 1500,
+  other: 1350,
   prefer_not_to_say: 1350,
 };
 

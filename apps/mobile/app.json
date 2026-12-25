@@ -18,7 +18,11 @@
           "imageWidth": 240,
           "resizeMode": "contain"
         }
-      ]
-    ]
+      ],
+      "expo-web-browser"
+    ],
+    "android": {
+      "package": "com.anonymous.eat2goal"
+    }
   }
 }

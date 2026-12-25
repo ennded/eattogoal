@@ -9,7 +9,9 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "seed": "tsx src/seed.ts"
+    "seed": "tsx src/seed.ts",
+    "add-piece-weights": "tsx src/scripts/addPieceWeights.ts",
+    "instamart:live-check": "tsx src/scripts/instamartLiveCheck.ts"
   },
   "dependencies": {
     "@eat2goal/shared": "*",

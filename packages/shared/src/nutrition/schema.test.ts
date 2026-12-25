@@ -21,7 +21,7 @@ import {
 
 describe('nutrition schemas', () => {
   it('parses every sex, activity level, main goal and add-on', () => {
-    for (const sex of ['male', 'female', 'prefer_not_to_say']) {
+    for (const sex of ['male', 'female', 'other', 'prefer_not_to_say']) {
       expect(sexSchema.parse(sex)).toBe(sex);
     }
     for (const activity of ['sitting', 'light', 'active', 'very_active']) {
@@ -34,7 +34,7 @@ describe('nutrition schemas', () => {
   });
 
   it('rejects an invalid sex', () => {
-    expect(() => sexSchema.parse('other')).toThrow();
+    expect(() => sexSchema.parse('unknown')).toThrow();
   });
 
   it('parses a profile input and defaults addOns/indianAdjustment', () => {

@@ -14,10 +14,11 @@ describe('bmr', () => {
     expect(bmr('female', 70, 170, 30)).toBe(10 * 70 + 6.25 * 170 - 5 * 30 - 161);
   });
 
-  it('uses the average of male and female for "prefer not to say"', () => {
+  it('uses the average of male and female for "other" and "prefer not to say"', () => {
     const male = bmr('male', 70, 170, 30);
     const female = bmr('female', 70, 170, 30);
     expect(bmr('prefer_not_to_say', 70, 170, 30)).toBeCloseTo((male + female) / 2);
+    expect(bmr('other', 70, 170, 30)).toBeCloseTo((male + female) / 2);
   });
 
   it('applies the Indian adjustment only when the flag is set', () => {

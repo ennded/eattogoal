@@ -17,5 +17,9 @@ export function reanimatedStandIn() {
     FadeOut: { duration: () => undefined },
     SlideInDown: { duration: () => undefined },
     LinearTransition: { duration: () => undefined },
+    FadeInDown: { duration: () => ({ delay: () => undefined }), delay: () => ({ duration: () => undefined }) },
+    ZoomIn: { duration: () => undefined },
+    withSequence: (...animations: unknown[]) => animations[animations.length - 1],
+    Easing: { inOut: () => undefined, ease: undefined },
   };
 }

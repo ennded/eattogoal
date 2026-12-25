@@ -10,7 +10,8 @@ import { PLAN_ID, planBody } from '../test-utils/planBody';
 
 const mockReplace = jest.fn();
 const mockNavigate = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, navigate: mockNavigate }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace, navigate: mockNavigate, push: mockPush }) }));
 
 type Answer = () => unknown;
 const apiError = (status: number, code: string): Answer => () => jsonResponse(status, errorBody(code, `API text for ${code}`));
@@ -23,6 +24,8 @@ interface Answers {
   current?: Answer;
   list?: Answer;
   profile?: Answer;
+  /** GET /instamart/status. Default: the feature is off. */
+  instamart?: Answer;
   build?: Answer;
   /** Replaces the fake PUT /pantry. Return undefined to let the fake one answer. */
   put?: (items: { foodId: string; grams: number }[]) => unknown;
@@ -40,6 +43,7 @@ function setApi(answers: Answers = {}) {
     if (call === 'GET /plans/current') return (answers.current ?? (() => jsonResponse(200, approvedPlan())))();
     if (call === `GET /plans/${PLAN_ID}/grocery-list`) return (answers.list ?? defaultList)();
     if (call === 'GET /profile') return (answers.profile ?? (() => jsonResponse(200, profileBody())))();
+    if (call === 'GET /instamart/status') return (answers.instamart ?? apiError(404, 'FEATURE_DISABLED'))();
     if (call === 'GET /pantry') return jsonResponse(200, pantryBody(state.pantry));
     if (call === 'PUT /pantry') {
       const { items } = JSON.parse(String(init.body)) as { items: { foodId: string; grams: number }[] };
@@ -419,5 +423,32 @@ describe('Grocery: find in shop', () => {
     await fireEvent.press(screen.getByTestId('shop-zepto'));
     expect(await screen.findByTestId('shop-error')).toHaveTextContent(/^We couldn't open Zepto\./);
     expect(screen.getByTestId('shop-sheet')).toBeTruthy();
+  });
+});
+
+describe('Grocery: fill the Swiggy cart', () => {
+  it('is hidden while the feature is off', async () => {
+    const api = setApi();
+    await renderGrocery();
+    await screen.findByTestId(`grocery-row-${RICE}`);
+    await waitFor(() => expect(api.calls()).toContain('GET /instamart/status'));
+    await settle();
+    expect(screen.queryByTestId('grocery-instamart')).toBeNull();
+  });
+
+  it('is hidden when the status does not load', async () => {
+    setApi({ instamart: offline });
+    await renderGrocery();
+    await screen.findByTestId(`grocery-row-${RICE}`);
+    await settle();
+    expect(screen.queryByTestId('grocery-instamart')).toBeNull();
+  });
+
+  it('opens the cart flow when the feature is on', async () => {
+    setApi({ instamart: () => jsonResponse(200, { connected: false, connectedAt: null }) });
+    await renderGrocery();
+    await fireEvent.press(await screen.findByTestId('grocery-instamart'));
+    expect(mockPush).toHaveBeenCalledWith('/instamart');
+    await settle();
   });
 });

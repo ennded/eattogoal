@@ -52,7 +52,7 @@ describe('Body (gender and age)', () => {
 
     expect(screen.getByText('Tell us a little about you')).toBeTruthy();
     expect(screen.getByText('Step 2 of 3')).toBeTruthy();
-    for (const label of ['Male', 'Female', 'Prefer not to say']) expect(screen.getByText(label)).toBeTruthy();
+    for (const label of ['Male', 'Female', 'Other', 'Prefer not to say']) expect(screen.getByText(label)).toBeTruthy();
     expect(screen.getByText('Used only to calculate your plan. Never shared.')).toBeTruthy();
     expect(screen.queryByLabelText('Back')).toBeNull();
     expect(screen.queryByText(/Hi /)).toBeNull(); // greeting needs a name: hidden, as on the web

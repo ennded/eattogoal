@@ -12,6 +12,7 @@ import {
   calculateTargets,
   proteinAddOnSchema,
   type ProteinAddOn,
+  type Sex,
   mealSplit,
   savePinnedMealsRequestSchema,
   saveAvoidFoodsRequestSchema,
@@ -23,13 +24,11 @@ import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import type { GoalParser } from '../../services/goal/GoalParser.js';
 import { parseBody } from '../admin/validateBody.js';
-import { encrypt } from '../../services/encryption.js';
 import { z } from 'zod';
 
 export interface ProfileRouterOptions {
   jwtSecret: string;
   goalParser: GoalParser;
-  healthEncryptionKey: string;
 }
 
 const customGoalRequestSchema = z.object({
@@ -42,7 +41,7 @@ const weighInRequestSchema = z.object({
   weightKg: z.number().positive(),
 });
 
-export function createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey }: ProfileRouterOptions): Router {
+export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOptions): Router {
   const router = Router();
   const auth = requireAuth(jwtSecret);
 
@@ -84,6 +83,13 @@ export function createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey
     try {
       const userId = req.user!.sub;
       const data = parseBody(bodySchema, req.body);
+
+      // The health check lists different conditions for each gender, so a new gender means asking again.
+      // Only a passed check is cleared: "not eligible" stays until the user answers again.
+      await ProfileModel.updateOne(
+        { userId, healthEligible: true, sex: { $nin: [data.sex, null] } },
+        { $unset: { healthEligible: 1 } },
+      );
 
       const profile = await ProfileModel.findOneAndUpdate(
         { userId },
@@ -165,23 +171,16 @@ export function createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey
     }
   });
 
-  // POST /profile/health-check — step 5 (answers never stored in plain text)
+  // POST /profile/health-check — step 5 (one yes/no; we never learn or store which condition)
   router.post('/health-check', auth, async (req: Request, res: Response, next) => {
     try {
       const userId = req.user!.sub;
       const answers = parseBody(healthCheckSchema, req.body);
       const eligible = isEligible(answers);
 
-      const encrypted = encrypt(JSON.stringify(answers), healthEncryptionKey);
-
       await ProfileModel.findOneAndUpdate(
         { userId },
-        {
-          $set: {
-            healthEligible: eligible,
-            healthAnswersEncrypted: encrypted,
-          },
-        },
+        { $set: { healthEligible: eligible } },
         { upsert: true, setDefaultsOnInsert: true },
       );
 
@@ -208,6 +207,9 @@ export function createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey
       if (profile.healthEligible === false) {
         throw new ApiError(403, 'NOT_ELIGIBLE', 'User is not eligible for a meal plan. Please consult a doctor.');
       }
+      if (profile.healthEligible !== true) {
+        throw new ApiError(400, 'HEALTH_CHECK_REQUIRED', 'Complete the health check first.');
+      }
 
       const update: Record<string, unknown> = {
         dataProcessingConsent: true,
@@ -226,7 +228,7 @@ export function createProfileRouter({ jwtSecret, goalParser, healthEncryptionKey
       ) {
         const targets = calculateTargets({
           age: profile.age,
-          sex: profile.sex as 'male' | 'female' | 'prefer_not_to_say',
+          sex: profile.sex as Sex,
           heightCm: profile.heightCm,
           weightKg: profile.weightKg,
           activity: profile.activityLevel as 'sitting' | 'light' | 'active' | 'very_active',

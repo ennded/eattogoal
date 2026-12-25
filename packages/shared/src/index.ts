@@ -126,6 +126,7 @@ export type {
 
 export { computeRecipeNutrition } from './nutrition/computeRecipeNutrition.js';
 export { rawToCookedGrams, cookedToRawGrams } from './nutrition/yield.js';
+export { gramsToMl, mlToGrams, GRAMS_PER_EGG } from './nutrition/units.js';
 export { isJainExcludedFood, jainExclusionFor, JAIN_EXCLUDED_FOODS } from './nutrition/jainGuard.js';
 export type {
   ComputedRecipeNutrition,
@@ -230,8 +231,8 @@ export type {
   AboutYou,
 } from './profile/schema.js';
 
-export { healthCheckSchema, isEligible } from './profile/healthCheck.js';
-export type { HealthCheck } from './profile/healthCheck.js';
+export { healthCheckSchema, healthConditionsFor, isEligible } from './profile/healthCheck.js';
+export type { HealthCheck, HealthCondition } from './profile/healthCheck.js';
 
 export * from './planner/index.js';
 
