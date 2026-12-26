@@ -76,7 +76,7 @@ async function newUser(extra: Record<string, unknown> = {}) {
   });
   const token = signAccessToken(user._id.toString(), 'user', JWT_SECRET);
   const id = user._id.toString();
-  const call = (method: 'get' | 'post' | 'put', path: string, body?: object) => {
+  const call = (method: 'get' | 'post' | 'put' | 'delete', path: string, body?: object) => {
     const r = request(app)[method](`/api/v1${path}`).set('Authorization', `Bearer ${token}`);
     return body ? r.send(body) : r;
   };
@@ -89,6 +89,13 @@ async function newUser(extra: Record<string, unknown> = {}) {
       return response.body;
     },
   };
+}
+
+/** A draft on the days of an approved plan, as older data may have it. */
+async function copyAsDraft(planId: string): Promise<{ id: string }> {
+  const { _id, approvedAt, grocery, ...rest } = (await MealPlanModel.findById(planId).lean())!;
+  void [_id, approvedAt, grocery];
+  return { id: (await MealPlanModel.create({ ...rest, status: 'draft' })).id as string };
 }
 
 const mealsOf = (plan: Json): Json[] => plan.days.flatMap((d: Json) => d.meals);
@@ -293,8 +300,9 @@ describe('GET /plans/current', () => {
   it('prefers the approved plan over a newer draft of the same days', async () => {
     const user = await newUser();
     const first = await user.plan();
-    await user.plan();
     await user.call('post', `/plans/${first.id}/approve`);
+    // The API keeps one draft for the same days, so an older one like this can only come from old data.
+    await copyAsDraft(first.id);
     expect((await user.call('get', '/plans/current')).body).toMatchObject({ id: first.id, status: 'approved' });
   });
 });
@@ -411,8 +419,9 @@ describe('POST /plans/:id/approve', () => {
 
   it('locks the week: no swap, no new plan and no second approval for the same days', async () => {
     const user = await newUser();
-    const [plan, draft] = [await user.plan(), await user.plan({ weekStart: '2026-06-18' })];
+    const plan = await user.plan();
     await user.call('post', `/plans/${plan.id}/approve`);
+    const draft = await copyAsDraft(plan.id);
     expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch' }), 409, 'PLAN_APPROVED');
     expectError(await user.call('post', '/plans'), 409, 'PLAN_ALREADY_APPROVED');
     expectError(await user.call('post', `/plans/${draft.id}/approve`), 409, 'PLAN_ALREADY_APPROVED');

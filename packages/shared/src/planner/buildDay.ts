@@ -13,7 +13,7 @@ import { BUDGET_SLACK, filterRecipes, isDislikeActive, sideFits, slotCalorieShar
 import { fitPortion, formatQuantity, portionAt, portionOptions, type FittedPortion } from './portion.js';
 import { mainProteinSource } from './proteinSource.js';
 import { pickWeighted } from './rng.js';
-import { SCORE_WEIGHTS, averageCostPerServing, scoreRecipe, type MealEaten, type PantryStock, type ScoreContext } from './score.js';
+import { SCORE_WEIGHTS, averageCostPerKcal, averageCostPerServing, scoreRecipe, type MealEaten, type PantryStock, type ScoreContext } from './score.js';
 import { createDaySearch, proteinCeiling, type DayLimits, type SearchItem } from './searchDay.js';
 import type { FoodLookup, PlannerProfile, PlannerRecipe, ProteinSide, ProteinSource, Rng } from './types.js';
 
@@ -79,6 +79,8 @@ export interface DayContext {
   onlyIfPassing?: boolean;
   /** Recipes to keep for other days of the week when this day can do without them. */
   saveRecipeIds?: string[];
+  /** "Make a cheaper plan": low-cost dishes score higher. Every other rule stays the same. */
+  preferLowCost?: boolean;
 }
 
 export interface PlannedMealItem {
@@ -279,6 +281,7 @@ function scoreContextFor(context: DayContext, slot: MealType, candidates: Planne
     skippedRecipeIds: context.skippedRecipeIds ?? [],
     pantry: context.pantry,
     slotAverageCost: averageCostPerServing(candidates),
+    lowCostAverage: context.preferLowCost ? averageCostPerKcal(candidates) : undefined,
     recentMeals: context.recentMeals ?? [],
     proteinSourcesToday,
     proteinSourcesThisWeek: context.proteinSourcesThisWeek,

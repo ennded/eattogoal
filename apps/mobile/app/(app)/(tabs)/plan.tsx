@@ -7,6 +7,7 @@ import { CalendarDays, Check, CircleAlert, WifiOff } from 'lucide-react-native';
 import Animated, { FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import {
   mealTypeSchema,
+  type CurrentPlanResponse,
   type MacroTargets,
   type MealType,
   type PlanMealResponse,
@@ -17,26 +18,37 @@ import { CenterMessage } from '../../../src/components/CenterMessage';
 import { Screen } from '../../../src/components/Screen';
 import { TabTitle } from '../../../src/components/TabTitle';
 import { Toast } from '../../../src/components/Toast';
+import { BudgetCard } from '../../../src/components/plan/BudgetCard';
+import { BudgetSheet } from '../../../src/components/plan/BudgetSheet';
+import { GroceryCompareCard } from '../../../src/components/plan/GroceryCompareCard';
 import { DayPicker } from '../../../src/components/plan/DayPicker';
 import { DayTotals } from '../../../src/components/plan/DayTotals';
+import { InfoCard } from '../../../src/components/plan/InfoCard';
 import { MealCard } from '../../../src/components/plan/MealCard';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../../src/components/plan/PlanSkeleton';
+import { RemakeSheet } from '../../../src/components/plan/RemakeSheet';
 import { SwapSheet } from '../../../src/components/plan/SwapSheet';
+import { formatRs } from '../../../src/lib/budgetRules';
+import { numbersChanged, otherWarnings, planAdvice } from '../../../src/lib/planAdvice';
 import { indiaToday, weekLabel } from '../../../src/lib/planDates';
 import {
   approvePlan,
   buildPlan,
+  deleteDraft,
   describePlanError,
   fetchCurrentPlan,
   fetchTargets,
   findMainMeal,
   redirectForPlanError,
   shouldRetry,
+  shownPlan,
   swapErrorKind,
   swapMealSafely,
+  withPlan,
   type PlanProblem,
 } from '../../../src/lib/planService';
+import { fetchProfile } from '../../../src/lib/profileService';
 import { useAndroidBack } from '../../../src/lib/useAndroidBack';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../../src/theme/tokens';
@@ -67,16 +79,32 @@ export default function PlanScreen() {
   const planKey = ['plan', userId];
 
   const current = useQuery({ queryKey: planKey, queryFn: fetchCurrentPlan, retry: shouldRetry });
-  const plan = current.data;
+  // While a new plan waits for approval, the screen shows that draft. The approved plan stays active behind it.
+  const plan = shownPlan(current.data);
+  const waiting = current.data?.pendingDraft !== undefined;
   const targets = useQuery({
     queryKey: ['targets', userId],
     queryFn: fetchTargets,
     retry: shouldRetry,
     enabled: Boolean(plan),
   });
+  // The budget. If it does not load, only the budget card is hidden. The Grocery tab uses the same answer.
+  const profile = useQuery({ queryKey: ['profile', userId], queryFn: fetchProfile, retry: shouldRetry, enabled: Boolean(plan) });
 
-  const showPlan = (next: PlanResponse | null) => queryClient.setQueryData(planKey, next);
-  const build = useMutation({ mutationFn: buildPlan, onSuccess: showPlan });
+  const showPlan = (next: PlanResponse) =>
+    queryClient.setQueryData<CurrentPlanResponse | null>(planKey, (now) => withPlan(now, next));
+  // A draft that is out of date next to an approved plan: its new version waits there too.
+  const build = useMutation({ mutationFn: () => buildPlan(waiting ? { replaceApproved: true } : {}), onSuccess: showPlan });
+  const discard = useMutation({
+    mutationFn: deleteDraft,
+    onSuccess: async () => {
+      queryClient.setQueryData<CurrentPlanResponse | null>(planKey, (now) => (now ? { ...now, pendingDraft: undefined } : now));
+      setToast('Your approved plan is kept');
+      await queryClient.invalidateQueries({ queryKey: planKey });
+    },
+  });
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [remake, setRemake] = useState<null | 'new' | 'cheaper'>(null);
   const approve = useMutation({
     mutationFn: approvePlan,
     onSuccess: (next) => {
@@ -107,8 +135,12 @@ export default function PlanScreen() {
     mutationFn: ({ planId, target, recheck }: { planId: string; target: SwapTarget; recheck: boolean }) =>
       swapMealSafely(planId, { date: target.date, slot: target.slot }, target.meal, recheck),
     onSuccess: (outcome, { target }) => {
-      showPlan(outcome.plan);
-      const now = outcome.plan ? findMainMeal(outcome.plan, target) : undefined;
+      // A swap changes the grocery total of a waiting draft.
+      void queryClient.invalidateQueries({ queryKey: ['grocery', userId] });
+      if (outcome.swapped && outcome.plan) showPlan(outcome.plan);
+      else queryClient.setQueryData(planKey, outcome.plan);
+      const shown = shownPlan(outcome.plan);
+      const now = shown ? findMainMeal(shown, target) : undefined;
       if (outcome.swapped) setToast(now ? `Meal swapped to ${now.name}` : 'Meal swapped');
       else setToast(now ? `This meal was already swapped to ${now.name}` : 'Your plan was updated');
       successHaptic();
@@ -132,7 +164,7 @@ export default function PlanScreen() {
       swapLock.current = false;
     },
   });
-  const busy = swap.isPending || approve.isPending || build.isPending;
+  const busy = swap.isPending || approve.isPending || build.isPending || discard.isPending;
 
   const openSwap = (date: string, slot: MealType, meal: PlanMealResponse) => {
     if (busy || swapLock.current) return;
@@ -161,13 +193,22 @@ export default function PlanScreen() {
   };
   const startApprove = (planId: string) => {
     setSwapNotice(null);
+    discard.reset();
     approve.mutate(planId);
   };
   const reload = async () => {
     await current.refetch();
     approve.reset();
     build.reset();
+    discard.reset();
     setSwapNotice(null);
+  };
+  const askRemake = (kind: 'new' | 'cheaper') => {
+    build.reset();
+    approve.reset();
+    discard.reset();
+    setSwapNotice(null);
+    setRemake(kind);
   };
 
   // A load error from an earlier visit stays until the new answer is in, so it may only redirect when idle.
@@ -193,7 +234,9 @@ export default function PlanScreen() {
     ? describePlanError(build.error, 'build')
     : approve.error
       ? describePlanError(approve.error, 'approve')
-      : swapNotice;
+      : discard.error
+        ? { ...describePlanError(discard.error, 'load'), title: "We couldn't remove the new plan" }
+        : swapNotice;
   const loadProblem = current.error ? describePlanError(current.error, 'load') : null;
   const problem = actionProblem ?? loadProblem;
 
@@ -238,6 +281,10 @@ export default function PlanScreen() {
   }
 
   const isDraft = plan.status === 'draft';
+  const budget = profile.data?.weeklyBudgetInr;
+  const people = profile.data?.householdSize;
+  const changed = numbersChanged(plan, targets.data?.targets, budget);
+  const advice = planAdvice(plan, targets.data, changed, indiaToday());
   // One main button: what fixes the problem, else Approve on a draft, else the next step (the grocery list).
   // The API refuses swaps once a plan is approved.
   let footer = isDraft ? (
@@ -249,7 +296,7 @@ export default function PlanScreen() {
         title="Approve plan"
         onPress={() => startApprove(plan.id)}
         loading={approve.isPending}
-        disabled={swap.isPending}
+        disabled={swap.isPending || discard.isPending}
         testID="plan-approve"
       />
     </>
@@ -277,6 +324,28 @@ export default function PlanScreen() {
 
         {problem ? <PlanNotice problem={problem}>{actionProblem ? null : reloadButton('Try again', 'secondary')}</PlanNotice> : null}
 
+        {waiting ? (
+          <GroceryCompareCard
+            planId={current.data!.id}
+            draftId={plan.id}
+            intro="This is a new draft. Your approved plan and grocery list change only when you approve it."
+          >
+            <Button
+              title="Keep my old plan"
+              variant="secondary"
+              onPress={() => discard.mutate(plan.id)}
+              loading={discard.isPending}
+              disabled={busy}
+              testID="plan-keep-old"
+            />
+          </GroceryCompareCard>
+        ) : null}
+        {changed ? (
+          <InfoCard title="Your numbers changed" lines={['This plan was made with your old calories, protein or budget.']} testID="plan-changed">
+            <Button title="Make a new plan" variant="secondary" onPress={() => askRemake('new')} disabled={busy} testID="plan-remake" />
+          </InfoCard>
+        ) : null}
+
         <PlanWeek
           plan={plan}
           targets={targets.data?.targets}
@@ -286,12 +355,29 @@ export default function PlanScreen() {
           onOpen={(date, slot, meal) => router.push({ pathname: '/recipe/[id]', params: { id: meal.recipeId!, date, slot } })}
         />
 
+        {advice ? (
+          <InfoCard title={advice.days.length === 1 ? '1 day misses a target' : `${advice.days.length} days miss a target`} lines={[...advice.days, advice.suggestion]} testID="plan-advice">
+            {advice.changeCalories ? (
+              <Button title="Change calories" variant="secondary" onPress={() => router.push('/targets')} disabled={busy} testID="advice-calories" />
+            ) : null}
+          </InfoCard>
+        ) : null}
+        {budget != null && budget > 0 ? (
+          <BudgetCard
+            costInr={plan.summary.estimatedGroceryCostInr}
+            budgetInr={budget}
+            disabled={busy}
+            onChange={() => setBudgetOpen(true)}
+            onCheaper={() => askRemake('cheaper')}
+          />
+        ) : null}
+
         {targets.isError ? (
           <Text style={text.small} testID="targets-error">
             Your daily targets could not be loaded, so only the plan's own numbers are shown.
           </Text>
         ) : null}
-        {plan.warnings.map((warning) => (
+        {otherWarnings(plan).map((warning) => (
           <Text key={warning} style={text.small}>
             {`Note: ${warning}`}
           </Text>
@@ -300,6 +386,35 @@ export default function PlanScreen() {
       </Screen>
 
       {toast ? <Toast message={toast} bottom={footer ? TOAST_ABOVE_FOOTER : spacing.md} onHide={hideToast} /> : null}
+
+      {budgetOpen && budget != null && people != null ? (
+        <BudgetSheet
+          budgetInr={budget}
+          householdSize={people}
+          treatMealsPerWeek={profile.data?.treatMealsPerWeek ?? 0}
+          onSaved={(saved) => {
+            queryClient.setQueryData(['profile', userId], saved);
+            setBudgetOpen(false);
+            setToast('Budget saved');
+            askRemake('new');
+          }}
+          onClose={() => setBudgetOpen(false)}
+        />
+      ) : null}
+      {remake && current.data ? (
+        <RemakeSheet
+          current={current.data}
+          cheaper={remake === 'cheaper'}
+          onDone={(next) => {
+            const saved = plan.summary.estimatedGroceryCostInr - next.summary.estimatedGroceryCostInr;
+            // Next to an approved plan the card compares the grocery totals: a lower food cost does not make those lower.
+            setToast(remake === 'cheaper' && saved > 0 && current.data?.status !== 'approved' ? `New plan ready, about ${formatRs(saved)} cheaper` : 'New plan ready. Check it, then approve.');
+            setRemake(null);
+            successHaptic();
+          }}
+          onClose={() => setRemake(null)}
+        />
+      ) : null}
 
       {swapTarget && sheetOpen ? (
         <SwapSheet

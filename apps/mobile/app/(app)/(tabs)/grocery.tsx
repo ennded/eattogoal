@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { CalendarDays, CircleAlert, CircleCheck, ShoppingBasket, WifiOff } from 'lucide-react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
-import type { GroceryLineResponse } from '@eat2goal/shared';
+import type { CurrentPlanResponse, GroceryLineResponse } from '@eat2goal/shared';
 import { Button } from '../../../src/components/Button';
 import { CenterMessage } from '../../../src/components/CenterMessage';
 import { Screen } from '../../../src/components/Screen';
@@ -13,12 +13,26 @@ import { TabTitle } from '../../../src/components/TabTitle';
 import { Toast } from '../../../src/components/Toast';
 import { AtHomeRow, GroceryRow } from '../../../src/components/grocery/GroceryRow';
 import { GrocerySkeleton } from '../../../src/components/grocery/GrocerySkeleton';
-import { GrocerySummary } from '../../../src/components/grocery/GrocerySummary';
+import { ESTIMATE_NOTE, GrocerySummary } from '../../../src/components/grocery/GrocerySummary';
 import { PantrySheet, type PantryDraft } from '../../../src/components/grocery/PantrySheet';
 import { ShopSheet } from '../../../src/components/grocery/ShopSheet';
+import { BudgetCard } from '../../../src/components/plan/BudgetCard';
+import { BudgetSheet } from '../../../src/components/plan/BudgetSheet';
+import { GroceryCompareCard } from '../../../src/components/plan/GroceryCompareCard';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
-import { describeGroceryError, fetchGroceryList, formatGrams, setPantryAmount } from '../../../src/lib/groceryService';
-import { buildPlan, describePlanError, fetchCurrentPlan, redirectForPlanError, shouldRetry } from '../../../src/lib/planService';
+import { RemakeSheet } from '../../../src/components/plan/RemakeSheet';
+import { formatRs } from '../../../src/lib/budgetRules';
+import {
+  describeGroceryError,
+  fetchGroceryList,
+  formatGrams,
+  overOnlyByPacks,
+  people,
+  setPantryAmount,
+  topCostIds,
+  unpricedText,
+} from '../../../src/lib/groceryService';
+import { buildPlan, deleteDraft, describePlanError, fetchCurrentPlan, redirectForPlanError, shouldRetry } from '../../../src/lib/planService';
 import { fetchInstamartStatus } from '../../../src/lib/instamartService';
 import { fetchProfile } from '../../../src/lib/profileService';
 import { useAuthStore } from '../../../src/stores/authStore';
@@ -49,7 +63,7 @@ export default function GroceryScreen() {
     enabled: approved,
     retry: shouldRetry,
   });
-  // Only for the budget line. If it fails, only that line is hidden.
+  // The budget. If it does not load, the plain total is shown instead of the budget card.
   const profile = useQuery({ queryKey: ['profile', userId], queryFn: fetchProfile, enabled: Boolean(list.data), retry: shouldRetry });
   // Swiggy cart fill. null: off on the server (INSTAMART_ENABLED). If this fails, the button stays hidden.
   const instamart = useQuery({ queryKey: ['instamart', userId], queryFn: fetchInstamartStatus, enabled: Boolean(list.data), retry: shouldRetry });
@@ -61,12 +75,28 @@ export default function GroceryScreen() {
     await queryClient.invalidateQueries({ queryKey: ['grocery', userId] });
   };
   const build = useMutation({
-    mutationFn: buildPlan,
+    mutationFn: () => buildPlan(),
     onSuccess: (next) => {
       queryClient.setQueryData(planKey, next);
       goToPlan();
     },
   });
+
+  // Budget and new plan: the same sheets as on the Plan tab. A new plan waits as a draft, this list stays.
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [remake, setRemake] = useState<null | 'new' | 'cheaper'>(null);
+  const discard = useMutation({
+    mutationFn: deleteDraft,
+    onSuccess: async () => {
+      queryClient.setQueryData<CurrentPlanResponse | null>(planKey, (now) => (now ? { ...now, pendingDraft: undefined } : now));
+      setToast('Your approved plan is kept');
+      await queryClient.invalidateQueries({ queryKey: planKey });
+    },
+  });
+  const askRemake = (kind: 'new' | 'cheaper') => {
+    discard.reset();
+    setRemake(kind);
+  };
 
   // "I have this" sheet and "Find in shop" sheet.
   const [haveLine, setHaveLine] = useState<GroceryLineResponse | null>(null);
@@ -171,7 +201,14 @@ export default function GroceryScreen() {
   const data = list.data;
   const toBuy = data.items.filter((line) => line.toBuyGrams > 0);
   const atHome = data.items.filter((line) => line.toBuyGrams <= 0);
-  const busy = save.isPending;
+  const busy = save.isPending || discard.isPending;
+  const budget = profile.isError ? undefined : profile.data?.weeklyBudgetInr;
+  const householdSize = profile.data?.householdSize;
+  const draft = plan.pendingDraft;
+  const foodCost = plan.summary.estimatedGroceryCostInr;
+  const isOver = budget != null && budget > 0 && Math.round(data.totalCostInr) > budget;
+  const topIds = isOver ? topCostIds(data.items) : [];
+  const unpriced = unpricedText(data.unpricedCount);
 
   // The one main button: fill the Swiggy Instamart cart. Hidden when the feature is off or nothing is left to buy.
   const footer =
@@ -190,7 +227,53 @@ export default function GroceryScreen() {
           </PlanNotice>
         ) : null}
 
-        <GrocerySummary list={data} budgetInr={profile.isError ? undefined : profile.data?.weeklyBudgetInr} days={plan.days.length} />
+        {budget != null && budget > 0 ? (
+          <BudgetCard
+            label="Estimated grocery total"
+            costInr={data.totalCostInr}
+            budgetInr={budget}
+            disabled={busy}
+            onChange={() => setBudgetOpen(true)}
+            onCheaper={draft ? undefined : () => askRemake('cheaper')}
+            note={
+              overOnlyByPacks(data, foodCost, budget)
+                ? `Your plan's food cost, about ${formatRs(Math.round(foodCost))}, is within budget. The grocery total is higher because shops sell full packs.`
+                : "Shops sell full packs, so this can differ from your plan's food cost."
+            }
+          >
+            <Text style={text.small}>{`For ${plan.days.length} days, ${people(data.householdSize)}`}</Text>
+            {unpriced ? (
+              <Text style={text.small} testID="unpriced-note">
+                {unpriced}
+              </Text>
+            ) : null}
+            {data.hasEstimates ? <Text style={styles.estimateNote}>{ESTIMATE_NOTE}</Text> : null}
+          </BudgetCard>
+        ) : profile.isPending ? null : (
+          // Only when there is no budget to show, so it never flashes before the budget card.
+          <GrocerySummary list={data} days={plan.days.length} />
+        )}
+
+        {discard.error ? (
+          <PlanNotice problem={{ ...describePlanError(discard.error, 'load'), title: "We couldn't remove the new plan" }} />
+        ) : null}
+        {draft ? (
+          <GroceryCompareCard
+            planId={plan.id}
+            draftId={draft.id}
+            intro="A new plan is waiting as a draft. This grocery list changes only when you approve it."
+          >
+            <Button title="Check new plan" variant="secondary" onPress={goToPlan} disabled={busy} testID="grocery-check-new" />
+            <Button
+              title="Keep my old plan"
+              variant="secondary"
+              onPress={() => discard.mutate(draft.id)}
+              loading={discard.isPending}
+              disabled={busy}
+              testID="grocery-keep-old"
+            />
+          </GroceryCompareCard>
+        ) : null}
 
         {toBuy.length === 0 ? (
           <Animated.View entering={FadeIn.duration(200)} style={styles.done} testID="grocery-done">
@@ -206,8 +289,22 @@ export default function GroceryScreen() {
               <Text style={styles.sectionTitle}>To buy</Text>
               <Text style={text.smallBold}>{toBuy.length === 1 ? '1 item' : `${toBuy.length} items`}</Text>
             </View>
+            {topIds.length > 0 ? (
+              <Text style={text.small} testID="top-cost-note">
+                {topIds.length === 1
+                  ? 'The marked item adds the most to your total. If you have some at home, tap "I have this".'
+                  : 'The marked items add the most to your total. If you have some at home, tap "I have this".'}
+              </Text>
+            ) : null}
             {toBuy.map((line) => (
-              <GroceryRow key={line.foodId} line={line} onHave={() => openHave(line)} onShop={() => setShopLine(line)} disabled={busy} />
+              <GroceryRow
+                key={line.foodId}
+                line={line}
+                onHave={() => openHave(line)}
+                onShop={() => setShopLine(line)}
+                disabled={busy}
+                topCost={topIds.includes(line.foodId)}
+              />
             ))}
           </Animated.View>
         )}
@@ -226,6 +323,32 @@ export default function GroceryScreen() {
 
       {toast ? <Toast message={toast} bottom={spacing.md} onHide={hideToast} /> : null}
 
+      {budgetOpen && budget != null && householdSize != null ? (
+        <BudgetSheet
+          budgetInr={budget}
+          householdSize={householdSize}
+          treatMealsPerWeek={profile.data?.treatMealsPerWeek ?? 0}
+          onSaved={(saved) => {
+            queryClient.setQueryData(['profile', userId], saved);
+            setBudgetOpen(false);
+            setToast('Budget saved');
+            askRemake('new');
+          }}
+          onClose={() => setBudgetOpen(false)}
+        />
+      ) : null}
+      {remake ? (
+        <RemakeSheet
+          current={plan}
+          cheaper={remake === 'cheaper'}
+          onDone={() => {
+            setRemake(null);
+            setToast('New plan ready. Your list stays until you approve it.');
+            successHaptic();
+          }}
+          onClose={() => setRemake(null)}
+        />
+      ) : null}
       {haveLine ? (
         <PantrySheet
           line={haveLine}
@@ -250,5 +373,6 @@ const styles = StyleSheet.create({
   done: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.primaryTint, borderRadius: radius.card, padding: spacing.md },
   doneText: { flex: 1, gap: 2 },
   doneTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.ink },
+  estimateNote: { fontFamily: fontFamily.regular, fontSize: fontSize.caption, color: colors.inkSoft },
   disclaimer: { fontFamily: fontFamily.regular, fontSize: fontSize.caption, color: colors.inkSoft, textAlign: 'center' },
 });

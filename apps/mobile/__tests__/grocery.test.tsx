@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Linking } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import GroceryScreen from '../app/(app)/(tabs)/grocery';
+import { overOnlyByPacks } from '../src/lib/groceryService';
 import { useAuthStore } from '../src/stores/authStore';
 import { DAL, GHEE, ONION, RICE, SALT, dalAtHome, dalLine, gheeLine, groceryBody, pantryBody, riceLine, saltLine } from '../test-utils/groceryBody';
 import { errorBody, jsonResponse, profileBody, testUser } from '../test-utils/helpers';
@@ -13,6 +14,7 @@ const mockNavigate = jest.fn();
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]), useRouter: () => ({ replace: mockReplace, navigate: mockNavigate, push: mockPush }) }));
 
+const DRAFT_ID = '65a1f0c2e4b0a1b2c3d4e5f6';
 type Answer = () => unknown;
 const apiError = (status: number, code: string): Answer => () => jsonResponse(status, errorBody(code, `API text for ${code}`));
 const offline: Answer = () => {
@@ -27,6 +29,8 @@ interface Answers {
   /** GET /instamart/status. Default: the feature is off. */
   instamart?: Answer;
   build?: Answer;
+  /** GET /plans/:id/grocery-preview of the waiting draft. */
+  preview?: Answer;
   /** Replaces the fake PUT /pantry. Return undefined to let the fake one answer. */
   put?: (items: { foodId: string; grams: number }[]) => unknown;
 }
@@ -54,6 +58,9 @@ function setApi(answers: Answers = {}) {
       return jsonResponse(200, pantryBody(items));
     }
     if (call === 'POST /plans' && answers.build) return answers.build();
+    if (call === `GET /plans/${DRAFT_ID}/grocery-preview` && answers.preview) return answers.preview();
+    if (call === `DELETE /plans/${DRAFT_ID}`) return { ok: true, status: 204, json: async () => null };
+    if (call === 'PUT /profile/budget') return jsonResponse(200, profileBody(JSON.parse(String(init.body)) as Record<string, unknown>));
     throw new Error(`Unexpected call: ${call}`);
   });
   globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -117,7 +124,7 @@ describe('Grocery: the list', () => {
     expect(dal.getByText('Buy 2 × 500 g')).toBeTruthy();
     expect(dal.getByText('Rs 170')).toBeTruthy();
 
-    expect(screen.getByTestId('grocery-total')).toHaveTextContent('Rs 350');
+    expect(await screen.findByTestId('budget-cost')).toHaveTextContent('About Rs 350');
     expect(screen.getByText('For 7 days, 2 people')).toBeTruthy();
     expect(screen.getByText('3 items')).toBeTruthy();
   });
@@ -129,7 +136,7 @@ describe('Grocery: the list', () => {
     expect(within(screen.getByTestId(`grocery-row-${RICE}`)).getByTestId('estimate-label')).toBeTruthy();
     expect(within(screen.getByTestId(`grocery-row-${DAL}`)).queryByTestId('estimate-label')).toBeNull();
     expect(screen.getAllByTestId('estimate-label')).toHaveLength(1);
-    expect(screen.getByText('Estimated')).toBeTruthy();
+    expect(await screen.findByText('Estimated grocery total')).toBeTruthy();
   });
 
   it('shows "No price yet" for an item without a price, and counts it', async () => {
@@ -155,44 +162,223 @@ describe('Grocery: the list', () => {
     setApi({ list: () => jsonResponse(200, groceryBody([gheeLine, dalAtHome])) });
     await renderGrocery();
     expect(await screen.findByText('Nothing left to buy')).toBeTruthy();
-    expect(screen.getByTestId('grocery-total')).toHaveTextContent('Rs 0');
+    expect(await screen.findByTestId('budget-cost')).toHaveTextContent('About Rs 0');
   });
 });
 
 describe('Grocery: budget line', () => {
-  it('estimates or missing prices: "About Rs X of your Rs Y budget" with the unpriced count', async () => {
+  it('estimates or missing prices: "About Rs X of Rs Y" with the unpriced count', async () => {
     setApi();
     await renderGrocery();
-    expect(await screen.findByTestId('budget-line')).toHaveTextContent('About Rs 350 of your Rs 3,000 budget. 1 item has no price yet');
-    expect(screen.queryByText(/Within/)).toBeNull();
-    // With a budget line, the count is not said twice.
-    expect(screen.queryByTestId('unpriced-note')).toBeNull();
+    const card = await screen.findByTestId('budget-card');
+    expect(card).toHaveTextContent(/Estimated grocery total/);
+    expect(card).toHaveTextContent(/About Rs 350 of Rs 3,000/);
+    expect(screen.queryByText(/within budget/)).toBeNull();
+    // The count is said once, and the total is not shown a second time.
+    expect(screen.getAllByTestId('unpriced-note')).toHaveLength(1);
+    expect(screen.getByTestId('unpriced-note')).toHaveTextContent(/^1 item has no price yet/);
+    expect(screen.queryByTestId('grocery-summary')).toBeNull();
   });
 
-  it('every price real and known: "Within your budget"', async () => {
+  it('under budget: no warning, no marked items, and why the total can differ from the plan', async () => {
     setApi({ list: () => jsonResponse(200, groceryBody([dalLine, gheeLine])) });
     await renderGrocery();
-    expect(await screen.findByTestId('budget-line')).toHaveTextContent('Within your Rs 3,000 budget');
-    expect(screen.getByText('Total')).toBeTruthy();
+    expect(await screen.findByTestId('budget-card')).toHaveTextContent(/About Rs 170 of Rs 3,000/);
+    expect(screen.getByTestId('budget-note')).toHaveTextContent("Shops sell full packs, so this can differ from your plan's food cost.");
+    for (const id of ['budget-over', 'budget-cheaper', 'top-cost', 'top-cost-note', 'unpriced-note']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.getByTestId('budget-change')).toBeTruthy();
   });
 
   it('over budget is said calmly, with how much', async () => {
     setApi({ profile: () => jsonResponse(200, profileBody({ weeklyBudgetInr: 300 })) });
     await renderGrocery();
-    expect(await screen.findByTestId('budget-line')).toHaveTextContent(
-      'About Rs 350, about Rs 50 more than your Rs 300 budget. 1 item has no price yet',
-    );
+    expect(await screen.findByTestId('budget-over')).toHaveTextContent('About Rs 50 over your weekly budget');
+    expect(screen.getByTestId('budget-change')).toBeTruthy();
+    expect(screen.getByTestId('budget-cheaper')).toBeTruthy();
+    expect(screen.getByTestId('unpriced-note')).toHaveTextContent(/^1 item has no price yet/);
   });
 
-  it('profile fails: only the budget line is hidden', async () => {
+  it('while the budget loads, the list is there and the plain total does not flash', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    setApi({ profile: () => new Promise((resolve) => (answer = resolve)) });
+    await renderGrocery();
+    expect(await screen.findByTestId(`grocery-row-${RICE}`)).toBeTruthy();
+    expect(screen.queryByTestId('grocery-summary')).toBeNull();
+    await act(async () => answer(jsonResponse(200, profileBody())));
+    expect(await screen.findByTestId('budget-card')).toBeTruthy();
+    expect(screen.queryByTestId('grocery-summary')).toBeNull();
+    await settle();
+  });
+
+  it('profile fails: only the budget card is hidden', async () => {
     const api = setApi({ profile: offline });
     await renderGrocery();
-    // The profile is tried twice, then only the budget line is left out.
+    // The profile is tried twice, then the plain total is shown.
     await waitFor(() => expect(api.calls().filter((c) => c === 'GET /profile')).toHaveLength(2));
     await screen.findByTestId('unpriced-note');
-    expect(screen.queryByTestId('budget-line')).toBeNull();
+    expect(screen.queryByTestId('budget-card')).toBeNull();
     expect(screen.getByTestId(`grocery-row-${RICE}`)).toBeTruthy();
     expect(screen.getByTestId('grocery-total')).toHaveTextContent('Rs 350');
+  });
+});
+
+/** Two more made-up foods. Oil: one big pack that keeps for a year. Milk: a big pack that does not keep. */
+const oilLine = { ...dalLine, foodId: '507f1f77bcf86cd7994390b1', name: 'Mustard oil', neededGrams: 120, toBuyGrams: 120, packs: [{ label: '1 kg', grams: 1000, count: 1 }], packGrams: 1000, leftoverGrams: 880, costInr: 200, shelfLifeDays: 365 };
+const milkLine = { ...oilLine, foodId: '507f1f77bcf86cd7994390b2', name: 'Milk', costInr: 190, shelfLifeDays: 3 };
+const budgetOf = (weeklyBudgetInr: number) => () => jsonResponse(200, profileBody({ weeklyBudgetInr }));
+
+describe('Grocery: over budget', () => {
+  it('marks the 3 items to buy that cost the most, never one at home or without a price', async () => {
+    setApi({ profile: budgetOf(300), list: () => jsonResponse(200, groceryBody([dalLine, gheeLine, milkLine, oilLine, riceLine, saltLine])) });
+    await renderGrocery();
+    await screen.findByTestId('top-cost-note');
+    expect(screen.getAllByTestId('top-cost')).toHaveLength(3);
+    for (const id of [oilLine.foodId, milkLine.foodId, RICE]) expect(within(screen.getByTestId(`grocery-row-${id}`)).getByTestId('top-cost')).toBeTruthy();
+  });
+
+  it('a marked big pack that keeps "will last beyond this week"; one that spoils, or fits the week, does not say so', async () => {
+    setApi({ profile: budgetOf(300), list: () => jsonResponse(200, groceryBody([oilLine, milkLine, riceLine])) });
+    await renderGrocery();
+    await screen.findByTestId('top-cost-note');
+    expect(screen.getAllByTestId('big-pack')).toHaveLength(1);
+    expect(within(screen.getByTestId(`grocery-row-${oilLine.foodId}`)).getByText('This pack will last beyond this week')).toBeTruthy();
+  });
+
+  it('food cost within budget: full packs are the reason, and both buttons are there', async () => {
+    const plan = planBody({ status: 'approved', approvedAt: '2026-12-07T05:00:00.000Z' });
+    plan.summary.estimatedGroceryCostInr = 250;
+    setApi({ profile: budgetOf(300), current: () => jsonResponse(200, plan) });
+    await renderGrocery();
+    await screen.findByTestId('budget-over');
+    expect(screen.getByTestId('budget-note')).toHaveTextContent(
+      "Your plan's food cost, about Rs 250, is within budget. The grocery total is higher because shops sell full packs.",
+    );
+    expect(screen.getByTestId('budget-change')).toBeTruthy();
+    expect(screen.getByTestId('budget-cheaper')).toBeTruthy();
+  });
+
+  it('does not blame packs when the food cost is over budget too, or the grams alone cost more', async () => {
+    setApi({ profile: budgetOf(300) }); // the plan's food cost is Rs 1,500
+    await renderGrocery();
+    await screen.findByTestId('budget-over');
+    expect(screen.getByTestId('budget-note')).toHaveTextContent(/^Shops sell full packs/);
+    expect(overOnlyByPacks({ ...groceryBody(), usedCostInr: 250 }, 250, 300)).toBe(true);
+    expect(overOnlyByPacks({ ...groceryBody(), usedCostInr: 320 }, 250, 300)).toBe(false);
+  });
+
+  it('items at home are not counted: saving one lowers the total', async () => {
+    setApi({ profile: budgetOf(300) });
+    await renderGrocery();
+    expect(await screen.findByTestId('budget-over')).toBeTruthy();
+    await openHave(DAL);
+    await fireEvent.press(screen.getByTestId('pantry-all'));
+    await waitFor(() => expect(screen.getByTestId('budget-cost')).toHaveTextContent('About Rs 180'));
+    expect(screen.queryByTestId('budget-over')).toBeNull();
+    expect(screen.queryByTestId('top-cost')).toBeNull();
+    await settle();
+  });
+
+  it('"Change budget" saves it, then asks about a new plan; "Not now" keeps the list', async () => {
+    const api = setApi();
+    await renderGrocery();
+    await fireEvent.press(await screen.findByTestId('budget-change'));
+    await fireEvent.press(screen.getByTestId('Weekly budget-minus'));
+    await fireEvent.press(screen.getByTestId('budget-save'));
+    expect(await screen.findByText('Make a new plan with these numbers?')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('remake-cancel'));
+    expect(screen.getByTestId('budget-card')).toHaveTextContent(/of Rs 2,900/);
+    expect(screen.getByTestId(`grocery-row-${RICE}`)).toBeTruthy();
+    expect(api.calls()).not.toContain('POST /plans');
+    await settle();
+  });
+});
+
+describe('Grocery: a new plan waits as a draft', () => {
+  const previewOf = (totalCostInr: number, extra = {}): Answer => () =>
+    jsonResponse(200, { planId: DRAFT_ID, firstDay: '2026-12-07', householdSize: 2, totalCostInr, hasEstimates: true, unpricedCount: 0, ...extra });
+  const waitingPlan = () => jsonResponse(200, { ...approvedPlan(), pendingDraft: planBody({ id: DRAFT_ID }) });
+  const card = () => screen.getByTestId('plan-waiting');
+
+  it('a cheaper plan: the old list stays, and both totals are shown', async () => {
+    const api = setApi({ profile: budgetOf(300), build: () => jsonResponse(201, planBody({ id: DRAFT_ID })), preview: previewOf(290) });
+    const { client } = await renderGrocery();
+    await fireEvent.press(await screen.findByTestId('budget-cheaper'));
+    expect(api.calls()).not.toContain('POST /plans');
+    await fireEvent.press(screen.getByTestId('remake-confirm'));
+    expect(await screen.findByText('Old grocery list: about Rs 350 (estimated)')).toBeTruthy();
+    expect(screen.getByText('New grocery list: about Rs 290 (estimated)')).toBeTruthy();
+    expect(screen.getByText('The new total is about Rs 60 lower.')).toBeTruthy();
+    // Still the approved plan and its list, nothing was approved
+    expect(client.getQueryData<{ id: string; status: string }>(['plan', testUser.id])).toMatchObject({ id: PLAN_ID, status: 'approved' });
+    expect(screen.getByTestId(`grocery-row-${RICE}`)).toBeTruthy();
+    expect(screen.getByTestId('budget-cost')).toHaveTextContent('About Rs 350');
+    expect(api.calls().some((c) => c.endsWith('/approve'))).toBe(false);
+    // One draft at a time: decide on this one first
+    expect(screen.queryByTestId('budget-cheaper')).toBeNull();
+    await fireEvent.press(screen.getByTestId('grocery-check-new'));
+    expect(mockNavigate).toHaveBeenCalledWith('/plan');
+    await settle();
+  });
+
+  it.each([
+    [350, 'The new total is not lower. It is about the same.'],
+    [410, 'The new total is not lower. It is about Rs 60 higher.'],
+  ])('says so when the new total is not lower: %s', async (total, message) => {
+    setApi({ current: waitingPlan, preview: previewOf(total) });
+    await renderGrocery();
+    expect(await screen.findByText(message)).toBeTruthy();
+    await settle();
+  });
+
+  it('says when the two lists are not for the same days, people or prices', async () => {
+    setApi({ current: waitingPlan, preview: previewOf(200, { firstDay: '2026-12-09', householdSize: 3 }) });
+    await renderGrocery();
+    expect(await screen.findByText('The old list starts on 7 Dec, the new one on 9 Dec, so they cover different days.')).toBeTruthy();
+    expect(screen.getByText('The old list is for 2 people, the new one for 3 people.')).toBeTruthy();
+    expect(screen.getByText('Some items have no price yet, so the real totals will be higher.')).toBeTruthy();
+    await settle();
+  });
+
+  it('a change to the food at home loads both totals again, and shows no old number meanwhile', async () => {
+    const api = setApi({ current: waitingPlan, preview: previewOf(290) });
+    await renderGrocery();
+    await screen.findByText('The new total is about Rs 60 lower.');
+    let answer: (value: unknown) => void = () => undefined;
+    api.answers.preview = () => new Promise((resolve) => (answer = resolve));
+    await openHave(DAL);
+    await fireEvent.press(screen.getByTestId('pantry-all'));
+    // The list is already new, the draft's total is still on its way
+    await waitFor(() => expect(screen.getByTestId('budget-cost')).toHaveTextContent('About Rs 180'));
+    expect(card()).toHaveTextContent(/Working out both grocery totals/);
+    expect(card()).not.toHaveTextContent(/Rs/);
+    await act(async () => answer(previewOf(120)()));
+    expect(await screen.findByText('Old grocery list: about Rs 180 (estimated)')).toBeTruthy();
+    expect(screen.getByText('New grocery list: about Rs 120 (estimated)')).toBeTruthy();
+    expect(screen.getByText('The new total is about Rs 60 lower.')).toBeTruthy();
+    await settle();
+  });
+
+  it('a total that does not load is said, never an old one, and can be tried again', async () => {
+    const api = setApi({ current: waitingPlan, preview: apiError(409, 'PLAN_OUTDATED') });
+    await renderGrocery();
+    expect(await screen.findByText("We couldn't work out the grocery totals right now.")).toBeTruthy();
+    expect(card()).not.toHaveTextContent(/Rs/);
+    api.answers.preview = previewOf(290);
+    await fireEvent.press(screen.getByTestId('compare-retry'));
+    expect(await screen.findByText('The new total is about Rs 60 lower.')).toBeTruthy();
+    await settle();
+  });
+
+  it('"Keep my old plan" removes the draft only', async () => {
+    const api = setApi({ current: waitingPlan, preview: previewOf(290) });
+    await renderGrocery();
+    await screen.findByText('The new total is about Rs 60 lower.');
+    api.answers.current = undefined;
+    await fireEvent.press(screen.getByTestId('grocery-keep-old'));
+    await waitFor(() => expect(screen.queryByTestId('plan-waiting')).toBeNull());
+    expect(api.calls()).toContain(`DELETE /plans/${DRAFT_ID}`);
+    expect(screen.getByTestId(`grocery-row-${RICE}`)).toBeTruthy();
+    await settle();
   });
 });
 
@@ -200,7 +386,7 @@ describe('Grocery: I have this', () => {
   it('saves the amount, keeps the other pantry items, reloads the list and moves the item to "Already at home"', async () => {
     const api = setApi();
     await renderGrocery();
-    await screen.findByTestId('budget-line');
+    await screen.findByTestId('budget-card');
     const sheet = within(await openHave(DAL));
     expect(sheet.getByText('You need 700 g for this plan.')).toBeTruthy();
 
@@ -215,7 +401,7 @@ describe('Grocery: I have this', () => {
     // Packs and cost change: toor dal is no longer bought.
     expect(await screen.findByTestId(`home-row-${DAL}`)).toBeTruthy();
     expect(screen.queryByTestId(`grocery-row-${DAL}`)).toBeNull();
-    expect(screen.getByTestId('grocery-total')).toHaveTextContent('Rs 180');
+    expect(screen.getByTestId('budget-cost')).toHaveTextContent('About Rs 180');
     expect(api.calls().filter((c) => c === `GET /plans/${PLAN_ID}/grocery-list`)).toHaveLength(2);
     expect(screen.getByTestId('toast')).toHaveTextContent('Saved: 700 g of Toor dal at home');
     await settle();

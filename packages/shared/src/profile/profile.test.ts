@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodySchema, activitySchema, foodHabitsSchema, budgetSchema, consentsSchema } from './schema.js';
+import { minWeeklyBudget, saveCaloriesRequestSchema, bodySchema, activitySchema, foodHabitsSchema, budgetSchema, consentsSchema } from './schema.js';
 import { healthCheckSchema, healthConditionsFor, isEligible } from './healthCheck.js';
 
 describe('bodySchema', () => {
@@ -48,6 +48,21 @@ describe('foodHabitsSchema', () => {
 });
 
 describe('budgetSchema', () => {
+  it('needs at least Rs 500 for each person when the budget is edited', () => {
+    expect([minWeeklyBudget(1), minWeeklyBudget(4)]).toEqual([500, 2000]);
+  });
+
+  it.each([0, -100, 499, 50001, 1500.5, '2000', null])('rejects the budget %s', (weeklyBudgetInr) => {
+    expect(budgetSchema.safeParse({ weeklyBudgetInr, householdSize: 1, treatMealsPerWeek: 0 }).success).toBe(false);
+  });
+
+  it('calories must be a whole number, and nothing else can be sent', () => {
+    expect(saveCaloriesRequestSchema.safeParse({ calories: 1800 }).success).toBe(true);
+    for (const body of [{ calories: 1800.5 }, { calories: '1800' }, {}, { calories: 1800, protein: 10 }]) {
+      expect(saveCaloriesRequestSchema.safeParse(body).success).toBe(false);
+    }
+  });
+
   it('accepts valid budget', () => {
     expect(budgetSchema.safeParse({ weeklyBudgetInr: 2000, householdSize: 2, treatMealsPerWeek: 1 }).success).toBe(true);
   });

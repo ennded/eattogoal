@@ -9,20 +9,22 @@ import {
   consentsSchema,
   healthCheckSchema,
   isEligible,
-  calculateTargets,
-  proteinAddOnSchema,
-  type ProteinAddOn,
+  calorieRange,
+  isInCalorieRange,
+  minWeeklyBudget,
+  saveCaloriesRequestSchema,
   type Sex,
-  mealSplit,
   savePinnedMealsRequestSchema,
   saveAvoidFoodsRequestSchema,
 } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
-import { ProfileModel } from '../../models/Profile.js';
+import { ProfileModel, type IProfile } from '../../models/Profile.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import type { GoalParser } from '../../services/goal/GoalParser.js';
+import { loadEligibleProfile } from '../../services/planner/plannerContext.js';
+import { recalculateTargets, toTargetsDto, withCalories } from '../../services/profile/targets.js';
 import { parseBody } from '../admin/validateBody.js';
 import { z } from 'zod';
 
@@ -40,6 +42,13 @@ const weighInRequestSchema = z.object({
   date: z.string().datetime(),
   weightKg: z.number().positive(),
 });
+
+/** After new goals, body or activity answers: targets that were calculated before are calculated again. */
+async function refreshTargets(profile: IProfile): Promise<IProfile> {
+  const targets = profile.targets && recalculateTargets(profile);
+  if (!targets) return profile;
+  return (await ProfileModel.findOneAndUpdate({ _id: profile._id }, { $set: { targets } }, { returnDocument: 'after' })) ?? profile;
+}
 
 export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOptions): Router {
   const router = Router();
@@ -72,7 +81,7 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
       );
 
-      res.json(toProfileDto(profile));
+      res.json(toProfileDto(await refreshTargets(profile)));
     } catch (err) {
       next(err);
     }
@@ -97,7 +106,7 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
       );
 
-      res.json(toProfileDto(profile));
+      res.json(toProfileDto(await refreshTargets(profile)));
     } catch (err) {
       next(err);
     }
@@ -115,7 +124,7 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
       );
 
-      res.json(toProfileDto(profile));
+      res.json(toProfileDto(await refreshTargets(profile)));
     } catch (err) {
       next(err);
     }
@@ -152,6 +161,16 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
     try {
       const userId = req.user!.sub;
       const data = parseBody(budgetSchema, req.body);
+
+      // Only a new budget must reach the minimum: a lower one from before this rule can be sent again as it is.
+      const lowest = minWeeklyBudget(data.householdSize);
+      if (
+        data.weeklyBudgetInr < lowest &&
+        !(await ProfileModel.exists({ userId, weeklyBudgetInr: data.weeklyBudgetInr, householdSize: data.householdSize }))
+      ) {
+        const people = data.householdSize === 1 ? '1 person' : `${data.householdSize} people`;
+        throw new ApiError(400, 'BUDGET_TOO_LOW', `Choose at least Rs ${lowest.toLocaleString('en-IN')} a week for ${people}.`);
+      }
 
       const profile = await ProfileModel.findOneAndUpdate(
         { userId },
@@ -217,30 +236,9 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         aboutYouComplete: true,
       };
 
-      // Compute targets if we have all required fields
-      if (
-        profile.age != null &&
-        profile.sex != null &&
-        profile.heightCm != null &&
-        profile.weightKg != null &&
-        profile.activityLevel != null &&
-        profile.mainGoal != null
-      ) {
-        const targets = calculateTargets({
-          age: profile.age,
-          sex: profile.sex as Sex,
-          heightCm: profile.heightCm,
-          weightKg: profile.weightKg,
-          activity: profile.activityLevel as 'sitting' | 'light' | 'active' | 'very_active',
-          mainGoal: profile.mainGoal as 'lose' | 'gain' | 'build_muscle' | 'eat_healthy',
-          // Only protein add-ons change the targets. Budget, quick meals and home style stay on the profile for the planner.
-          addOns: (profile.addOns ?? []).filter(
-            (addOn): addOn is ProteinAddOn => proteinAddOnSchema.safeParse(addOn).success,
-          ),
-          indianAdjustment: false,
-        });
-        update.targets = targets;
-      }
+      // Undefined when a field is still missing
+      const targets = recalculateTargets(profile);
+      if (targets) update.targets = targets;
 
       const updated = await ProfileModel.findOneAndUpdate(
         { userId },
@@ -274,14 +272,33 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         throw new ApiError(400, 'TARGETS_NOT_COMPUTED', 'Targets not yet computed. Complete all steps.');
       }
 
-      const split = mealSplit({
-        calories: profile.targets.calories,
-        protein: profile.targets.protein,
-        fat: profile.targets.fat,
-        carbs: profile.targets.carbs,
-      });
+      res.json(toTargetsDto(profile.targets, profile.sex));
+    } catch (err) {
+      next(err);
+    }
+  });
 
-      res.json({ targets: profile.targets, mealSplit: split });
+  // PUT /profile/calories: up to 10% around the calculated target, never below the calorie floor
+  router.put('/calories', auth, async (req: Request, res: Response, next) => {
+    try {
+      const userId = req.user!.sub;
+      const { calories } = parseBody(saveCaloriesRequestSchema, req.body);
+      const { targets: old, sex } = await loadEligibleProfile(userId);
+      const range = calorieRange(old!.baseCalories ?? old!.calories, sex as Sex);
+      if (calories < range.floor) {
+        throw new ApiError(400, 'CALORIES_BELOW_FLOOR', `${range.floor} kcal is the lowest safe amount for you.`);
+      }
+      if (!isInCalorieRange(calories, range)) {
+        throw new ApiError(400, 'CALORIES_OUT_OF_RANGE', `Choose between ${range.min} and ${range.max} kcal a day.`);
+      }
+      const targets = withCalories(old!, calories);
+      // Only if the targets are still the ones just checked: new answers may have changed them at the same moment.
+      const saved = await ProfileModel.updateOne(
+        { userId, 'targets.calories': old!.calories, 'targets.protein': old!.protein, 'targets.tdee': old!.tdee },
+        { $set: { targets } },
+      );
+      if (saved.matchedCount === 0) throw new ApiError(409, 'TARGETS_CHANGED', 'Your targets were just updated. Load them again and retry.');
+      res.json(toTargetsDto(targets, sex));
     } catch (err) {
       next(err);
     }

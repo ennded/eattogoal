@@ -55,6 +55,16 @@ function ctx(overrides: Partial<ScoreContext> = {}): ScoreContext {
 const score = (r: PlannerRecipe, c: ScoreContext) => scoreRecipe(r, c).score;
 const base = score(recipe(), ctx());
 
+describe('cheaper plan', () => {
+  it('low-cost dishes score higher only when it is asked for', () => {
+    const cheap = recipe({ id: 'cheap', costPerServing: 15 });
+    const dear = recipe({ id: 'dear', costPerServing: 45 });
+    expect(score(cheap, ctx())).toBe(score(dear, ctx()));
+    const lowCost = ctx({ lowCostAverage: 30 / 400 });
+    expect(score(cheap, lowCost) - score(dear, lowCost)).toBeCloseTo(SCORE_WEIGHTS.lowCost);
+  });
+});
+
 describe('mainProteinSource', () => {
   it('picks the ingredient with the most protein grams, not the most raw grams', () => {
     // Rice 200 g gives 5.4 g protein. Paneer 50 g gives 9 g protein.

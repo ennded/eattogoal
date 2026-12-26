@@ -54,7 +54,13 @@ export const savePinnedMealsRequestSchema = z.strictObject({ pinnedMeals: pinned
 export const saveAvoidFoodsRequestSchema = z.strictObject({ avoidFoodIds: avoidFoodIdsSchema });
 
 /** POST /plans. Without weekStart the plan starts today. */
-export const createPlanRequestSchema = z.strictObject({ weekStart: z.iso.date().optional() });
+export const createPlanRequestSchema = z.strictObject({
+  weekStart: z.iso.date().optional(),
+  /** The user agreed to a new draft for days that already have an approved plan. That plan stays until the draft is approved. */
+  replaceApproved: z.boolean().optional(),
+  /** Prefer low-cost dishes. Answers 409 NO_CHEAPER_PLAN when the week does not get cheaper. */
+  cheaper: z.boolean().optional(),
+});
 
 /** POST /plans/:id/swap */
 export const swapMealRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema });

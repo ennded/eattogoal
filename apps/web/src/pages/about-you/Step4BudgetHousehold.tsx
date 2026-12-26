@@ -1,6 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { budgetSchema } from '@eat2goal/shared';
+import { budgetSchema, minWeeklyBudget } from '@eat2goal/shared';
 import type { Budget } from '@eat2goal/shared';
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '../../components/Button';
@@ -41,7 +41,8 @@ export function Step4BudgetHousehold({ onNext }: Props) {
 
   const peopleNow = Number.isFinite(people) ? people : 2;
   // Keep the slider range wide enough for a budget saved earlier.
-  const sliderMin = Math.min(MIN_BUDGET, Number.isFinite(weeklyBudget) ? weeklyBudget : MIN_BUDGET);
+  const lowest = Math.max(MIN_BUDGET, minWeeklyBudget(peopleNow));
+  const sliderMin = Math.min(lowest, Number.isFinite(weeklyBudget) ? weeklyBudget : lowest);
   const sliderMax = Math.max(MAX_BUDGET, Number.isFinite(weeklyBudget) ? weeklyBudget : MAX_BUDGET);
 
   async function onSubmit(data: Budget) {
@@ -51,9 +52,12 @@ export function Step4BudgetHousehold({ onNext }: Props) {
   }
 
   function setPeople(n: number) {
-    setValue('householdSize', Math.min(Math.max(n, MIN_PEOPLE), MAX_PEOPLE), {
-      shouldValidate: true,
-    });
+    const next = Math.min(Math.max(n, MIN_PEOPLE), MAX_PEOPLE);
+    setValue('householdSize', next, { shouldValidate: true });
+    // More people need a higher budget: the API refuses less than Rs 500 for each person.
+    if (weeklyBudget < minWeeklyBudget(next)) {
+      setValue('weeklyBudgetInr', minWeeklyBudget(next), { shouldValidate: true });
+    }
   }
 
   return (

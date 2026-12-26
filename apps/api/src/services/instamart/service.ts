@@ -19,6 +19,7 @@ import { MealPlanModel } from '../../models/MealPlan.js';
 import { ProfileModel } from '../../models/Profile.js';
 import { decrypt, encrypt } from '../encryption.js';
 import { loadGroceryList } from '../grocery/groceryList.js';
+import { assertNotReplaced } from '../planner/activePlans.js';
 import { notEligibleError } from '../planner/plannerContext.js';
 import { InstamartCheckout } from './checkout.js';
 import { InstamartError } from './errors.js';
@@ -425,6 +426,7 @@ export class InstamartService {
     if (!plan) throw new ApiError(404, 'NOT_FOUND', 'Plan not found');
     if (plan.status !== 'approved')
       throw new ApiError(409, 'PLAN_NOT_APPROVED', 'Approve the plan to fill your cart.');
+    await assertNotReplaced(plan._id);
     if (!plan.grocery)
       throw new ApiError(
         409,
@@ -522,6 +524,9 @@ export class InstamartService {
         'ORDER_IN_PROGRESS',
         'You have an order in progress. Wait for it to finish before you change the cart.',
       );
+    // The user may have approved a newer plan since this preview was made.
+    const own = await InstamartPreviewModel.findOne({ _id: previewId, userId }, { planId: 1 }).lean();
+    if (own) await assertNotReplaced(own.planId);
     const now = this.now();
     const staleBefore = new Date(now.getTime() - FILL_STALE_MS);
     // Atomic claim: a double tap fills once. A fill cut off long ago may be tried again.

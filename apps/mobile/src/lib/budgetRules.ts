@@ -1,8 +1,9 @@
 // Weekly grocery budget rules for the "Your home and budget" screen. Plain functions, so they are easy to test.
 
+import { minWeeklyBudget } from '@eat2goal/shared';
+
 export const MAX_BUDGET = 8000;
 export const BUDGET_STEP = 100;
-const MIN_PER_PERSON = 500;
 const DEFAULT_PER_PERSON = 1000;
 const TIGHT_PER_PERSON = 700;
 const COMMON_LOW_PER_PERSON = 800;
@@ -14,7 +15,7 @@ export const formatRs = (n: number) => `Rs ${n.toLocaleString('en-IN')}`;
 export const peopleLabel = (n: number) => (n === 1 ? 'Just me' : `${n} people`);
 
 /** Lowest budget the slider allows: Rs 500 for each person. */
-export const minBudget = (people: number) => Math.min(MIN_PER_PERSON * people, MAX_BUDGET);
+export const minBudget = (people: number) => Math.min(minWeeklyBudget(people), MAX_BUDGET);
 
 /** Starting budget for a new user: Rs 1,000 for each person, never above the maximum. */
 export const defaultBudget = (people: number) => Math.min(DEFAULT_PER_PERSON * people, MAX_BUDGET);

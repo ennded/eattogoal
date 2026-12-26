@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { Router } from 'express';
-import mongoose, { type HydratedDocument } from 'mongoose';
+import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 import {
   WEEK_DAYS,
   approvePlanRequestSchema,
@@ -9,8 +9,12 @@ import {
   createRng,
   findOutdatedMeals,
   isNumberWarning,
+  summarizeWeek,
   swapMeal,
   swapMealRequestSchema,
+  type BuiltWeek,
+  type CurrentPlanResponse,
+  type GroceryPreviewResponse,
   type MealRef,
   type PlanContext,
 } from '@eat2goal/shared';
@@ -21,6 +25,7 @@ import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { loadGroceryList, planGrocery } from '../../services/grocery/groceryList.js';
+import { approvedOn, assertNotReplaced, groceryOrderOf, replacedPlanIds, sharesDaysWith } from '../../services/planner/activePlans.js';
 import { addDays, dayText, daysBetween, indiaToday, parseDay } from '../../services/planner/planDates.js';
 import { loadEligibleProfile, loadPlannerContext, notEligibleError } from '../../services/planner/plannerContext.js';
 import { parseBody } from '../admin/validateBody.js';
@@ -28,6 +33,8 @@ import { toDayDocument, toPlanDto, toWeekDays } from './planMapping.js';
 
 /** A plan may start today or up to this many days ahead. */
 const MAX_DAYS_AHEAD = 7;
+/** "Make a cheaper plan" builds up to this many weeks and keeps the cheapest. */
+const CHEAPER_TRIES = 3;
 
 export interface PlansRouterOptions {
   jwtSecret: string;
@@ -49,17 +56,11 @@ async function assertNotOutOfScope(userId: string): Promise<void> {
   if (await ProfileModel.exists({ userId, healthEligible: false })) throw notEligibleError();
 }
 
-/**
- * Approved plans that hold their days. A plan approved before the grocery list existed has no saved grams:
- * the user is told to build a new plan, so the old one must not block that.
- */
-const LOCKED = { status: 'approved', grocery: { $exists: true } } as const;
+const alreadyApproved = () => new ApiError(409, 'PLAN_ALREADY_APPROVED', 'You already approved a plan for these days.');
 
-async function assertNoApprovedOverlap(userId: string, weekStart: Date): Promise<void> {
-  const overlapping = { $gt: addDays(weekStart, -WEEK_DAYS), $lt: addDays(weekStart, WEEK_DAYS) };
-  if (await MealPlanModel.exists({ userId, ...LOCKED, weekStart: overlapping })) {
-    throw new ApiError(409, 'PLAN_ALREADY_APPROVED', 'You already approved a plan for these days.');
-  }
+/** `replaces` is the one approved plan that may be there: the user agreed to replace it. */
+async function assertNoApprovedOverlap(userId: string, weekStart: Date, replaces?: Types.ObjectId): Promise<void> {
+  if ((await approvedOn(userId, weekStart)).some((id) => !replaces?.equals(id))) throw alreadyApproved();
 }
 
 function assertNotOver(plan: PlanDoc, today: Date): void {
@@ -77,16 +78,23 @@ async function savePlan(plan: PlanDoc): Promise<void> {
   try {
     await plan.save();
   } catch (err) {
-    if (err instanceof mongoose.Error.VersionError) {
+    // The unique index on `replaces`: another draft took over from the same approved plan first.
+    if ((err as { code?: number }).code === 11000) throw alreadyApproved();
+    if (err instanceof mongoose.Error.VersionError || err instanceof mongoose.Error.DocumentNotFoundError) {
       throw new ApiError(409, 'PLAN_CHANGED', 'The plan was changed at the same time. Load it again and retry.');
     }
     throw err;
   }
 }
 
-/** One history row for each recipe meal. Running it again adds nothing. */
+/**
+ * One history row for each recipe meal. Running it again adds nothing. A plan that took over from another one replaces
+ * the rows from the day it was approved: earlier days were eaten, so they stay as they are.
+ */
 async function writeHistory(plan: PlanDoc): Promise<void> {
-  const operations = plan.days.flatMap((day) =>
+  const from = plan.replaces ? indiaToday(plan.approvedAt!) : plan.weekStart;
+  if (plan.replaces) await MealHistoryModel.deleteMany({ userId: plan.userId, planId: plan.replaces, date: { $gte: from } });
+  const operations = plan.days.filter((day) => day.date >= from).flatMap((day) =>
     day.meals
       .filter((meal) => meal.kind === 'recipe')
       .map((meal) => ({
@@ -106,19 +114,79 @@ async function writeHistory(plan: PlanDoc): Promise<void> {
   }
 }
 
-/** The newest plan that covers today, else the next one. A draft on days of an approved plan is left out. */
-async function findCurrentPlan(userId: string, today: Date): Promise<PlanDoc | null> {
-  const plans = await MealPlanModel.find({ userId, weekStart: { $gt: addDays(today, -WEEK_DAYS) } })
+/** A draft that is approved after its first day: the days that are over stay as the replaced plan had them. */
+async function keepPastDays(plan: PlanDoc, today: Date, context: PlanContext): Promise<void> {
+  if (!plan.replaces || plan.weekStart >= today) return;
+  const old = await MealPlanModel.findOne({ _id: plan.replaces, userId: plan.userId });
+  if (!old) return;
+  const oldDays = new Map(toWeekDays(old).map((day) => [day.date, day]));
+  const days = toWeekDays(plan).map((day) => (parseDay(day.date) < today ? (oldDays.get(day.date) ?? day) : day));
+  const { warnings, ...numbers } = summarizeWeek(days, context.profile);
+  plan.days = days.map(toDayDocument);
+  plan.summary = numbers;
+  plan.warnings = [...plan.warnings.filter((text) => !isNumberWarning(text)), ...warnings];
+}
+
+/**
+ * What the user has to shop for if this draft is approved today. Approve and the preview both use it, so their totals
+ * cannot differ. Changes `plan` in memory (see keepPastDays), it saves nothing.
+ */
+async function groceryOnApproval(plan: PlanDoc, today: Date, context: PlanContext) {
+  await keepPastDays(plan, today, context);
+  // In place of another plan: food for days that are over was on that plan's list.
+  const shopDays = toWeekDays(plan).filter((day) => !plan.replaces || parseDay(day.date) >= today);
+  return { grocery: planGrocery(shopDays, context), firstDay: shopDays[0]?.date ?? dayText(plan.weekStart) };
+}
+
+interface CurrentPlan {
+  plan: PlanDoc;
+  /** A draft that will replace `plan` when the user approves it. */
+  pendingDraft: PlanDoc | null;
+}
+
+/**
+ * The newest plan that covers today, else the next one. A draft on days of an approved plan is left out, and so is a plan
+ * that was replaced. If the user asked for a new plan in place of the approved one, that draft comes along.
+ */
+async function findCurrentPlan(userId: string, today: Date): Promise<CurrentPlan | null> {
+  const replaced = await replacedPlanIds(userId);
+  const all = await MealPlanModel.find({ userId, _id: { $nin: replaced }, weekStart: { $gt: addDays(today, -WEEK_DAYS) } })
     .sort({ weekStart: 1, createdAt: -1, _id: -1 })
-    .select('weekStart status createdAt grocery.householdSize')
+    .select('weekStart status createdAt replaces grocery.householdSize')
     .lean();
+  const isPending = (p: (typeof all)[number]) =>
+    p.status === 'draft' && p.replaces !== undefined && all.some((a) => a.status === 'approved' && a._id.equals(p.replaces));
+  const plans = all.filter((p) => !isPending(p));
   const approved = plans.filter((p) => p.status === 'approved' && p.grocery);
   const usable = plans.filter(
     (p) => p.status === 'approved' || !approved.some((a) => Math.abs(daysBetween(a.weekStart, p.weekStart)) < WEEK_DAYS),
   );
   const covering = usable.filter((p) => p.weekStart <= today).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const chosen = covering[0] ?? usable[0]; // the list is sorted: the first one is the next to start
-  return chosen ? MealPlanModel.findOne({ _id: chosen._id, userId }) : null;
+  const plan = chosen ? await MealPlanModel.findOne({ _id: chosen._id, userId }) : null;
+  if (!plan) return null;
+  const pendingDraft = await MealPlanModel.findOne({
+    userId, status: 'draft', replaces: plan._id, weekStart: { $gt: addDays(today, -WEEK_DAYS) },
+  }).sort({ createdAt: -1, _id: -1 });
+  return { plan, pendingDraft };
+}
+
+const failingDays = (days: { checkPassed: boolean }[]) => days.filter((day) => !day.checkPassed).length;
+
+/**
+ * A week of low-cost dishes that really costs less than the plan the user sees, and misses its targets on no more days.
+ * Cost is compared per person, so a new household size does not count as a saving.
+ */
+function buildCheaperWeek(shown: PlanDoc | undefined, build: () => { seed: number; week: BuiltWeek }) {
+  let best: ReturnType<typeof build> | null = null;
+  for (let i = 0; i < CHEAPER_TRIES; i++) {
+    const next = build();
+    if (!shown) return next;
+    if (failingDays(next.week.days) > failingDays(shown.days)) continue;
+    if (next.week.averages.costInr < (best?.week ?? shown.summary).averages.costInr) best = next;
+  }
+  if (!best) throw new ApiError(409, 'NO_CHEAPER_PLAN', 'We could not find a cheaper week that still fits your targets.');
+  return best;
 }
 
 export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRouterOptions): Router {
@@ -139,19 +207,29 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       }
 
       const profile = await loadEligibleProfile(userId);
-      await assertNoApprovedOverlap(userId, weekStart);
+      const approved = await approvedOn(userId, weekStart);
+      // Two approved plans on these days: one draft cannot take over from both.
+      if (approved.length > 1 || (approved.length === 1 && !body.replaceApproved)) throw alreadyApproved();
+      const current = await findCurrentPlan(userId, today);
+      // Also an approved plan that is too old for a grocery list: approving the new one must replace it.
+      const replaces = approved[0] ?? (body.replaceApproved && current?.plan.status === 'approved' && Math.abs(daysBetween(current.plan.weekStart, weekStart)) < WEEK_DAYS ? current.plan._id : undefined);
 
       const context = await loadPlannerContext(profile, moment, weekStart);
-      const seed = randomInt(2 ** 32);
-      const week = buildWeek(
-        {
-          ...context,
-          weekStart: dayText(weekStart),
-          pins: profile.pinnedMeals.map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
-          treatMealsPerWeek: profile.treatMealsPerWeek ?? 0,
-        },
-        createRng(seed),
-      );
+      const build = () => {
+        const seed = randomInt(2 ** 32);
+        const week = buildWeek(
+          {
+            ...context,
+            weekStart: dayText(weekStart),
+            pins: profile.pinnedMeals.map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
+            treatMealsPerWeek: profile.treatMealsPerWeek ?? 0,
+            preferLowCost: body.cheaper === true,
+          },
+          createRng(seed),
+        );
+        return { seed, week };
+      };
+      const { seed, week } = body.cheaper ? buildCheaperWeek(current?.pendingDraft ?? current?.plan, build) : build();
       if (!week.days.some((day) => day.meals.some((meal) => meal.kind === 'recipe'))) {
         throw new ApiError(409, 'NO_RECIPES', 'We could not find recipes that fit your diet, allergies and dislikes.');
       }
@@ -169,7 +247,11 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
           treatCount: week.treatCount,
         },
         days: week.days.map(toDayDocument),
+        builtWith: { ...context.targets, weeklyBudgetInr: context.profile.weeklyBudgetInr },
+        ...(replaces ? { replaces } : {}),
       });
+      // Only one draft for the same days: older ones go once the new one is saved. `$lt`: of two at once, the last stays.
+      await MealPlanModel.deleteMany({ userId, status: 'draft', _id: { $lt: plan._id }, weekStart: sharesDaysWith(weekStart) });
       res.status(201).json(toPlanDto(plan));
     } catch (err) {
       next(err);
@@ -181,9 +263,16 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
     try {
       const userId = req.user!.sub;
       await assertNotOutOfScope(userId);
-      const plan = await findCurrentPlan(userId, indiaToday(now()));
-      if (!plan) throw new ApiError(404, 'NO_PLAN', 'You have no plan yet');
-      res.json(toPlanDto(plan));
+      const current = await findCurrentPlan(userId, indiaToday(now()));
+      if (!current) throw new ApiError(404, 'NO_PLAN', 'You have no plan yet');
+      const { plan, pendingDraft } = current;
+      const groceryOrder = plan.status === 'approved' ? await groceryOrderOf(userId, plan._id) : undefined;
+      const body: CurrentPlanResponse = {
+        ...toPlanDto(plan),
+        ...(pendingDraft ? { pendingDraft: toPlanDto(pendingDraft) } : {}),
+        ...(groceryOrder ? { groceryOrder } : {}),
+      };
+      res.json(body);
     } catch (err) {
       next(err);
     }
@@ -196,6 +285,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       await assertNotOutOfScope(userId);
       const plan = await findOwnPlan(userId, req.params.id);
       if (plan.status !== 'approved') throw new ApiError(409, 'PLAN_NOT_APPROVED', 'Approve the plan to see its grocery list.');
+      await assertNotReplaced(plan._id);
       if (!plan.grocery) {
         throw new ApiError(409, 'GROCERY_LIST_UNAVAILABLE', 'This plan is too old for a grocery list. Build a new plan.');
       }
@@ -205,6 +295,34 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
         householdSize: plan.grocery.householdSize,
         ...(await loadGroceryList(userId, plan.grocery)),
       });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // GET /plans/:id/grocery-preview: the grocery total of a draft, to compare before approving. Read only.
+  router.get('/:id/grocery-preview', async (req, res, next) => {
+    try {
+      const userId = req.user!.sub;
+      const moment = now();
+      const today = indiaToday(moment);
+      const profile = await loadEligibleProfile(userId);
+      const plan = await findOwnPlan(userId, req.params.id);
+      if (plan.status === 'approved') throw new ApiError(409, 'PLAN_APPROVED', 'This plan is approved. Load its grocery list.');
+      assertNotOver(plan, today);
+      const context = await loadPlannerContext(profile, moment, plan.weekStart);
+      assertUpToDate(plan, context);
+      const { grocery, firstDay } = await groceryOnApproval(plan, today, context);
+      const { totalCostInr, hasEstimates, unpricedCount } = await loadGroceryList(userId, grocery);
+      const body: GroceryPreviewResponse = {
+        planId: plan._id.toString(),
+        firstDay,
+        householdSize: grocery.householdSize,
+        totalCostInr,
+        hasEstimates,
+        unpricedCount,
+      };
+      res.json(body);
     } catch (err) {
       next(err);
     }
@@ -259,17 +377,33 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
 
       if (plan.status !== 'approved') {
         assertNotOver(plan, indiaToday(moment));
-        await assertNoApprovedOverlap(userId, plan.weekStart);
+        const today = indiaToday(moment);
+        await assertNoApprovedOverlap(userId, plan.weekStart, plan.replaces);
         const context = await loadPlannerContext(profile, moment, plan.weekStart);
         assertUpToDate(plan, context);
-        plan.grocery = planGrocery(toWeekDays(plan), context);
+        plan.grocery = (await groceryOnApproval(plan, today, context)).grocery;
         plan.status = 'approved';
         plan.approvedAt = moment;
+        // One write: from here this plan and its grocery list are active, and the one it replaces is not.
         await savePlan(plan);
+      } else {
+        await assertNotReplaced(plan._id);
       }
       // After the status, and also on a second call: if this failed the first time, a retry completes it.
       await writeHistory(plan);
       res.json(toPlanDto(plan));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // DELETE /plans/:id: "Keep my old plan". Drafts only, an approved plan can never be deleted.
+  router.delete('/:id', async (req, res, next) => {
+    try {
+      const plan = await findOwnPlan(req.user!.sub, req.params.id);
+      const { deletedCount } = await MealPlanModel.deleteOne({ _id: plan._id, userId: plan.userId, status: 'draft' });
+      if (deletedCount === 0) throw new ApiError(409, 'PLAN_APPROVED', 'An approved plan cannot be deleted.');
+      res.status(204).end();
     } catch (err) {
       next(err);
     }

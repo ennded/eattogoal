@@ -37,6 +37,14 @@ export const planMealResponseSchema = z.object({
 });
 export type PlanMealResponse = z.infer<typeof planMealResponseSchema>;
 
+/** One reason why a day misses its targets. The gap (g of protein, or kcal) is left out when it is not known. */
+export const planDayMissSchema = z.object({
+  rule: z.enum(['protein', 'calories', 'fat', 'budget', 'other']),
+  direction: z.enum(['low', 'high']).optional(),
+  amount: z.number().optional(),
+});
+export type PlanDayMiss = z.infer<typeof planDayMissSchema>;
+
 export const planDayResponseSchema = z.object({
   date: z.iso.date(),
   /** 0 = Monday ... 6 = Sunday */
@@ -47,11 +55,17 @@ export const planDayResponseSchema = z.object({
   treatKcal: z.number(),
   proteinMet: z.boolean(),
   checkPassed: z.boolean(),
+  /** Empty when the day meets its targets. */
+  misses: z.array(planDayMissSchema).optional(),
   warnings: z.array(z.string()),
 });
 export type PlanDayResponse = z.infer<typeof planDayResponseSchema>;
 
-/** POST /plans, GET /plans/current, POST /plans/:id/swap and POST /plans/:id/approve. */
+/** The targets and the budget a plan was built with. */
+export const planBuiltWithSchema = macroTargetsSchema.extend({ weeklyBudgetInr: z.number() });
+export type PlanBuiltWith = z.infer<typeof planBuiltWithSchema>;
+
+/** POST /plans, POST /plans/:id/swap and POST /plans/:id/approve. */
 export const planResponseSchema = z.object({
   id: objectIdString,
   weekStart: z.iso.date(),
@@ -65,12 +79,26 @@ export const planResponseSchema = z.object({
     treatCount: z.number(),
   }),
   days: z.array(planDayResponseSchema).min(1),
+  /** Missing on plans that were built before this was saved. */
+  builtWith: planBuiltWithSchema.optional(),
 });
 export type PlanResponse = z.infer<typeof planResponseSchema>;
 
+/** GET /plans/current. */
+export const currentPlanResponseSchema = planResponseSchema.extend({
+  /** A draft that will replace this approved plan when the user approves it. Until then this plan stays active. */
+  pendingDraft: planResponseSchema.optional(),
+  /** Groceries for this plan were ordered in the app. "open": the order is not finished, or its result is not known. */
+  groceryOrder: z.enum(['placed', 'open']).optional(),
+});
+export type CurrentPlanResponse = z.infer<typeof currentPlanResponseSchema>;
+
 const mealShareSchema = z.object({ calories: z.number(), protein: z.number() });
 
-/** GET /profile/targets. */
+/** What the user may choose as daily calories (see calorieRange). */
+export const calorieRangeSchema = z.object({ base: z.number(), min: z.number(), max: z.number(), floor: z.number() });
+
+/** GET /profile/targets and PUT /profile/calories. */
 export const targetsResponseSchema = z.object({
   targets: macroTargetsSchema,
   mealSplit: z.object({
@@ -79,5 +107,8 @@ export const targetsResponseSchema = z.object({
     snack: mealShareSchema,
     dinner: mealShareSchema,
   }),
+  calorieRange: calorieRangeSchema.optional(),
+  /** The user's own calorie change no longer fitted after new answers, so it was removed. True until the user saves calories. */
+  calorieChangeReset: z.boolean().optional(),
 });
 export type TargetsResponse = z.infer<typeof targetsResponseSchema>;
