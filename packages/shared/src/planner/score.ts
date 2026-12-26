@@ -1,4 +1,5 @@
 import type { AddOnCard, MainGoalCard } from '../goals/schema.js';
+import { CHECK_PLAN_FAT_PERCENT_RANGE } from '../nutrition/constants.js';
 import type { MealType, Region, RecipeStyle } from '../schemas/enums.js';
 import { mainProteinSource } from './proteinSource.js';
 import type { FoodLookup, PlannerRecipe, ProteinSource } from './types.js';
@@ -12,6 +13,10 @@ export const SCORE_WEIGHTS = {
   proteinPer100Kcal: { lose: 3, gain: 2.5, build_muscle: 4, eat_healthy: 2 } satisfies Record<MainGoalCard, number>,
   /** The "More protein" add-on lifts the protein weight to at least this. */
   proteinPer100KcalMoreProteinAddOn: 4,
+  /** Fat: points for each percent of the calories from fat above the healthy range (30%). */
+  fatOverPerPercent: -0.4,
+  /** The fat penalty never goes below this. */
+  fatOverCap: -10,
   /** The user liked this recipe. */
   liked: 15,
   /** Pantry: points for one ingredient the user has. Grows with the stock, up to `pantryFullStockGrams`. */
@@ -21,6 +26,8 @@ export const SCORE_WEIGHTS = {
   pantryCap: 9,
   /** Cost per serving is below the average for this slot. */
   cheaperThanAverage: 2,
+  /** "Make a cheaper plan": points for a dish that costs nothing, down to minus this for one that costs double the average. */
+  lowCost: 40,
   /** Recipe style matches the user's food style. */
   styleMatch: 3,
   /** Recipe region matches the user's region. */
@@ -64,6 +71,8 @@ export interface ScoreContext {
   pantry?: PantryStock[];
   /** Average costPerServing of the recipes that can fill this slot (see `averageCostPerServing`). */
   slotAverageCost?: number;
+  /** "Make a cheaper plan": the average cost per kcal of the recipes for this slot. Turns on the low-cost points. */
+  lowCostAverage?: number;
   /** What was eaten in the last 14 days. */
   recentMeals: MealEaten[];
   /** Main protein sources already used by the other meals of today. */
@@ -77,9 +86,11 @@ export interface ScoreContext {
 export interface ScoreReason {
   factor:
     | 'protein'
+    | 'fat'
     | 'liked'
     | 'pantry'
     | 'cheap'
+    | 'low_cost'
     | 'style'
     | 'region'
     | 'eaten_7_days'
@@ -100,6 +111,13 @@ export interface ScoreResult {
 export function averageCostPerServing(recipes: PlannerRecipe[]): number {
   if (recipes.length === 0) return 0;
   return recipes.reduce((sum, r) => sum + r.costPerServing, 0) / recipes.length;
+}
+
+/** Average cost per kcal of a list of recipes (0 for an empty list). */
+export function averageCostPerKcal(recipes: PlannerRecipe[]): number {
+  const priced = recipes.filter((r) => r.nutrition.kcal > 0);
+  if (priced.length === 0) return 0;
+  return priced.reduce((sum, r) => sum + r.costPerServing / r.nutrition.kcal, 0) / priced.length;
 }
 
 /** Grams of protein per 100 kcal for one serving (0 when the recipe has no calories). */
@@ -123,6 +141,11 @@ export function scoreRecipe(recipe: PlannerRecipe, context: ScoreContext): Score
   const density = proteinPer100Kcal(recipe);
   add('protein', density * proteinWeight(context), `${density.toFixed(1)} g protein per 100 kcal`);
 
+  // Fat above the healthy range
+  const fatPercent = recipe.nutrition.kcal > 0 ? ((recipe.nutrition.fat * 9) / recipe.nutrition.kcal) * 100 : 0;
+  const fatOver = Math.max(0, fatPercent - CHECK_PLAN_FAT_PERCENT_RANGE.max * 100);
+  add('fat', Math.max(SCORE_WEIGHTS.fatOverCap, fatOver * SCORE_WEIGHTS.fatOverPerPercent) || 0, `${Math.round(fatPercent)}% of calories from fat`);
+
   // Liked
   if (context.likedRecipeIds.includes(recipe.id)) add('liked', SCORE_WEIGHTS.liked, 'you liked this');
 
@@ -142,6 +165,12 @@ export function scoreRecipe(recipe: PlannerRecipe, context: ScoreContext): Score
   // Cost
   if (context.slotAverageCost !== undefined && context.slotAverageCost > 0 && recipe.costPerServing < context.slotAverageCost) {
     add('cheap', SCORE_WEIGHTS.cheaperThanAverage, 'cheaper than the average for this slot');
+  }
+
+  // Cheaper plan: cost per kcal, because portions are fitted to the calories of the slot
+  if (context.lowCostAverage !== undefined && context.lowCostAverage > 0 && recipe.nutrition.kcal > 0) {
+    const relative = recipe.costPerServing / recipe.nutrition.kcal / context.lowCostAverage;
+    add('low_cost', SCORE_WEIGHTS.lowCost * Math.max(-1, 1 - relative), 'cost compared with the average for this slot');
   }
 
   // Style and region

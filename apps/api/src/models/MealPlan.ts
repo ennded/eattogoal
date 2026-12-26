@@ -1,5 +1,5 @@
 import { Schema, model, Types } from 'mongoose';
-import type { MealType, PlanMealKind, PlanStatus } from '@eat2goal/shared';
+import type { MealType, PlanBuiltWith, PlanMealKind, PlanStatus } from '@eat2goal/shared';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SLOTS: MealType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
@@ -74,6 +74,13 @@ export interface MealPlanDocument {
   swappedAway: { date: Date; slot: MealType; recipeId: Types.ObjectId }[];
   /** Saved on approval. Missing on drafts, and on plans that were approved before the grocery list existed. */
   grocery?: PlanGrocery;
+  /** The targets and budget this plan was built with. Missing on older plans. */
+  builtWith?: PlanBuiltWith;
+  /**
+   * The approved plan this one takes over from. It counts only when THIS plan is approved: so approving is one write that
+   * switches the plan and its grocery list together, and there are never two active plans, or none.
+   */
+  replaces?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -198,6 +205,8 @@ const mealPlanSchema = new Schema<MealPlanDocument>(
       default: [],
     },
     grocery: { type: grocerySchema },
+    builtWith: { type: new Schema<PlanBuiltWith>({ calories: num, protein: num, carbs: num, fat: num, weeklyBudgetInr: num }, { _id: false }) },
+    replaces: { type: Schema.Types.ObjectId, ref: 'MealPlan' },
   },
   // optimisticConcurrency: a save fails if the plan changed since it was read, so two swaps cannot overwrite each other.
   { timestamps: true, optimisticConcurrency: true },
@@ -222,5 +231,7 @@ mealPlanSchema.pre('validate', function () {
 // Newest plan of a user and week first.
 mealPlanSchema.index({ userId: 1, weekStart: -1, createdAt: -1 });
 mealPlanSchema.index({ userId: 1, status: 1 });
+// Only one approved plan can take over from another, also when two are approved at the same moment.
+mealPlanSchema.index({ replaces: 1 }, { unique: true, partialFilterExpression: { status: 'approved', replaces: { $exists: true } } });
 
 export const MealPlanModel = model<MealPlanDocument>('MealPlan', mealPlanSchema);

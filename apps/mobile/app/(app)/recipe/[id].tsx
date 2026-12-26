@@ -12,7 +12,7 @@ import { CenterMessage } from '../../../src/components/CenterMessage';
 import { Screen } from '../../../src/components/Screen';
 import { SLOTS } from '../../../src/components/plan/MealCard';
 import { formatNumber } from '../../../src/lib/format';
-import { fetchCurrentPlan, redirectForPlanError, shouldRetry } from '../../../src/lib/planService';
+import { fetchCurrentPlan, redirectForPlanError, shouldRetry, shownPlan } from '../../../src/lib/planService';
 import { WEEKDAY_LONG } from '../../../src/lib/planDates';
 import { cookTimeText, describeRecipeError, fetchRecipe, findPlanMeal, ingredientAmount } from '../../../src/lib/recipeService';
 import { useAuthStore } from '../../../src/stores/authStore';
@@ -69,7 +69,7 @@ export default function RecipeScreen() {
   }
 
   const data = recipe.data;
-  const found = findPlanMeal(plan.data, date, slot, data.id);
+  const found = findPlanMeal(shownPlan(plan.data), date, slot, data.id);
   // Opened without its plan meal (the plan changed): one serving, with the recipe's own numbers.
   const portion = found?.meal.portion ?? 1;
   const numbers = found?.meal ?? { kcal: data.nutrition.kcal, protein: data.nutrition.protein, carbs: data.nutrition.carbs, fat: data.nutrition.fat };

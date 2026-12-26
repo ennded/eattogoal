@@ -30,6 +30,12 @@ const toolResult = (id: unknown, data: unknown) =>
     result: { content: [{ type: 'text', text: JSON.stringify({ success: true, data }) }] },
   });
 
+const blockedPage = () =>
+  new Response("<html><body>We'll be back shortly</body></html>", {
+    status: 403,
+    headers: { 'Content-Type': 'text/html' },
+  });
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SwiggyInstamartClient', () => {
@@ -107,6 +113,15 @@ describe('SwiggyInstamartClient', () => {
     await expect(
       new SwiggyInstamartClient('https://mcp.example.test').getAddresses(TOKEN),
     ).rejects.toMatchObject({ kind: 'rejected', message: 'Address not serviceable' });
+  });
+
+  it('a 403 web page is "rejected" with its status, and is sent only once', async () => {
+    const sent = stubFetch(() => blockedPage());
+    const client = new SwiggyInstamartClient('https://mcp.example.test');
+    const err = await client.getAddresses(TOKEN).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(InstamartError);
+    expect(err).toMatchObject({ kind: 'rejected', message: 'Swiggy refused the request (403)' });
+    expect(sent).toHaveLength(1);
   });
 
   it('refused refresh token (invalid_grant) means reconnect', async () => {
@@ -203,6 +218,20 @@ describe('SwiggyInstamartClient', () => {
         ordering().checkout(TOKEN, { addressId: 'a1', payment: cash }),
       ).rejects.toMatchObject({ kind: 'uncertain' });
       expect(toolCalls(sent)).toHaveLength(1);
+    });
+
+    it('a 403 web page as the answer to an order is "uncertain", and the order is sent once', async () => {
+      const sent = stubFetch((body) =>
+        body.method === 'tools/call'
+          ? blockedPage()
+          : json({ jsonrpc: '2.0', id: body.id ?? null, result: {} }),
+      );
+      const client = new SwiggyInstamartClient('https://mcp.example.test', true);
+      const payment = { id: 'cash', label: 'Cash on delivery', kind: 'cash' as const };
+      await expect(client.checkout(TOKEN, { addressId: 'a1', payment })).rejects.toMatchObject({
+        kind: 'uncertain',
+      });
+      expect(sent.filter((s) => s.body.method === 'tools/call')).toHaveLength(1);
     });
 
     it('reads the ways to pay: usable UPI apps and cash; the UPI page when there are no apps', () => {

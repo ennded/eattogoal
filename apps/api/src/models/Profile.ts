@@ -14,6 +14,10 @@ export interface ITargets {
   carbs: number;
   bmr: number;
   tdee: number;
+  /** The calculated calories, before the user's own change. Missing: the user has not changed them. */
+  baseCalories?: number;
+  /** The user's change no longer fitted after new answers and was removed. True until the user saves calories. */
+  calorieChangeReset?: boolean;
 }
 
 export interface IPinnedMeal {
@@ -76,6 +80,8 @@ const targetsSchema = new Schema<ITargets>(
     carbs: { type: Number, required: true },
     bmr: { type: Number, required: true },
     tdee: { type: Number, required: true },
+    baseCalories: { type: Number },
+    calorieChangeReset: { type: Boolean },
   },
   { _id: false },
 );

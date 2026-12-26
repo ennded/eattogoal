@@ -46,6 +46,15 @@ export const groceryListResponseSchema = z.object({
 });
 export type GroceryListResponse = z.infer<typeof groceryListResponseSchema>;
 
+/** GET /plans/:id/grocery-preview: what the grocery list of a draft would cost if it was approved now. Saves nothing. */
+export const groceryPreviewResponseSchema = groceryListResponseSchema
+  .pick({ planId: true, householdSize: true, totalCostInr: true, hasEstimates: true, unpricedCount: true })
+  .extend({
+    /** The first day the list buys food for. */
+    firstDay: z.iso.date(),
+  });
+export type GroceryPreviewResponse = z.infer<typeof groceryPreviewResponseSchema>;
+
 /** GET /pantry and PUT /pantry. Foods that were deleted are left out by the API. */
 export const pantryResponseSchema = z.object({
   items: z.array(z.object({ foodId: objectIdString, name: z.string(), grams: z.number() })),

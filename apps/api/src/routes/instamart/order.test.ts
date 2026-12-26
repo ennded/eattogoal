@@ -237,6 +237,24 @@ describe('bill', () => {
 });
 
 describe('order', () => {
+  it('remembers the plan, so a new plan can warn about ordered groceries', async () => {
+    const user = await ready();
+    const { billId } = await user.bill();
+    expect((await user.order(billId)).status).toBe(201);
+    const plan = await MealPlanModel.findOne({ userId: user.id }).lean();
+    expect((await InstamartOrderModel.findOne({ userId: user.id }).lean())!.planId).toEqual(plan!._id);
+  });
+
+  it('a cart preview of a plan that was replaced cannot be filled', async () => {
+    const user = await filledCart();
+    const old = (await MealPlanModel.findOne({ userId: user.id }).lean())!;
+    await MealPlanModel.collection.insertOne({ userId: old.userId, status: 'approved', weekStart: old.weekStart, replaces: old._id } as never);
+    mock.calls.length = 0;
+    expectError(await user.fill(), 409, 'PLAN_REPLACED');
+    expectError(await user.call('post', `/plans/${old._id.toString()}/cart-preview`, { addressId: 'addr-home' }), 409, 'PLAN_REPLACED');
+    expect(mock.calls).toEqual([]);
+  });
+
   it('cash: placed once, and the same cart cannot be ordered again', async () => {
     const user = await ready();
     const { billId } = await user.bill();

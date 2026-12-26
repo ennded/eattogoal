@@ -3,7 +3,7 @@ import { CircleCheck, House, Search } from 'lucide-react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import type { GroceryLineResponse } from '@eat2goal/shared';
 import { formatRs } from '../../lib/budgetRules';
-import { formatGrams, packsText } from '../../lib/groceryService';
+import { formatGrams, lastsBeyondWeek, packsText } from '../../lib/groceryService';
 import { colors, fontFamily, fontSize, radius, sizes, spacing, text } from '../../theme/tokens';
 import { PressableScale } from '../PressableScale';
 
@@ -12,6 +12,8 @@ interface GroceryRowProps {
   onHave: () => void;
   onShop: () => void;
   disabled: boolean;
+  /** Over budget: one of the items that add the most to the total. */
+  topCost?: boolean;
 }
 
 /** The cost of a line: "Rs 180", or "No price yet". */
@@ -30,7 +32,7 @@ function SmallButton({ title, Icon, onPress, disabled, testID }: { title: string
 }
 
 /** One food to buy: amount, packs, cost, and the "I have this" and "Find in shop" buttons. */
-export function GroceryRow({ line, onHave, onShop, disabled }: GroceryRowProps) {
+export function GroceryRow({ line, onHave, onShop, disabled, topCost = false }: GroceryRowProps) {
   const packs = packsText(line);
   return (
     <Animated.View layout={LinearTransition.duration(220)} entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)} style={styles.card} testID={`grocery-row-${line.foodId}`}>
@@ -39,6 +41,16 @@ export function GroceryRow({ line, onHave, onShop, disabled }: GroceryRowProps) 
           <Text style={styles.name}>{line.name}</Text>
           <Text style={text.small}>{`Need ${formatGrams(line.neededGrams)}${line.pantryGrams > 0 ? `, ${formatGrams(line.pantryGrams)} at home` : ''}`}</Text>
           <Text style={styles.packs}>{packs ? `Buy ${packs}` : `Buy about ${formatGrams(line.toBuyGrams)}`}</Text>
+          {topCost ? (
+            <View style={[styles.estimate, styles.topCost]} testID="top-cost">
+              <Text style={styles.estimateText}>Adds most cost</Text>
+            </View>
+          ) : null}
+          {topCost && lastsBeyondWeek(line) ? (
+            <Text style={text.small} testID="big-pack">
+              This pack will last beyond this week
+            </Text>
+          ) : null}
         </View>
         <View style={styles.right}>
           <Cost line={line} />
@@ -58,7 +70,7 @@ export function GroceryRow({ line, onHave, onShop, disabled }: GroceryRowProps) 
 }
 
 /** A food fully covered at home. Tap to change the amount. */
-export function AtHomeRow({ line, onHave, disabled }: Omit<GroceryRowProps, 'onShop'>) {
+export function AtHomeRow({ line, onHave, disabled }: Omit<GroceryRowProps, 'onShop' | 'topCost'>) {
   return (
     <Animated.View layout={LinearTransition.duration(220)} entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)} testID={`home-row-${line.foodId}`}>
       <PressableScale
@@ -90,6 +102,7 @@ const styles = StyleSheet.create({
   cost: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.ink },
   noPrice: { fontFamily: fontFamily.semibold, fontSize: fontSize.small, color: colors.inkSoft },
   estimate: { backgroundColor: colors.accentTint, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
+  topCost: { alignSelf: 'flex-start', marginTop: spacing.xxs },
   estimateText: { fontFamily: fontFamily.bold, fontSize: fontSize.caption, color: colors.accentText },
   actions: { flexDirection: 'row', gap: spacing.xs },
   smallButton: {

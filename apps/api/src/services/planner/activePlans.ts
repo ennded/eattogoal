@@ -1,0 +1,46 @@
+import type { Types } from 'mongoose';
+import { WEEK_DAYS } from '@eat2goal/shared';
+import { ApiError } from '../../middleware/errorHandler.js';
+import { InstamartOrderModel, InstamartPreviewModel } from '../../models/Instamart.js';
+import { MealPlanModel } from '../../models/MealPlan.js';
+import { addDays } from './planDates.js';
+
+/**
+ * Approved plans that hold their days. A plan approved before the grocery list existed has no saved grams:
+ * the user is told to build a new plan, so the old one must not block that.
+ */
+const LOCKED = { status: 'approved', grocery: { $exists: true } } as const;
+
+/** Plans that share at least one day with the 7 days from `weekStart`. */
+export const sharesDaysWith = (weekStart: Date) => ({ $gt: addDays(weekStart, -WEEK_DAYS), $lt: addDays(weekStart, WEEK_DAYS) });
+
+/** Approved plans that a newer approved plan took over from. They are history, not active. */
+export async function replacedPlanIds(userId: string): Promise<string[]> {
+  return (await MealPlanModel.distinct('replaces', { userId, status: 'approved', replaces: { $exists: true } })).map(String);
+}
+
+/** The active approved plans on the 7 days from `weekStart`. */
+export async function approvedOn(userId: string, weekStart: Date): Promise<Types.ObjectId[]> {
+  const replaced = await replacedPlanIds(userId);
+  const plans = await MealPlanModel.find({ userId, ...LOCKED, _id: { $nin: replaced }, weekStart: sharesDaysWith(weekStart) })
+    .select('_id')
+    .lean();
+  return plans.map((p) => p._id);
+}
+
+export function planReplacedError(): ApiError {
+  return new ApiError(409, 'PLAN_REPLACED', 'You approved a newer plan. Load your plan again.');
+}
+
+export async function assertNotReplaced(planId: Types.ObjectId): Promise<void> {
+  if (await MealPlanModel.exists({ replaces: planId, status: 'approved' })) throw planReplacedError();
+}
+
+/** Were groceries for this plan ordered in the app? Failed and cancelled orders do not count. */
+export async function groceryOrderOf(userId: string, planId: Types.ObjectId): Promise<'placed' | 'open' | undefined> {
+  // Orders from before planId was saved are found through their preview.
+  const previewIds = (await InstamartPreviewModel.find({ userId, planId }).select('_id').lean()).map((p) => p._id);
+  const statuses = await InstamartOrderModel.distinct('status', { userId, $or: [{ planId }, { previewId: { $in: previewIds } }] });
+  if (statuses.includes('placed')) return 'placed';
+  return statuses.some((s) => s === 'placing' || s === 'awaiting_payment' || s === 'unknown') ? 'open' : undefined;
+}

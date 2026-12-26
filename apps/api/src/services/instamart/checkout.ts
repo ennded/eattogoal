@@ -195,6 +195,7 @@ export class InstamartCheckout {
       const created = await InstamartOrderModel.create({
         userId,
         previewId: preview._id,
+        planId: preview.planId,
         active: true,
         status: 'placing',
         payment: paymentId === 'cash' ? 'cash' : 'upi',

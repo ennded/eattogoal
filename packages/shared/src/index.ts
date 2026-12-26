@@ -206,6 +206,13 @@ export { tdee } from './nutrition/tdee.js';
 export { goalCalories } from './nutrition/goalCalories.js';
 export { proteinTarget } from './nutrition/proteinTarget.js';
 export { macroTargets } from './nutrition/macroTargets.js';
+export {
+  CALORIE_CHANGE_MAX_PERCENT,
+  CALORIE_CHANGE_STEP,
+  calorieRange,
+  isInCalorieRange,
+} from './nutrition/calorieRange.js';
+export type { CalorieRange } from './nutrition/calorieRange.js';
 export { mealSplit } from './nutrition/mealSplit.js';
 export type { MealShare, MealSplit } from './nutrition/mealSplit.js';
 export { workoutDayAdjust } from './nutrition/workoutDayAdjust.js';
@@ -219,6 +226,9 @@ export {
   activitySchema,
   foodHabitsSchema,
   budgetSchema,
+  MIN_WEEKLY_BUDGET_PER_PERSON,
+  minWeeklyBudget,
+  saveCaloriesRequestSchema,
   consentsSchema,
   aboutYouSchema,
 } from './profile/schema.js';
@@ -258,18 +268,31 @@ export type { FeedbackRating, FeedbackReason, PlanStatus, PlanMealKind, PinnedMe
 export {
   planTotalsSchema,
   planMealResponseSchema,
+  planDayMissSchema,
   planDayResponseSchema,
+  planBuiltWithSchema,
   planResponseSchema,
+  currentPlanResponseSchema,
   targetsResponseSchema,
 } from './plans/responses.js';
-export type { PlanTotals, PlanMealResponse, PlanDayResponse, PlanResponse, TargetsResponse } from './plans/responses.js';
+export type {
+  PlanTotals,
+  PlanMealResponse,
+  PlanDayMiss,
+  PlanDayResponse,
+  PlanBuiltWith,
+  PlanResponse,
+  CurrentPlanResponse,
+  TargetsResponse,
+} from './plans/responses.js';
+export { dayMisses } from './plans/dayMisses.js';
 
 export { sumNeeds, subtractPantry, choosePacks, buildGroceryList } from './grocery/groceryList.js';
 export type { FoodGrams, GroceryNeed, ShopItem, PackCount, GroceryLine, GroceryList } from './grocery/groceryList.js';
 export { MAX_PANTRY_ITEMS, MAX_PANTRY_GRAMS, pantryItemSchema, savePantryRequestSchema } from './grocery/schema.js';
 export type { PantryItem } from './grocery/schema.js';
-export { packCountSchema, groceryLineSchema, groceryListResponseSchema, pantryResponseSchema } from './grocery/responses.js';
-export type { GroceryLineResponse, GroceryListResponse, PantryResponse } from './grocery/responses.js';
+export { packCountSchema, groceryLineSchema, groceryListResponseSchema, groceryPreviewResponseSchema, pantryResponseSchema } from './grocery/responses.js';
+export type { GroceryLineResponse, GroceryListResponse, GroceryPreviewResponse, PantryResponse } from './grocery/responses.js';
 
 export { recipeDetailIngredientSchema, recipeDetailResponseSchema, scaleIngredients } from './recipes/detail.js';
 export type { RecipeDetailIngredient, RecipeDetailResponse, PortionIngredient } from './recipes/detail.js';

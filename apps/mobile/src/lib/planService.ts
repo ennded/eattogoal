@@ -1,26 +1,51 @@
 import {
+  currentPlanResponseSchema,
   planResponseSchema,
+  saveCaloriesRequestSchema,
   targetsResponseSchema,
+  type CurrentPlanResponse,
   type MealType,
   type PlanMealResponse,
   type PlanResponse,
   type TargetsResponse,
 } from '@eat2goal/shared';
-import { ApiError, NetworkError, apiRequest } from './api';
+import { ApiError, NetworkError, apiRequest, noContent } from './api';
 
 /** GET /plans/current. Returns null when there is no plan yet (the API answers 404 NO_PLAN). */
-export async function fetchCurrentPlan(): Promise<PlanResponse | null> {
+export async function fetchCurrentPlan(): Promise<CurrentPlanResponse | null> {
   try {
-    return await apiRequest('/plans/current', planResponseSchema);
+    return await apiRequest('/plans/current', currentPlanResponseSchema);
   } catch (err) {
     if (err instanceof ApiError && err.code === 'NO_PLAN') return null;
     throw err;
   }
 }
 
+export interface BuildOptions {
+  /** The user agreed to a new draft next to the approved plan. The approved one stays until the draft is approved. */
+  replaceApproved?: boolean;
+  /** Prefer low-cost dishes. The API answers NO_CHEAPER_PLAN when the week does not get cheaper. */
+  cheaper?: boolean;
+}
+
 /** POST /plans: builds a draft that starts today. */
-export function buildPlan(): Promise<PlanResponse> {
-  return apiRequest('/plans', planResponseSchema, { method: 'POST', body: {} });
+export function buildPlan(options: BuildOptions = {}): Promise<PlanResponse> {
+  return apiRequest('/plans', planResponseSchema, { method: 'POST', body: options });
+}
+
+/** DELETE /plans/:id: "Keep my old plan". Only a draft can be deleted. */
+export function deleteDraft(planId: string): Promise<null> {
+  return apiRequest(`/plans/${planId}`, noContent, { method: 'DELETE' });
+}
+
+/** The plan to look at: the draft that waits to replace the approved plan, else the plan itself. */
+export function shownPlan(current: CurrentPlanResponse | null | undefined): PlanResponse | null | undefined {
+  return current?.pendingDraft ?? current;
+}
+
+/** Puts a new or changed plan in the saved answer. A draft never pushes out an approved plan: it waits next to it. */
+export function withPlan(current: CurrentPlanResponse | null | undefined, next: PlanResponse): CurrentPlanResponse {
+  return current?.status === 'approved' && next.status === 'draft' ? { ...current, pendingDraft: next } : next;
 }
 
 /** POST /plans/:id/approve. Safe to call again. */
@@ -55,8 +80,8 @@ export function mealKey(meal: PlanMealResponse | undefined): string {
 }
 
 export interface SwapOutcome {
-  /** The plan to show: the swap answer, or the plan loaded again. */
-  plan: PlanResponse | null;
+  /** The changed plan, or the current plan loaded again (see `swapped`). */
+  plan: CurrentPlanResponse | null;
   /** False when the reloaded plan showed the meal had already changed, so no swap was sent. */
   swapped: boolean;
 }
@@ -73,9 +98,10 @@ export async function swapMealSafely(
   recheck: boolean,
 ): Promise<SwapOutcome> {
   if (recheck) {
-    const fresh = await fetchCurrentPlan();
+    const current = await fetchCurrentPlan();
+    const fresh = shownPlan(current);
     if (!fresh || fresh.id !== planId || mealKey(findMainMeal(fresh, ref)) !== mealKey(shownMeal)) {
-      return { plan: fresh, swapped: false };
+      return { plan: current, swapped: false };
     }
   }
   return { plan: await swapMeal(planId, ref), swapped: true };
@@ -102,6 +128,11 @@ export function swapErrorKind(err: unknown): SwapErrorKind {
 /** GET /profile/targets: the daily numbers the plan is compared to. */
 export function fetchTargets(): Promise<TargetsResponse> {
   return apiRequest('/profile/targets', targetsResponseSchema);
+}
+
+/** PUT /profile/calories. The API checks the limits again. Answers with the new targets. */
+export function saveCalories(calories: number): Promise<TargetsResponse> {
+  return apiRequest('/profile/calories', targetsResponseSchema, { method: 'PUT', body: saveCaloriesRequestSchema.parse({ calories }) });
 }
 
 /** An answer in the 400s will be the same the second time, so only other failures are tried once more. */
@@ -152,6 +183,16 @@ const KNOWN_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
     title: 'Your plan is out of date',
     message: 'Some meals no longer fit your answers. Build a new plan that does.',
     fix: 'rebuild',
+  },
+  PLAN_REPLACED: {
+    title: 'You have a newer plan',
+    message: 'This plan was replaced. Reload to see your current plan.',
+    fix: 'reload',
+  },
+  NO_CHEAPER_PLAN: {
+    title: 'No cheaper plan right now',
+    message: 'We could not find a cheaper week that still fits your targets and food choices. Your plan stays the same.',
+    fix: 'retry',
   },
   NO_RECIPES: {
     title: 'No meals fit your choices yet',

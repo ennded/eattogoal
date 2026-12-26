@@ -20,6 +20,9 @@ function monthName(date: string): string {
   return MONTHS[Number(date.slice(5, 7)) - 1] ?? '';
 }
 
+/** "7 Dec" */
+export const dateLabel = (date: string) => `${dayOfMonth(date)} ${monthName(date)}`;
+
 /** "7 to 13 Dec", or "28 Dec to 3 Jan" when the week crosses a month. */
 export function weekLabel(days: PlanDayResponse[]): string {
   const first = days[0]?.date;

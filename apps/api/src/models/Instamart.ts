@@ -207,10 +207,12 @@ export type InstamartOrderStatus =
   | 'cart_changed'
   | 'unknown';
 
-/** An order placed at Swiggy. Order number, payment reference, amount and status only. Deleted after 30 days. */
+/** An order placed at Swiggy. Order number, payment reference, amount, status and its plan only. Deleted after 30 days. */
 export interface InstamartOrderDocument {
   userId: Types.ObjectId;
   previewId: Types.ObjectId;
+  /** The plan the groceries are for. Missing on older orders. */
+  planId?: Types.ObjectId;
   /** Set while the order is open. The unique index allows one open order per user. */
   active?: boolean;
   status: InstamartOrderStatus;
@@ -232,6 +234,7 @@ export interface InstamartOrderDocument {
 const orderSchema = new Schema<InstamartOrderDocument>({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   previewId: { type: Schema.Types.ObjectId, ref: 'InstamartPreview', required: true, index: true },
+  planId: { type: Schema.Types.ObjectId, ref: 'MealPlan' },
   active: Boolean,
   status: { type: String, required: true },
   payment: { type: String, required: true },

@@ -32,6 +32,13 @@ export const budgetSchema = z.object({
 });
 export type Budget = z.infer<typeof budgetSchema>;
 
+/** The lowest weekly budget for each person. Checked when the budget is edited: older, lower budgets keep working. */
+export const MIN_WEEKLY_BUDGET_PER_PERSON = 500;
+export const minWeeklyBudget = (householdSize: number) => MIN_WEEKLY_BUDGET_PER_PERSON * householdSize;
+
+/** PUT /profile/calories. The API also checks the user's own limits (see calorieRange). */
+export const saveCaloriesRequestSchema = z.strictObject({ calories: z.number().int().positive() });
+
 export const consentsSchema = z.object({
   dataProcessing: z.literal(true, 'You must accept data processing to continue'),
 });

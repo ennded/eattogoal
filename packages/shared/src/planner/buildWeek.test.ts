@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mealSplit } from '../nutrition/mealSplit.js';
 import type { MealType } from '../schemas/enums.js';
 import { BUDGET_WARNING } from './buildDay.js';
-import { MAX_TREATS_PER_DAY, VARIETY_WARNING, WEEK_DAYS, buildWeek, type BuiltWeek, type WeekContext } from './buildWeek.js';
+import { MAX_TREATS_PER_DAY, VARIETY_WARNING, WEEK_DAYS, buildWeek, isNumberWarning, type BuiltWeek, type WeekContext } from './buildWeek.js';
 import { createRng } from './rng.js';
 import type { FoodLookup, PlannerProfile, PlannerRecipe } from './types.js';
 
@@ -374,5 +374,44 @@ describe('buildWeek: cost and warnings', () => {
     base.recipes = base.recipes.map((r) => (r.id === 'l1' ? { ...r, nutrition: { ...r.nutrition, kcal: 3000 } } : r));
     const week = buildWeek(context({ pins: [{ recipeId: 'l1', weekday: 3, slot: 'lunch' }] }, base), createRng(1));
     expect(week.warnings).toContain('1 day does not fully meet your targets');
+  });
+});
+
+describe('buildWeek: days that miss the targets', () => {
+  /** Breakfast 1 to 4 have enough protein. The others do not, so four of them must come twice. */
+  const uneven = () => {
+    const base = fixture();
+    const poor = (r: PlannerRecipe) => r.mealTypes[0] === 'breakfast' && Number(r.id.slice(1)) > 4;
+    // Pieces cannot be split, so bigger portions of the other meals do not help.
+    return { ...base, recipes: base.recipes.map((r) => ({ ...r, serving: { unit: 'piece', quantity: 1 }, nutrition: { ...r.nutrition, protein: poor(r) ? 5 : r.nutrition.protein } })) };
+  };
+
+  it('uses a good recipe a second time before it lets a day miss the targets', () => {
+    for (const seed of SEEDS) {
+      const week = buildWeek(context({}, uneven()), createRng(seed));
+      expect(week.days.every((d) => d.checkPassed)).toBe(true);
+      expect(Math.max(...Object.values(counts(recipeIds(week))))).toBe(2);
+      expect(week.warnings).toContain(VARIETY_WARNING);
+    }
+  });
+  it('drops a "new to you" pick that makes the day miss the targets, but never a pin', () => {
+    const base = fixture();
+    const poor = Array.from({ length: 4 }, (_, i) => recipe(`poor${i}`, 'breakfast', 480, 1));
+    const recipes = [...base.recipes, ...poor];
+    const eatenRecipeIds = base.recipes.map((r) => r.id);
+    for (const seed of SEEDS) {
+      const week = buildWeek(context({ recipes, eatenRecipeIds }), createRng(seed));
+      expect(week.days.every((d) => d.checkPassed)).toBe(true);
+    }
+    const pinned = buildWeek(context({ recipes, eatenRecipeIds, pins: [{ recipeId: 'poor0', weekday: 0, slot: 'breakfast' }] }), createRng(1));
+    expect(mealOn(pinned, 0, 'breakfast')!.recipeId).toBe('poor0');
+  });
+  it('counts the "a bit short" days apart from the days that miss the targets', () => {
+    const base = fixture();
+    const low = { ...base, recipes: base.recipes.map((r) => ({ ...r, serving: { unit: 'piece', quantity: 1 }, nutrition: { ...r.nutrition, protein: r.nutrition.protein * 0.92 } })) };
+    const week = buildWeek(context({ mainGoal: 'lose', weightKg: 70 }, low), createRng(1));
+    expect(week.warnings).toContain('Protein is a bit short on 7 days');
+    expect(week.warnings.some((w) => w.includes('not fully meet your targets'))).toBe(false);
+    expect(week.warnings.filter(isNumberWarning)).toContain('Protein is a bit short on 7 days');
   });
 });

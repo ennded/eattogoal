@@ -1,15 +1,47 @@
-import type { PlannerRecipe } from './types.js';
+import type { FoodLookup, PlannerRecipe } from './types.js';
 
-export const MIN_PORTION = 0.75;
+/** Smallest portion of a serving: 2 rotis when the serving has 3. */
+export const MIN_PORTION = 2 / 3;
 export const MAX_PORTION = 1.5;
+/** Only for dishes where two servings on one plate are normal at home (see `allowsDouble`). */
+export const DOUBLE_PORTION = 2;
 
-/** Smallest step a home portion can change by, in the recipe's own measure (rotis, katori...). */
-function stepFor(unit: string): number {
-  const u = unit.toLowerCase();
-  if (/roti|chapati|chapatti|phulka/.test(u)) return 1; // whole rotis only
-  if (/piece|\bpc\b|pcs/.test(u)) return 1;
-  if (/katori|glass|plate/.test(u)) return 0.5;
-  return 0.5; // any other unit
+/** A 40 g roti is made from about 30 g of raw flour. */
+const ROTI_FLOUR_GRAMS = 30;
+const EGG_GRAMS = 50;
+
+const isRotiUnit = (unit: string) => /roti|chapati|chapatti|phulka/i.test(unit);
+const isPieceUnit = (unit: string) => /piece|\bpc\b|pcs/i.test(unit);
+
+const servingOf = (recipe: PlannerRecipe) => ({
+  unit: recipe.serving?.unit ?? 'serving',
+  quantity: recipe.serving && recipe.serving.quantity > 0 ? recipe.serving.quantity : 1,
+});
+
+/** Things on the plate that are never cut: how many are in ONE serving. */
+interface WholeItems {
+  rotis: number;
+  eggs: number;
+}
+
+/**
+ * Rotis and eggs that are part of a dish measured in plates ("Egg Curry with Roti"), from the raw grams and the food names.
+ * Rotis only count when the dish name says there are rotis, because flour is also used for halwa and ladoo.
+ */
+function wholeItemsOf(recipe: PlannerRecipe, foods: FoodLookup): WholeItems {
+  const count = (name: RegExp, each: number) => {
+    const grams = recipe.ingredients.filter((i) => name.test(foods[i.foodId]?.name ?? '')).reduce((sum, i) => sum + i.rawGrams, 0);
+    return grams > 0 ? Math.max(1, Math.round(grams / each)) : 0;
+  };
+  const hasRotis = !isRotiUnit(servingOf(recipe).unit) && /\b(roti|poli|chapati|phulka)s?\b/i.test(recipe.name);
+  return { rotis: hasRotis ? count(/atta|wheat flour/i, ROTI_FLOUR_GRAMS) : 0, eggs: count(/^eggs?\b(?! white)/i, EGG_GRAMS) };
+}
+
+/** Two servings are a normal plate for a plain katori of dal or sabzi, and for a single roti roll. Nothing else. */
+function allowsDouble(recipe: PlannerRecipe): boolean {
+  const { unit, quantity } = servingOf(recipe);
+  if (quantity !== 1) return false;
+  return isRotiUnit(unit) || (/katori/i.test(unit) && recipe.tags.some((tag) => tag === 'dal' || tag === 'sabzi'));
 }
 
 const PLURALS: Array<[RegExp, string]> = [
@@ -23,7 +55,7 @@ const PLURALS: Array<[RegExp, string]> = [
 
 function unitLabel(unit: string, quantity: number): string {
   const u = unit.trim();
-  if (quantity === 1 || quantity === 0.5) return u; // "1 roti", "½ katori"
+  if (quantity <= 1) return u; // "1 roti", "½ katori"
   const lower = u.toLowerCase();
   for (const [pattern, plural] of PLURALS) {
     if (pattern.test(lower)) return u.replace(/\S+$/, (last) => (pattern.test(last.toLowerCase()) ? plural : last));
@@ -31,19 +63,28 @@ function unitLabel(unit: string, quantity: number): string {
   return u; // katori and unknown units stay as they are
 }
 
-/** 1.5 -> "1½", 0.5 -> "½", 3 -> "3". Other fractions show as a short decimal. */
+const FRACTIONS: Array<[number, string]> = [
+  [1 / 4, '¼'],
+  [1 / 3, '⅓'],
+  [1 / 2, '½'],
+  [2 / 3, '⅔'],
+  [3 / 4, '¾'],
+];
+
+/** 1.5 -> "1½", 0.75 -> "¾", 3 -> "3". Other fractions show as a short decimal. */
 export function formatQuantity(quantity: number): string {
   const whole = Math.floor(quantity + 1e-9);
   const fraction = quantity - whole;
   if (Math.abs(fraction) < 1e-9) return String(whole);
-  if (Math.abs(fraction - 0.5) < 1e-9) return whole === 0 ? '½' : `${whole}½`;
+  const symbol = FRACTIONS.find(([value]) => Math.abs(fraction - value) < 1e-3)?.[1];
+  if (symbol) return whole === 0 ? symbol : `${whole}${symbol}`;
   return String(Math.round(quantity * 100) / 100);
 }
 
 export interface FittedPortion {
-  /** Multiplier on the recipe serving, from 0.75 to 1.5. */
+  /** Multiplier on the recipe serving. Nutrition, cost, recipe grams and the grocery list all use this one number. */
   portion: number;
-  /** For example "3 rotis" or "1½ katori". */
+  /** For example "3 rotis", "1¼ katori" or "1⅓ plates (4 rotis, 4 eggs)". */
   homeMeasure: string;
   kcal: number;
   protein: number;
@@ -52,42 +93,63 @@ export interface FittedPortion {
   costInr: number;
 }
 
-/**
- * Picks the portion that gets closest to `targetKcal`, between 0.75 and 1.5 of the recipe serving,
- * in steps that make sense at home: rotis and pieces in whole numbers, katori, glass and plate in halves,
- * any other unit in halves. All numbers are computed from the recipe, never typed by hand.
- */
-export function fitPortion(recipe: PlannerRecipe, targetKcal: number): FittedPortion {
-  const unit = recipe.serving?.unit ?? 'serving';
-  const baseQuantity = recipe.serving && recipe.serving.quantity > 0 ? recipe.serving.quantity : 1;
-  const step = stepFor(unit);
-
-  const wanted = recipe.nutrition.kcal > 0 ? targetKcal / recipe.nutrition.kcal : 1;
-  const wantedPortion = Math.min(MAX_PORTION, Math.max(MIN_PORTION, wanted));
-
-  // Every allowed amount: a multiple of the step whose portion is inside the 0.75 to 1.5 range.
-  let best: { quantity: number; portion: number } | null = null;
-  const first = Math.ceil((MIN_PORTION * baseQuantity - 1e-9) / step);
-  const last = Math.floor((MAX_PORTION * baseQuantity + 1e-9) / step);
-  for (let k = first; k <= last; k++) {
-    const quantity = k * step;
-    const portion = quantity / baseQuantity;
-    if (best === null || Math.abs(portion - wantedPortion) < Math.abs(best.portion - wantedPortion) - 1e-9) {
-      best = { quantity, portion };
-    }
-  }
-  // No step fits inside the range (a very small serving): use the clamped portion as it is.
-  const chosen = best ?? { quantity: wantedPortion * baseQuantity, portion: wantedPortion };
-
+/** One portion of a recipe. All numbers are computed from the recipe, never typed by hand. */
+function portionOf(recipe: PlannerRecipe, exactPortion: number, whole: WholeItems): FittedPortion {
+  const { unit, quantity } = servingOf(recipe);
+  // Rounded first, so the numbers here and the grams in the recipe and grocery list come from the same stored portion.
+  const portion = Math.round(exactPortion * 1000) / 1000;
+  const parts = (['rotis', 'eggs'] as const).flatMap((kind) => {
+    const n = Math.round(whole[kind] * exactPortion);
+    return n === 0 ? [] : [`${n} ${n === 1 ? kind.slice(0, -1) : kind}`];
+  });
+  const amount = exactPortion * quantity;
   const n = recipe.nutrition;
-  const scale = (value: number) => Math.round(value * chosen.portion * 10) / 10;
+  const scale = (value: number) => Math.round(value * portion * 10) / 10;
   return {
-    portion: Math.round(chosen.portion * 1000) / 1000,
-    homeMeasure: `${formatQuantity(chosen.quantity)} ${unitLabel(unit, chosen.quantity)}`,
-    kcal: Math.round(n.kcal * chosen.portion),
+    portion,
+    homeMeasure: `${formatQuantity(amount)} ${unitLabel(unit, amount)}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`,
+    kcal: Math.round(n.kcal * portion),
     protein: scale(n.protein),
     carbs: scale(n.carbs),
     fat: scale(n.fat),
-    costInr: Math.round(recipe.costPerServing * chosen.portion * 100) / 100,
+    costInr: Math.round(recipe.costPerServing * portion * 100) / 100,
   };
+}
+
+/**
+ * Every portion of this recipe that looks normal at home, smallest first:
+ * - rotis, pieces and eggs stay whole, also when they are part of a plate;
+ * - katori, cup, glass, bowl, plate and any other unit move in quarters;
+ * - from 2/3 to 1.5 of the serving, and up to 2 only where that is a normal serving.
+ * `foods` gives the food names, which are needed to see the rotis and eggs on a plate.
+ */
+export function portionOptions(recipe: PlannerRecipe, foods: FoodLookup = {}): FittedPortion[] {
+  const { unit, quantity } = servingOf(recipe);
+  const whole = wholeItemsOf(recipe, foods);
+  const counts = [isRotiUnit(unit) || isPieceUnit(unit) ? quantity : 0, whole.rotis, whole.eggs].filter((n) => n > 0);
+  // The amount that moves in steps: the first whole item, or quarters of the serving measure.
+  const [base, step] = counts.length > 0 ? [counts[0]!, 1] : [quantity, 0.25];
+  const max = allowsDouble(recipe) ? DOUBLE_PORTION : MAX_PORTION;
+  const isWhole = (n: number) => Math.abs(n - Math.round(n)) < 1e-6;
+
+  const options: FittedPortion[] = [];
+  for (let k = Math.max(1, Math.ceil((MIN_PORTION * base - 1e-9) / step)); k * step <= max * base + 1e-9; k++) {
+    const portion = (k * step) / base;
+    if (counts.every((n) => isWhole(n * portion))) options.push(portionOf(recipe, portion, whole));
+  }
+  // A serving that cannot move in whole steps (half a piece) stays as it is.
+  return options.length > 0 ? options : [portionOf(recipe, 1, whole)];
+}
+
+/** The numbers of a portion that was chosen before (a stored plan). Also works for a portion that is no longer offered. */
+export function portionAt(recipe: PlannerRecipe, portion: number, foods: FoodLookup = {}): FittedPortion {
+  return portionOptions(recipe, foods).find((option) => Math.abs(option.portion - portion) < 1e-3) ?? portionOf(recipe, portion, wholeItemsOf(recipe, foods));
+}
+
+/** The normal home portion that gets closest to `targetKcal`. Equal distance: the smaller one. */
+export function fitPortion(recipe: PlannerRecipe, targetKcal: number, foods: FoodLookup = {}): FittedPortion {
+  const wanted = recipe.nutrition.kcal > 0 ? targetKcal / recipe.nutrition.kcal : 1;
+  return portionOptions(recipe, foods).reduce((best, option) =>
+    Math.abs(option.portion - wanted) < Math.abs(best.portion - wanted) - 1e-9 ? option : best,
+  );
 }

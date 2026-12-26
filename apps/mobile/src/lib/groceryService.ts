@@ -1,18 +1,26 @@
 import {
   MAX_PANTRY_GRAMS,
   groceryListResponseSchema,
+  groceryPreviewResponseSchema,
   pantryResponseSchema,
   type GroceryLineResponse,
   type GroceryListResponse,
+  type GroceryPreviewResponse,
   type PantryResponse,
 } from '@eat2goal/shared';
 import { ApiError, NetworkError, apiRequest } from './api';
 import { formatRs } from './budgetRules';
 import { formatNumber } from './format';
+import { dateLabel } from './planDates';
 
 /** GET /plans/:id/grocery-list. The plan must be approved. */
 export function fetchGroceryList(planId: string): Promise<GroceryListResponse> {
   return apiRequest(`/plans/${planId}/grocery-list`, groceryListResponseSchema);
+}
+
+/** GET /plans/:id/grocery-preview: the total a draft would have if it was approved now. */
+export function fetchGroceryPreview(draftId: string): Promise<GroceryPreviewResponse> {
+  return apiRequest(`/plans/${draftId}/grocery-preview`, groceryPreviewResponseSchema);
 }
 
 /** GET /pantry. The API leaves out foods that were deleted. */
@@ -127,6 +135,54 @@ export function budgetLine(list: GroceryListResponse, budgetInr: number | null |
   return { text, over };
 }
 
+const MAX_TOP_ITEMS = 3;
+const WEEK_DAYS = 7;
+/** A pack this many times bigger than what is missing is "much bigger". */
+const BIG_PACK_TIMES = 2;
+
+/** The food ids of the items to buy that add the most to the total. Items at home or without a price are never in it. */
+export function topCostIds(items: GroceryLineResponse[]): string[] {
+  return items
+    .filter((line) => line.toBuyGrams > 0 && (line.costInr ?? 0) > 0)
+    .sort((a, b) => b.costInr! - a.costInr!)
+    .slice(0, MAX_TOP_ITEMS)
+    .map((line) => line.foodId);
+}
+
+/** Oil, ghee, atta: the pack is much bigger than what the week needs, and the food keeps longer than a week. */
+export function lastsBeyondWeek(line: GroceryLineResponse): boolean {
+  return line.toBuyGrams > 0 && line.packGrams >= BIG_PACK_TIMES * line.toBuyGrams && (line.shelfLifeDays ?? 0) > WEEK_DAYS;
+}
+
+/**
+ * The groceries are over budget only because shops sell full packs: the plan's food cost is within budget, and so are the
+ * grams still to buy at shop prices. Without the second check a price difference could be blamed on packs.
+ */
+export function overOnlyByPacks(list: GroceryListResponse, foodCostInr: number, budgetInr: number): boolean {
+  return Math.round(list.totalCostInr) > budgetInr && Math.round(foodCostInr) <= budgetInr && Math.round(list.usedCostInr) <= budgetInr;
+}
+
+/** The grocery totals of the approved plan and of the waiting draft, in plain sentences. */
+export function compareTotals(old: GroceryListResponse, next: GroceryPreviewResponse): string[] {
+  const oldTotal = Math.round(old.totalCostInr);
+  const newTotal = Math.round(next.totalCostInr);
+  const lines = [`Old grocery list: about ${formatRs(oldTotal)} (estimated)`, `New grocery list: about ${formatRs(newTotal)} (estimated)`];
+  if (newTotal < oldTotal) lines.push(`The new total is about ${formatRs(oldTotal - newTotal)} lower.`);
+  else if (newTotal === oldTotal) lines.push('The new total is not lower. It is about the same.');
+  else lines.push(`The new total is not lower. It is about ${formatRs(newTotal - oldTotal)} higher.`);
+  if (old.weekStart !== next.firstDay) {
+    lines.push(`The old list starts on ${dateLabel(old.weekStart)}, the new one on ${dateLabel(next.firstDay)}, so they cover different days.`);
+  }
+  if (old.householdSize !== next.householdSize) {
+    lines.push(`The old list is for ${people(old.householdSize)}, the new one for ${people(next.householdSize)}.`);
+  }
+  if (old.unpricedCount > 0 || next.unpricedCount > 0) lines.push('Some items have no price yet, so the real totals will be higher.');
+  return lines;
+}
+
+/** "1 person", "3 people". */
+export const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
+
 // ---------------------------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------------------------
@@ -147,6 +203,9 @@ export function describeGroceryError(err: unknown): GroceryProblem {
   const code = err instanceof ApiError ? err.code : '';
   if (code === 'PLAN_NOT_APPROVED') {
     return { title: 'Approve your plan first', message: 'Your grocery list is made from the plan you approve.', offline: false, fix: 'approve' };
+  }
+  if (code === 'PLAN_REPLACED') {
+    return { title: 'You have a newer plan', message: 'Reload to see the grocery list of your current plan.', offline: false, fix: 'reload' };
   }
   if (code === 'GROCERY_LIST_UNAVAILABLE') {
     return {

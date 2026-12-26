@@ -1,0 +1,63 @@
+import { useEffect } from 'react';
+import { Text } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CurrentPlanResponse, PlanResponse } from '@eat2goal/shared';
+import { buildPlan, describePlanError, redirectForPlanError, withPlan } from '../../lib/planService';
+import { useAuthStore } from '../../stores/authStore';
+import { text } from '../../theme/tokens';
+import { Button } from '../Button';
+import { Sheet } from '../grocery/Sheet';
+import { PlanNotice } from './PlanNotice';
+
+interface RemakeSheetProps {
+  current: CurrentPlanResponse;
+  /** Ask for low-cost dishes. */
+  cheaper?: boolean;
+  onDone: (plan: PlanResponse) => void;
+  onClose: () => void;
+}
+
+const ORDER_WARNING = {
+  placed: 'You already ordered groceries for this plan. A new plan may need different items.',
+  open: 'You may have a grocery order for this plan. A new plan may need different items.',
+};
+
+/** Asks before a new plan is made. An approved plan is never replaced here: the new one waits as a draft. Mounted only while open. */
+export function RemakeSheet({ current, cheaper = false, onDone, onClose }: RemakeSheetProps) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((s) => s.user?.id);
+  const approved = current.status === 'approved';
+  const remake = useMutation({
+    mutationFn: () => buildPlan({ ...(approved ? { replaceApproved: true } : {}), ...(cheaper ? { cheaper: true } : {}) }),
+    onSuccess: (next) => {
+      queryClient.setQueryData<CurrentPlanResponse | null>(['plan', userId], (now) => withPlan(now ?? current, next));
+      onDone(next);
+    },
+  });
+  const redirect = redirectForPlanError(remake.error, 'build');
+  useEffect(() => {
+    if (redirect) router.replace(redirect);
+  }, [redirect, router]);
+  const close = () => {
+    if (!remake.isPending) onClose();
+  };
+
+  return (
+    <Sheet title={cheaper ? 'Make a cheaper plan?' : 'Make a new plan with these numbers?'} onClose={close} testID="remake-sheet">
+      <Text style={text.body}>
+        {approved
+          ? 'Your approved plan and grocery list stay active until you approve the new one.'
+          : 'This replaces your draft, with any meals you swapped.'}
+        {cheaper ? ' We pick low-cost dishes that still fit your targets, diet and allergies.' : ''}
+      </Text>
+      {approved && current.groceryOrder ? (
+        <PlanNotice problem={{ title: 'Check your groceries', message: ORDER_WARNING[current.groceryOrder], offline: false }} />
+      ) : null}
+      {remake.error && !redirect ? <PlanNotice problem={describePlanError(remake.error, 'build')} /> : null}
+      <Button title={remake.error ? 'Try again' : 'Make new plan'} onPress={() => remake.mutate()} loading={remake.isPending} testID="remake-confirm" />
+      <Button title="Not now" variant="secondary" onPress={close} disabled={remake.isPending} testID="remake-cancel" />
+    </Sheet>
+  );
+}

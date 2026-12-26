@@ -1,6 +1,6 @@
 import { mealSplit } from '../nutrition/mealSplit.js';
 import type { MealType } from '../schemas/enums.js';
-import { BUDGET_WARNING, SLOTS, buildDay, type BuiltDay, type DayContext, type DayTotals } from './buildDay.js';
+import { BUDGET_WARNING, PROTEIN_SHORT_WARNING, SLOTS, buildDay, type BuiltDay, type DayContext, type DayTotals } from './buildDay.js';
 import { filterRecipes, slotCalorieShare } from './filter.js';
 import { mainProteinSource } from './proteinSource.js';
 import { pickWeighted } from './rng.js';
@@ -14,6 +14,9 @@ export const NEW_MEAL_SHARE = 0.2;
 export const MAX_TREATS_PER_DAY = 2;
 export const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 
+/** A week with a day that misses the targets is built again up to this many times in total. The best week is returned. */
+export const MAX_WEEK_TRIES = 4;
+
 export const VARIETY_WARNING = 'Not enough recipes for variety: some meals repeat more than we would like';
 
 /** A pinned meal: this recipe goes on this weekday and slot. weekday 0 = Monday ... 6 = Sunday. */
@@ -23,7 +26,7 @@ export interface WeekPin {
   slot: MealType;
 }
 
-export type WeekContext = Omit<DayContext, 'forced' | 'treatSlots' | 'proteinSourcesThisWeek' | 'excludeRecipeIds'> & {
+export type WeekContext = Omit<DayContext, 'forced' | 'fixedPortions' | 'treatSlots' | 'proteinSourcesThisWeek' | 'excludeRecipeIds' | 'onlyIfPassing' | 'saveRecipeIds'> & {
   /** First day of the plan as YYYY-MM-DD. */
   weekStart: string;
   /** Every recipe the user has ever eaten (from meal history). Liked recipes and `recentMeals` count too. */
@@ -148,6 +151,9 @@ export type WeekSummary = Pick<BuiltWeek, 'averages' | 'estimatedGroceryCostInr'
   warnings: string[];
 };
 
+/** Only protein is short, inside the "a bit short" limits. The day carries the warning, so stored plans work too. */
+const isShortDay = (day: Pick<WeekDay, 'checkPassed' | 'warnings'>) => !day.checkPassed && day.warnings.includes(PROTEIN_SHORT_WARNING);
+
 /** The week's numbers and the warnings that follow from them. Used after building a week and after swapping a meal. */
 export function summarizeWeek(days: WeekDay[], profile: Pick<PlannerProfile, 'householdSize' | 'weeklyBudgetInr'>): WeekSummary {
   const warnings: string[] = [];
@@ -158,7 +164,9 @@ export function summarizeWeek(days: WeekDay[], profile: Pick<PlannerProfile, 'ho
   if (estimatedGroceryCostInr > profile.weeklyBudgetInr) {
     warnings.push(`This week may cost about Rs ${estimatedGroceryCostInr}, over your budget of Rs ${profile.weeklyBudgetInr}`);
   }
-  const failing = days.filter((day) => !day.checkPassed && day.meals.some((m) => !m.isTreat)).length;
+  const short = days.filter(isShortDay).length;
+  if (short > 0) warnings.push(`${PROTEIN_SHORT_WARNING} on ${short} day${short === 1 ? '' : 's'}`);
+  const failing = days.filter((day) => !day.checkPassed && !isShortDay(day) && day.meals.some((m) => !m.isTreat)).length;
   if (failing > 0) warnings.push(`${failing} day${failing === 1 ? '' : 's'} do${failing === 1 ? 'es' : ''} not fully meet your targets`);
   return {
     averages: {
@@ -178,7 +186,7 @@ export function summarizeWeek(days: WeekDay[], profile: Pick<PlannerProfile, 'ho
 
 /** True for the warnings that `summarizeWeek` makes. After a swap they are replaced by new ones. */
 export function isNumberWarning(text: string): boolean {
-  return text === BUDGET_WARNING || /^This week may cost about Rs /.test(text) || /^\d+ days? do(es)? not fully meet your targets$/.test(text);
+  return text === BUDGET_WARNING || /^Protein is a bit short on \d+ days?$/.test(text) || /^This week may cost about Rs /.test(text) || /^\d+ days? do(es)? not fully meet your targets$/.test(text);
 }
 
 /** Every recipe the user has eaten or liked. An empty set means a brand-new user, for whom nothing is marked "new". */
@@ -247,10 +255,38 @@ function dateText(startMs: number, dayIndex: number): string {
  * - main protein sources rotate across the week;
  * - about 1 in 5 meals is "new to you" (never eaten), chosen to look like recipes the user liked;
  * - `treatMealsPerWeek` slots are left as treat meals (no recipe, calories noted);
+ * - a day that misses the targets may use recipes for the second time, or drop its "new to you" pick;
  * - too few recipes gives a warning and a partly empty day, never a crash.
+ * If a day still misses the targets, the week is built again (up to `MAX_WEEK_TRIES` times in total) and the best one is returned.
  * Same seed, same week.
  */
 export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
+  // Recipes that were used up in an earlier try. The next try keeps them for the days that cannot do without them.
+  const usedUp = new Set<string>();
+  let best = buildWeekOnce(context, rng, []);
+  // The first day had every recipe to choose from. If no day at all reaches the targets, another try cannot help.
+  if (!best.week.days.some((d) => d.checkPassed)) return best.week;
+  let last = best;
+  let noGain = 0;
+  for (let i = 1; i < MAX_WEEK_TRIES && best.misses > 0 && noGain < 2; i++) {
+    const seen = new Set<string>();
+    for (const meal of last.week.days.flatMap((d) => d.meals)) {
+      if (meal.kind !== 'recipe') continue;
+      if (seen.has(meal.recipeId!)) usedUp.add(meal.recipeId!);
+      seen.add(meal.recipeId!);
+    }
+    last = buildWeekOnce(context, rng, [...usedUp]);
+    if (last.misses < best.misses) {
+      best = last;
+      noGain = 0;
+    } else {
+      noGain += 1;
+    }
+  }
+  return best.week;
+}
+
+function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]): { week: BuiltWeek; misses: number } {
   const startMs = Date.parse(`${context.weekStart}T00:00:00Z`);
   if (Number.isNaN(startMs)) throw new RangeError('weekStart must be a date like 2026-06-15');
   const startWeekday = (new Date(startMs).getUTCDay() + 6) % 7; // Monday = 0
@@ -333,6 +369,7 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
   const planned: Array<{ recipeId: string; day: number }> = [];
   let yesterdayIds: string[] = [];
   const days: WeekDay[] = [];
+  let misses = 0;
   const poolOf = (stage: 1 | 2 | 3) =>
     context.recipes.filter((r) => {
       const cap = stage === 3 ? 2 : liked.has(r.id) ? 2 : 1;
@@ -371,28 +408,28 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
       ...planned.filter((p) => p.day < d).map((p) => ({ recipeId: p.recipeId, daysAgo: d - p.day })),
     ];
     const expected = SLOTS.length - treatToday.length;
-    let best: BuiltDay | null = null;
-    let bestFilled = -1;
-    let bestStage: 1 | 2 | 3 = 1;
-    let lastPool: string | null = null;
-    for (const stage of [1, 2, 3] as const) {
-      const pool = poolOf(stage);
-      const key = pool.map((r) => r.id).join(',');
-      if (key === lastPool) continue; // same pool as the stage before: nothing new to try
-      lastPool = key;
+    const pinnedOnly = { ...pinned[d] };
+    let best: { built: BuiltDay; filled: number; stage: 1 | 2 | 3; forced: typeof forced } | null = null;
+    // First unused recipes with the "new to you" picks, then without those picks, then recipes for the second time.
+    const rounds = ([[1, forced], [2, forced], [2, pinnedOnly], [3, forced], [3, pinnedOnly]] as const)
+      .map(([stage, picks]) => {
+        const pool = poolOf(stage);
+        return { stage, picks, pool, key: [...pool.map((r) => r.id), '|', ...Object.values(picks).map((r) => r.id)].join(',') };
+      })
+      .filter((round, i, all) => all.findIndex((r) => r.key === round.key) === i); // same choices as before: nothing new to try
+    for (const { stage, picks, pool } of rounds) {
       const built = buildDay(
-        { ...context, recipes: pool, forced, treatSlots: treatToday, proteinSourcesThisWeek: sourcesThisWeek, excludeRecipeIds: [...exclude], recentMeals },
+        { ...context, recipes: pool, forced: picks, treatSlots: treatToday, proteinSourcesThisWeek: sourcesThisWeek, excludeRecipeIds: [...exclude], recentMeals, saveRecipeIds, onlyIfPassing: stage !== rounds.at(-1)!.stage || picks !== rounds.at(-1)!.picks },
         rng,
       );
       const filled = built.meals.filter((m) => m.kind === 'recipe').length;
-      if (filled > bestFilled) {
-        best = built;
-        bestFilled = filled;
-        bestStage = stage;
+      if (best === null || filled > best.filled || (filled === best.filled && built.misses < best.built.misses)) {
+        best = { built, filled, stage, forced: picks };
       }
-      if (filled >= expected) break;
+      if (filled >= expected && built.checkPassed) break;
     }
-    const built = best!;
+    const { built, filled: bestFilled, stage: bestStage, forced: usedForced } = best!;
+    misses += built.misses;
     if (bestStage === 3) warn(VARIETY_WARNING);
     if (bestFilled < expected) {
       warn(VARIETY_WARNING);
@@ -408,7 +445,7 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
       if (recipe) sourcesThisWeek.push(mainProteinSource(recipe, context.foods));
     }
     for (const recipe of Object.values(pinned[d]!)) futurePins.set(recipe.id, (futurePins.get(recipe.id) ?? 1) - 1);
-    newPlaced += [...newSlots].filter((slot) => recipeMeals.some((m) => m.slot === slot && m.recipeId === forced[slot]?.id)).length;
+    newPlaced += [...newSlots].filter((slot) => recipeMeals.some((m) => m.slot === slot && m.recipeId === usedForced[slot]?.id)).length;
     yesterdayIds = built.meals.map((m) => m.recipeId);
 
     days.push(
@@ -416,7 +453,7 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
         date: dateText(startMs, d),
         weekday: weekdayOf(d),
         isNewRecipe: (id) => hasHistory && !eatenEver.has(id),
-        isPinned: (slot, id) => pinnedSlots.has(slot) && forced[slot]?.id === id,
+        isPinned: (slot, id) => pinnedSlots.has(slot) && usedForced[slot]?.id === id,
         extraReasons,
       }),
     );
@@ -427,5 +464,5 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
   // ---- 5. Week numbers and warnings ----
   const { warnings: numberWarnings, ...numbers } = summarizeWeek(days, context.profile);
   numberWarnings.forEach(warn);
-  return { weekStart: context.weekStart, days, ...numbers, warnings };
+  return { week: { weekStart: context.weekStart, days, ...numbers, warnings }, misses };
 }
