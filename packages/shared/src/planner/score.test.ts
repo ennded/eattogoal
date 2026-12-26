@@ -280,3 +280,16 @@ describe('scoreRecipe: same main protein source earlier this week', () => {
     expect(result.reasons.some((r) => r.factor === 'same_protein_week')).toBe(true);
   });
 });
+
+describe('fat', () => {
+  const withFat = (fat: number) => recipe({ nutrition: { kcal: 400, protein: 20, carbs: 40, fat, fibre: 6 } });
+  const fatPoints = (fat: number) => scoreRecipe(withFat(fat), ctx()).reasons.find((r) => r.factor === 'fat')?.points;
+  it('does not matter up to 30% of the calories', () => {
+    expect(fatPoints(8)).toBeUndefined();
+    expect(fatPoints(13)).toBeUndefined();
+  });
+  it('costs points above 30%, more for more fat, with a limit', () => {
+    expect(fatPoints(20)).toBeCloseTo(15 * SCORE_WEIGHTS.fatOverPerPercent, 5); // 45% from fat
+    expect(fatPoints(40)).toBe(SCORE_WEIGHTS.fatOverCap);
+  });
+});

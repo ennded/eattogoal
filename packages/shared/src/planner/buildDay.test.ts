@@ -4,6 +4,7 @@ import {
   BUDGET_WARNING,
   MAX_RETRIES,
   MAX_SIDES,
+  PROTEIN_SHORT_WARNING,
   SLOTS,
   buildDay,
   type BuiltDay,
@@ -235,7 +236,7 @@ describe('buildDay: protein is short', () => {
   it('does not swap when the better recipe would push calories more than 10% over', () => {
     const recipes = [
       recipe('b-low', 'breakfast', 480, 5),
-      recipe('b-heavy', 'breakfast', 1000, 60), // portion 0.75 = 750 kcal
+      recipe('b-heavy', 'breakfast', 1100, 60), // portion 0.75 = 825 kcal, so the day is over 2200
       recipe('l1', 'lunch', 680, 25),
       recipe('s1', 'snack', 190, 10),
       recipe('d1', 'dinner', 580, 25),
@@ -489,5 +490,85 @@ describe('buildDay: protein source rotation over the week', () => {
       if (bySlot(day, 'lunch')[0]!.recipeId === 'l2') dal += 1;
     }
     expect(dal).toBeGreaterThan(45);
+  });
+});
+
+describe('buildDay: calories, protein and fat together', () => {
+  const nutrition = (kcal: number, protein: number, fat: number) => ({ kcal, protein, carbs: 50, fat, fibre: 5 });
+
+  it('picks a leaner dish when the first choices have too much fat', () => {
+    const recipes = [
+      ...basicRecipes().filter((r) => r.id !== 'l1'),
+      // More protein, so these score best, but every day with them is above 30% fat.
+      ...[1, 2, 3, 4, 5, 6].map((i) => recipe(`l-oily${i}`, 'lunch', 680, 45, { nutrition: nutrition(680, 45, 45) })),
+      recipe('l-lean', 'lunch', 680, 35),
+    ];
+    for (let seed = 1; seed <= 20; seed++) {
+      const day = buildDay(context(recipes), createRng(seed));
+      expect(day.checkPassed).toBe(true);
+      expect(bySlot(day, 'lunch')[0]!.recipeId).toBe('l-lean');
+    }
+  });
+
+  it('fits the portions of all meals together when single meals are off', () => {
+    const recipes = [recipe('b1', 'breakfast', 330, 17), recipe('l1', 'lunch', 480, 25), recipe('s1', 'snack', 150, 8), recipe('d1', 'dinner', 620, 31)];
+    const day = buildDay(context(recipes), createRng(1));
+    expect(day.checkPassed).toBe(true);
+    for (const meal of day.meals) expect((meal.portion * 4) % 1).toBe(0); // quarters
+  });
+});
+
+describe('buildDay: protein is a bit short', () => {
+  // The most protein a day can have is `grams`, in 2000 kcal. The target is 100 g.
+  const dayWith = (grams: number, overrides: Partial<DayContext> = {}) => {
+    const recipes = ([['b1', 'breakfast', 500], ['l1', 'lunch', 700], ['s1', 'snack', 200], ['d1', 'dinner', 600]] as const).map(([id, slot, kcal]) =>
+      recipe(id, slot, kcal, 0, { serving: { unit: 'piece', quantity: 1 }, nutrition: { kcal, protein: (grams * kcal) / 2000, carbs: 60, fat: Math.round(kcal / 36), fibre: 5 } }),
+    );
+    return buildDay(context(recipes, { mainGoal: 'lose', weightKg: 70, ...overrides }), createRng(1));
+  };
+
+  it('a vegetarian who wants to lose weight may get 90% of the target, with an honest note', () => {
+    const day = dayWith(92);
+    expect(day).toMatchObject({ proteinABitShort: true, checkPassed: false, proteinMet: false, failedRules: ['protein'], warnings: [PROTEIN_SHORT_WARNING] });
+  });
+  it('below 90% it is a normal failure, not "a bit short"', () => {
+    const day = dayWith(88);
+    expect(day.proteinABitShort).toBe(false);
+    expect(day.warnings).not.toContain(PROTEIN_SHORT_WARNING);
+    expect(day.warnings.some((w) => w.includes('does not fully meet'))).toBe(true);
+  });
+  it('never below 0.83 g per kg', () => {
+    expect(dayWith(92, { weightKg: 110 }).proteinABitShort).toBe(true); // 91.3 g
+    expect(dayWith(92, { weightKg: 112 }).proteinABitShort).toBe(false); // 93 g
+    expect(dayWith(92, { weightKg: undefined }).proteinABitShort).toBe(false);
+  });
+  it('not for other goals, and not for egg and non-veg eaters', () => {
+    for (const mainGoal of ['gain', 'build_muscle', 'eat_healthy'] as const) expect(dayWith(92, { mainGoal }).proteinABitShort).toBe(false);
+    for (const dietType of ['egg', 'nonveg'] as const) expect(dayWith(92, { profile: profile({ dietType }) }).proteinABitShort).toBe(false);
+  });
+  it('not when a better day exists', () => {
+    const recipes = [...basicRecipes(), ...[1, 2, 3, 4, 5, 6].map((i) => recipe(`l-low${i}`, 'lunch', 680, 27, { tags: ['low'] }))];
+    for (let seed = 1; seed <= 20; seed++) {
+      const day = buildDay(context(recipes, { mainGoal: 'lose', weightKg: 70, likedRecipeIds: recipes.filter((r) => r.tags.length > 0).map((r) => r.id) }), createRng(seed));
+      expect(day.checkPassed).toBe(true);
+    }
+  });
+});
+
+describe('buildDay: the search keeps the hard rules', () => {
+  it('never reaches the targets with a dish that breaks diet, allergy, "I avoid", "never" or a dislike', () => {
+    const rich = (id: string, overrides: Partial<PlannerRecipe>) => recipe(id, 'lunch', 680, 60, overrides);
+    const low = basicRecipes().map((r) => ({ ...r, nutrition: { ...r.nutrition, protein: r.nutrition.protein * 0.6 } }));
+    const recipes = [...low, rich('x-meat', { dietType: 'nonveg' }), rich('x-nut', { allergens: ['peanut'] }), rich('x-avoid', {}), rich('x-never', {}), rich('x-dislike', {}), rich('x-draft', { status: 'draft' })];
+    const strict = profile({ allergens: ['peanut'], avoidFoodIds: ['f-x-avoid'], neverRecipeIds: ['x-never'], dislikes: [{ recipeId: 'x-dislike', dislikedAt: daysAgo(3) }] });
+    const day = buildDay(context(recipes, { profile: strict }), createRng(1));
+    expect(ids(day).filter((id) => id.startsWith('x-'))).toEqual([]);
+    expect(day.checkPassed).toBe(false);
+  });
+  it('never goes below the calorie floor', () => {
+    const small = [recipe('b1', 'breakfast', 300, 20), recipe('l1', 'lunch', 420, 25), recipe('s1', 'snack', 120, 8), recipe('d1', 'dinner', 360, 22)];
+    const day = buildDay(context(small, { targets: { calories: 1200, protein: 73, fat: 33, carbs: 152 }, calorieFloor: 1200 }), createRng(1));
+    expect(day.checkPassed).toBe(true);
+    expect(day.totals.kcal).toBeGreaterThanOrEqual(1200);
   });
 });

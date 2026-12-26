@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitPortion, formatQuantity, MAX_PORTION, MIN_PORTION } from './portion.js';
+import { fitPortion, formatQuantity, portionAt, portionOptions, MAX_PORTION, MIN_PORTION } from './portion.js';
 import type { PlannerRecipe } from './types.js';
 
 function recipe(overrides: Partial<PlannerRecipe> = {}): PlannerRecipe {
@@ -28,7 +28,11 @@ describe('formatQuantity', () => {
     [0.5, '½'],
     [1.5, '1½'],
     [2.5, '2½'],
-    [1.25, '1.25'],
+    [1.25, '1¼'],
+    [0.75, '¾'],
+    [4 / 3, '1⅓'],
+    [2 / 3, '⅔'],
+    [1.1, '1.1'],
   ])('%s shows as %s', (n, text) => {
     expect(formatQuantity(n)).toBe(text);
   });
@@ -134,5 +138,49 @@ describe('fitPortion: other cases', () => {
   it('leaves a multi-word unit alone when the matching word is not the last (roti piece)', () => {
     const r = recipe({ serving: { unit: 'roti piece', quantity: 2 } });
     expect(fitPortion(r, 600).homeMeasure).toBe('3 roti piece');
+  });
+});
+
+describe('portionOptions: portions that look normal at home', () => {
+  const foods = { atta: { name: 'Wheat Flour (Atta)', proteinPer100g: 12 }, egg: { name: 'Egg', proteinPer100g: 13 }, rice: { name: 'Rice', proteinPer100g: 7 } };
+  const measures = (r: PlannerRecipe) => portionOptions(r, foods).map((o) => o.homeMeasure);
+  const plate = { unit: 'plate', quantity: 1 };
+
+  it('a rice plate moves in quarters', () => {
+    expect(measures(recipe({ name: 'Dal Tadka with Rice', serving: plate, ingredients: [{ foodId: 'rice', rawGrams: 70 }] }))).toEqual(['¾ plate', '1 plate', '1¼ plates', '1½ plates']);
+  });
+  it('rotis on a plate stay whole (90 g flour = 3 rotis)', () => {
+    expect(measures(recipe({ name: 'Dal Tadka with Roti', serving: plate, ingredients: [{ foodId: 'atta', rawGrams: 90 }] }))).toEqual(['⅔ plate (2 rotis)', '1 plate (3 rotis)', '1⅓ plates (4 rotis)']);
+  });
+  it('eggs and rotis on one plate are both whole', () => {
+    const bhurji = recipe({ name: 'Egg Bhurji with Roti', serving: plate, ingredients: [{ foodId: 'egg', rawGrams: 100 }, { foodId: 'atta', rawGrams: 60 }] });
+    expect(measures(bhurji)).toEqual(['1 plate (2 rotis, 2 eggs)', '1½ plates (3 rotis, 3 eggs)']);
+  });
+  it('one egg cannot be split', () => {
+    expect(measures(recipe({ name: 'Egg and Banana', serving: plate, ingredients: [{ foodId: 'egg', rawGrams: 50 }] }))).toEqual(['1 plate (1 egg)']);
+  });
+  it('flour in a halwa is not a roti', () => {
+    expect(measures(recipe({ name: 'Atta Halwa', serving: { unit: 'katori', quantity: 1 }, ingredients: [{ foodId: 'atta', rawGrams: 50 }] }))).toContain('1¼ katori');
+  });
+  it('two servings only for a katori of dal or sabzi, or a single roti roll', () => {
+    const katori = { unit: 'katori', quantity: 1 };
+    const largest = (r: PlannerRecipe) => Math.max(...portionOptions(r, foods).map((o) => o.portion));
+    expect(largest(recipe({ serving: katori, tags: ['dal'] }))).toBe(2);
+    expect(largest(recipe({ serving: katori, tags: ['sabzi'] }))).toBe(2);
+    expect(largest(recipe({ serving: { unit: 'roti', quantity: 1 } }))).toBe(2);
+    expect(largest(recipe({ serving: katori, tags: ['paneer'] }))).toBe(1.5);
+    expect(largest(recipe({ serving: plate, tags: ['dal'] }))).toBe(1.5);
+    expect(largest(recipe({ serving: { unit: 'roti', quantity: 2 } }))).toBe(1.5);
+  });
+  it('the numbers come from the stored portion, also for thirds', () => {
+    const roti = recipe({ name: 'Dal with Roti', serving: plate, ingredients: [{ foodId: 'atta', rawGrams: 90 }], nutrition: { kcal: 6000, protein: 20, carbs: 50, fat: 10, fibre: 5 } });
+    const third = portionOptions(roti, foods)[2]!;
+    expect(third.portion).toBe(1.333);
+    expect(third.kcal).toBe(Math.round(6000 * third.portion));
+    expect(portionAt(roti, third.portion, foods)).toEqual(third);
+  });
+  it('portionAt still reads a stored portion that is no longer offered', () => {
+    const roti = recipe({ name: 'Dal with Roti', serving: plate, ingredients: [{ foodId: 'atta', rawGrams: 90 }] });
+    expect(portionAt(roti, 1.5, foods)).toMatchObject({ portion: 1.5, kcal: 600 });
   });
 });

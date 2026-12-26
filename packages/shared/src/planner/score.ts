@@ -1,4 +1,5 @@
 import type { AddOnCard, MainGoalCard } from '../goals/schema.js';
+import { CHECK_PLAN_FAT_PERCENT_RANGE } from '../nutrition/constants.js';
 import type { MealType, Region, RecipeStyle } from '../schemas/enums.js';
 import { mainProteinSource } from './proteinSource.js';
 import type { FoodLookup, PlannerRecipe, ProteinSource } from './types.js';
@@ -12,6 +13,10 @@ export const SCORE_WEIGHTS = {
   proteinPer100Kcal: { lose: 3, gain: 2.5, build_muscle: 4, eat_healthy: 2 } satisfies Record<MainGoalCard, number>,
   /** The "More protein" add-on lifts the protein weight to at least this. */
   proteinPer100KcalMoreProteinAddOn: 4,
+  /** Fat: points for each percent of the calories from fat above the healthy range (30%). */
+  fatOverPerPercent: -0.4,
+  /** The fat penalty never goes below this. */
+  fatOverCap: -10,
   /** The user liked this recipe. */
   liked: 15,
   /** Pantry: points for one ingredient the user has. Grows with the stock, up to `pantryFullStockGrams`. */
@@ -77,6 +82,7 @@ export interface ScoreContext {
 export interface ScoreReason {
   factor:
     | 'protein'
+    | 'fat'
     | 'liked'
     | 'pantry'
     | 'cheap'
@@ -122,6 +128,11 @@ export function scoreRecipe(recipe: PlannerRecipe, context: ScoreContext): Score
   // Protein density
   const density = proteinPer100Kcal(recipe);
   add('protein', density * proteinWeight(context), `${density.toFixed(1)} g protein per 100 kcal`);
+
+  // Fat above the healthy range
+  const fatPercent = recipe.nutrition.kcal > 0 ? ((recipe.nutrition.fat * 9) / recipe.nutrition.kcal) * 100 : 0;
+  const fatOver = Math.max(0, fatPercent - CHECK_PLAN_FAT_PERCENT_RANGE.max * 100);
+  add('fat', Math.max(SCORE_WEIGHTS.fatOverCap, fatOver * SCORE_WEIGHTS.fatOverPerPercent) || 0, `${Math.round(fatPercent)}% of calories from fat`);
 
   // Liked
   if (context.likedRecipeIds.includes(recipe.id)) add('liked', SCORE_WEIGHTS.liked, 'you liked this');

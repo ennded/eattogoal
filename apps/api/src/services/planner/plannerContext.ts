@@ -143,6 +143,7 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
       carbs: profile.targets!.carbs,
     },
     calorieFloor: CALORIE_FLOOR[profile.sex as Sex],
+    weightKg: profile.weightKg,
     mainGoal: profile.mainGoal as MainGoalCard,
     addOns: profile.addOns as AddOnCard[],
     now: toIndiaClock(now),

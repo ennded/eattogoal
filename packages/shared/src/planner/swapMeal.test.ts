@@ -271,3 +271,30 @@ describe('isNumberWarning', () => {
     expect(isNumberWarning('A recipe is pinned on two days in a row')).toBe(false);
   });
 });
+
+describe('swapMeal: portions of the other meals', () => {
+  const portions = (day: WeekDay) => Object.fromEntries(day.meals.filter((m) => m.kind === 'recipe').map((m) => [m.slot, m.portion]));
+  // One breakfast, snack and dinner a day are enough here: only day 0 is used.
+  const base = recipes().map((r) => (r.mealTypes[0] === 'dinner' ? { ...r, nutrition: { ...r.nutrition, kcal: 460, protein: 24, fat: 13 } } : r));
+
+  it('stay as they are in the plan', () => {
+    const c = context({ recipes: base });
+    const { days } = week(c);
+    const result = swapMeal(days, c, ref(days, 0, 'lunch'));
+    if (!result.ok) throw new Error(result.reason);
+    const before = portions(days[0]!);
+    expect(portions(result.days[0]!)).toMatchObject({ breakfast: before.breakfast, snack: before.snack, dinner: before.dinner });
+  });
+  it('may change when the day would miss its targets otherwise', () => {
+    const c = context({ recipes: base });
+    const { days } = week(c);
+    // The only other lunch is small, so the other meals must grow.
+    const away = c.recipes.filter((r) => r.mealTypes[0] === 'lunch').map((r) => r.id);
+    const small = recipe('l-small', 'lunch', 300, 20);
+    const result = swapMeal(days, context({ recipes: [...base, small] }), ref(days, 0, 'lunch'), away);
+    if (!result.ok) throw new Error(result.reason);
+    expect(mealOn(result.days, 0, 'lunch').recipeId).toBe('l-small');
+    expect(result.days[0]!.checkPassed).toBe(true);
+    expect(portions(result.days[0]!)).not.toMatchObject(portions(days[0]!));
+  });
+});

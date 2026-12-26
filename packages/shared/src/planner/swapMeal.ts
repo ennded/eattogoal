@@ -56,7 +56,8 @@ const recipeIdsOf = (day: WeekDay | undefined) => (day?.meals ?? []).filter((m) 
 
 /**
  * Replaces one recipe of a week with the best-scored other recipe, and computes the day and week numbers again.
- * - The other meals of the day stay. Protein sides may change, so the day still reaches its protein.
+ * - The other meals of the day stay, with the same portions. Only when no replacement meets the targets that way may
+ *   their portions change. Protein sides may change, so the day still reaches its protein.
  * - It never uses a recipe of the day before or after, or one in `swappedAwayIds`, and keeps to 2 times a week.
  * - All hard rules of the planner apply. Only the budget may be relaxed, with a warning (see `buildDay`).
  * Every recipe of the day (except the swapped one) must be in `context.recipes`: check with `findOutdatedMeals` first.
@@ -70,11 +71,13 @@ export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, sw
 
   const recipesById = new Map(context.recipes.map((r) => [r.id, r]));
   const forced: Partial<Record<MealType, PlannerRecipe>> = {};
+  const portions: Partial<Record<MealType, number>> = {};
   for (const meal of day.meals) {
     if (meal.kind !== 'recipe' || meal.slot === ref.slot) continue;
     const recipe = recipesById.get(meal.recipeId!);
     if (!recipe) throw new RangeError(`Recipe ${meal.recipeId} of this day is not in the list`);
     forced[meal.slot] = recipe;
+    portions[meal.slot] = meal.portion;
   }
   const treatSlots = SLOTS.filter((slot) => day.meals.some((m) => m.slot === slot && m.isTreat));
 
@@ -100,21 +103,22 @@ export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, sw
 
   let best: BuiltDay | null = null;
   // First recipes not used yet this week (liked ones may come twice), then any recipe used once.
-  for (const strict of [true, false]) {
+  // Both with the other portions as they are, and only then with other portions.
+  for (const [fixedPortions, strict] of [[portions, true], [portions, false], [undefined, true], [undefined, false]] as const) {
     const pool = context.recipes.filter((r) => (used.get(r.id) ?? 0) < (strict && !liked.has(r.id) ? 1 : 2));
     const tried: string[] = [];
     while (tried.length < MAX_SWAP_TRIES) {
       const built = buildDay(
-        { ...context, recipes: pool, forced, treatSlots, excludeRecipeIds: [...exclude, ...tried], recentMeals, proteinSourcesThisWeek },
+        { ...context, recipes: pool, forced, fixedPortions, treatSlots, excludeRecipeIds: [...exclude, ...tried], recentMeals, proteinSourcesThisWeek },
         () => 0, // always the best score, so the same plan gives the same swap
       );
       const pick = built.meals.find((m) => m.slot === ref.slot && m.kind === 'recipe');
       if (!pick) break;
-      if (best === null || built.failedRules.length < best.failedRules.length) best = built;
+      if (best === null || built.misses < best.misses) best = built;
       if (built.checkPassed) break;
       tried.push(pick.recipeId);
     }
-    if (best) break;
+    if (best?.checkPassed) break;
   }
   if (!best) return { ok: false, reason: 'no_option' };
 
