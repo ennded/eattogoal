@@ -391,6 +391,11 @@ export class SwiggyInstamartClient implements InstamartClient {
       throw new InstamartError('unavailable', `Swiggy is not answering (${response.status})`);
     if (notification) return {};
     const body = parseRpcBody(await response.text().catch(() => ''));
+    // Swiggy's web layer blocks a request with a 403 web page. Asking again does not help, so it is not retried.
+    if (!body && response.status === 403)
+      throw Object.assign(new InstamartError('rejected', 'Swiggy refused the request (403)'), {
+        blockedPage: true,
+      });
     if (!body) throw new InstamartError('unavailable', 'Swiggy sent an answer we could not read');
     const error = body.error as Json | undefined;
     if (error) {
@@ -540,7 +545,11 @@ export class SwiggyInstamartClient implements InstamartClient {
       });
       return toCheckoutResult(data, payment);
     } catch (err) {
-      if (err instanceof InstamartError && err.kind === 'unavailable')
+      // A 403 web page is not an answer from the order service either: never call that "not placed".
+      const noAnswer =
+        err instanceof InstamartError &&
+        (err.kind === 'unavailable' || (err as { blockedPage?: boolean }).blockedPage === true);
+      if (noAnswer)
         throw new InstamartError('uncertain', 'Swiggy did not say if the order was placed');
       throw err;
     }
