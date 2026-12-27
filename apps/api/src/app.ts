@@ -43,7 +43,8 @@ export interface AppOptions {
   otpSecret: string;
   smsProvider: SmsProvider;
   goalParser: GoalParser;
-  googleVerifier: GoogleVerifier;
+  /** Missing: no Google client ID is set, so Google login is off. */
+  googleVerifier?: GoogleVerifier;
   /** Not used for new answers (only a yes/no is saved now). Still needed to read answers saved before that. */
   healthEncryptionKey: string;
   /** NODE_ENV. Only used to decide if the dev-only devOtp may be returned. Missing means never. */
@@ -113,7 +114,7 @@ export function createApp(opts: AppOptions): Express {
     '/api/v1/auth',
     createAuthRouter({ jwtSecret, jwtRefreshSecret, otp, deletion, googleVerifier, isProduction, logger }),
   );
-  app.use('/api/v1/account', createAccountRouter({ jwtSecret, otp, deletion }));
+  app.use('/api/v1/account', createAccountRouter({ jwtSecret, otp, deletion, googleVerifier }));
   app.use(
     '/api/v1/profile',
     createProfileRouter({ jwtSecret, goalParser, now }),

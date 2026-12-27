@@ -3,6 +3,11 @@
 export const API_BASE_PATH = '/api/v1';
 export const HEALTH_TIMEOUT_MS = 8000;
 
+/** The WEB client ID, not the Android one. Null: not set, so Google login is hidden. */
+export function getGoogleClientId(): string | null {
+  return process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || null;
+}
+
 export function getApiBaseUrl(): string {
   const url = process.env.EXPO_PUBLIC_API_URL;
   if (!url) {

@@ -1,11 +1,13 @@
-import { otpSendRequestSchema, otpVerifyRequestSchema } from '@eat2goal/shared';
+import { googleAuthRequestSchema, otpSendRequestSchema, otpVerifyRequestSchema } from '@eat2goal/shared';
 import { ApiError, NetworkError, apiRequest, noContent, refreshAccessToken } from './api';
 import {
   mobileAuthResponseSchema,
   otpSendResponseSchema,
+  type MobileAuthResponse,
   type OtpSendResponse,
 } from './authSchemas';
 import { syncPendingGoals } from './goalsService';
+import { askGoogle } from './googleSignIn';
 import { clearOtpRequest, clearRefreshToken, getRefreshToken, saveOtpRequest, saveRefreshToken } from './secureStore';
 import { useAuthStore } from '../stores/authStore';
 
@@ -44,6 +46,25 @@ export async function sendOtp(phone: string): Promise<OtpSendResponse> {
   }
 }
 
+/** After every login: saves the session on the phone. */
+async function startSession(result: MobileAuthResponse): Promise<void> {
+  await saveRefreshToken(result.refreshToken);
+  await clearOtpRequest();
+  useAuthStore.getState().setSession(result.accessToken, result.user);
+  // Goals picked before login are saved now. If this fails the picks stay on the phone and Home tries again.
+  await syncPendingGoals().catch(() => undefined);
+}
+
+/** Login with Google. False: the user closed the Google window, and nothing happened. */
+export async function loginWithGoogle(): Promise<boolean> {
+  const idToken = await askGoogle();
+  if (!idToken) return false;
+  await startSession(
+    await apiRequest('/auth/google', mobileAuthResponseSchema, { method: 'POST', body: googleAuthRequestSchema.parse({ idToken }), auth: false }),
+  );
+  return true;
+}
+
 /** POST /auth/otp/verify. On success the session is saved (refresh token in SecureStore). */
 export async function verifyOtp(phone: string, code: string): Promise<void> {
   const body = otpVerifyRequestSchema.safeParse({ phone, code });
@@ -53,11 +74,7 @@ export async function verifyOtp(phone: string, code: string): Promise<void> {
     body: body.data,
     auth: false,
   });
-  await saveRefreshToken(result.refreshToken);
-  await clearOtpRequest();
-  useAuthStore.getState().setSession(result.accessToken, result.user);
-  // Goals picked before login are saved now. If this fails the picks stay on the phone and Home tries again.
-  await syncPendingGoals().catch(() => undefined);
+  await startSession(result);
 }
 
 /** Runs once at app start: if a refresh token exists, refresh silently. */

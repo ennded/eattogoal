@@ -2,7 +2,12 @@ export interface GooglePayload {
   sub: string;
   email?: string;
   name?: string;
+  /** The one-time value the app or web page asked Google to put in the token. */
+  nonce?: string;
 }
+
+/** Google could not be asked for its keys: the token may be fine. */
+export class GoogleUnavailableError extends Error {}
 
 export interface GoogleVerifier {
   verify(idToken: string): Promise<GooglePayload>;
@@ -18,16 +23,18 @@ export class MockGoogleVerifier implements GoogleVerifier {
 /** The small part of google-auth-library's OAuth2Client that we use (lets tests inject a fake). */
 export interface GoogleIdTokenClient {
   verifyIdToken(options: { idToken: string; audience: string | string[] }): Promise<{
-    getPayload(): { sub?: string; email?: string; name?: string } | undefined;
+    getPayload(): { sub?: string; email?: string; name?: string; nonce?: string } | undefined;
   }>;
 }
 
 /**
  * Verifies Google ID tokens. A token is accepted when its audience is ANY of the given client IDs
- * (for example the web client ID and the Android client ID).
+ * (for example the web client ID and the Android client ID). google-auth-library checks signature, audience, issuer and expiry.
  */
 export class RealGoogleVerifier implements GoogleVerifier {
   private readonly audiences: string[];
+  /** One client for all requests: it keeps Google's public keys until they expire. */
+  private client?: Promise<GoogleIdTokenClient>;
 
   constructor(
     audiences: string | string[],
@@ -40,13 +47,21 @@ export class RealGoogleVerifier implements GoogleVerifier {
   }
 
   async verify(idToken: string): Promise<GooglePayload> {
-    const client = this.createClient
-      ? await this.createClient()
-      : await this.defaultClient();
-    const ticket = await client.verifyIdToken({ idToken, audience: this.audiences });
+    this.client ??= this.createClient ? this.createClient() : this.defaultClient();
+    const client = await this.client;
+    let ticket;
+    try {
+      ticket = await client.verifyIdToken({ idToken, audience: this.audiences });
+    } catch (err) {
+      // The library has no error type for this, only these words.
+      if (err instanceof Error && err.message.startsWith('Failed to retrieve verification certificates')) {
+        throw new GoogleUnavailableError('Google keys could not be loaded');
+      }
+      throw err;
+    }
     const payload = ticket.getPayload();
     if (!payload?.sub) throw new Error('Invalid Google token: missing sub');
-    return { sub: payload.sub, email: payload.email, name: payload.name };
+    return { sub: payload.sub, email: payload.email, name: payload.name, nonce: payload.nonce };
   }
 
   private async defaultClient(): Promise<GoogleIdTokenClient> {

@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import { DeletionChallengeModel } from '../../models/DeletionChallenge.js';
 import { MealHistoryModel } from '../../models/MealHistory.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
 import { OtpModel, OtpSendModel } from '../../models/Otp.js';
@@ -26,6 +27,7 @@ const deletable = (model: unknown) => model as Deletable;
 /** Deleted by `userId`. */
 export const BY_USER_ID: Deletable[] = [
   RefreshSessionModel,
+  DeletionChallengeModel,
   ProfileModel,
   MealPlanModel,
   MealHistoryModel,

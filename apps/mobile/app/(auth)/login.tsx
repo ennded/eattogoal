@@ -8,9 +8,12 @@ import { Lock } from 'lucide-react-native';
 import { z } from 'zod';
 import { Button } from '../../src/components/Button';
 import { FlowHeader } from '../../src/components/FlowHeader';
+import { GoogleButton } from '../../src/components/GoogleButton';
 import { Screen } from '../../src/components/Screen';
 import { TextField } from '../../src/components/TextField';
-import { retryAfterSeconds, sendOtp } from '../../src/lib/authService';
+import { waitProblem } from '../../src/lib/api';
+import { loginWithGoogle, retryAfterSeconds, sendOtp } from '../../src/lib/authService';
+import { isGoogleEnabled } from '../../src/lib/googleSignIn';
 import { getOtpRequest } from '../../src/lib/secureStore';
 import { useLoginDraftStore } from '../../src/stores/loginDraftStore';
 import { cleanPhone, formatPhone } from '../../src/lib/phone';
@@ -64,14 +67,47 @@ export default function LoginScreen() {
     },
   });
 
-  const submit = handleSubmit(({ phone }) => send.mutate(phone));
+  const google = useMutation({
+    mutationFn: loginWithGoogle,
+    onSuccess: (loggedIn) => {
+      if (loggedIn) router.replace('/home');
+    },
+  });
+
+  const submit = handleSubmit(({ phone }) => {
+    google.reset();
+    send.mutate(phone);
+  });
 
   return (
     <Screen
       header={<FlowHeader title="Step 1 of 3" onBack={() => router.dismissTo('/goals')} />}
       footer={
         <>
-          <Button title="Send code" onPress={() => void submit()} loading={send.isPending} testID="send-code" />
+          <Button title="Send code" onPress={() => void submit()} loading={send.isPending} disabled={google.isPending} testID="send-code" />
+          {isGoogleEnabled() ? (
+            <>
+              <View style={styles.orRow}>
+                <View style={styles.orLine} />
+                <Text style={text.small}>or</Text>
+                <View style={styles.orLine} />
+              </View>
+              <GoogleButton
+                onPress={() => {
+                  send.reset();
+                  google.mutate();
+                }}
+                loading={google.isPending}
+                disabled={send.isPending}
+                testID="google-login"
+              />
+              {google.isError ? (
+                <Text style={text.error} accessibilityRole="alert" testID="google-error">
+                  {waitProblem(google.error)?.message ?? (google.error instanceof Error ? google.error.message : 'Google sign-in did not work. Please try again.')}
+                </Text>
+              ) : null}
+            </>
+          ) : null}
           <View style={styles.lockRow}>
             <Lock size={16} color={colors.inkSoft} strokeWidth={2} />
             <Text style={text.small}>We never share your number.</Text>
@@ -130,6 +166,8 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   heading: { gap: 6 },
   fieldBlock: { gap: spacing.xs },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  orLine: { flex: 1, height: 1, backgroundColor: colors.line },
   lockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   terms: { textAlign: 'center' },
   bold: { fontFamily: fontFamily.bold, color: colors.ink },

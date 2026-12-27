@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -9,6 +10,8 @@ interface ButtonProps {
   title: string;
   onPress: () => void;
   variant?: Variant;
+  /** Before the title. */
+  icon?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -18,7 +21,7 @@ interface ButtonProps {
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /** 52 px pill button. Scales down while pressed, gives a light haptic, shows a spinner while loading. */
-export function Button({ title, onPress, variant = 'primary', loading = false, disabled = false, style, testID }: ButtonProps) {
+export function Button({ title, onPress, variant = 'primary', icon, loading = false, disabled = false, style, testID }: ButtonProps) {
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const inactive = disabled || loading;
@@ -50,7 +53,10 @@ export function Button({ title, onPress, variant = 'primary', loading = false, d
       {loading ? (
         <ActivityIndicator color={isPrimary ? colors.white : colors.primary} />
       ) : (
-        <Text style={[text.button, { color: isPrimary ? colors.white : colors.ink }]}>{title}</Text>
+        <>
+          {icon}
+          <Text style={[text.button, { color: isPrimary ? colors.white : colors.ink }]}>{title}</Text>
+        </>
       )}
     </AnimatedPressable>
   );
@@ -60,6 +66,8 @@ const styles = StyleSheet.create({
   base: {
     height: sizes.button,
     borderRadius: radius.pill,
+    flexDirection: 'row',
+    gap: 10,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xl,

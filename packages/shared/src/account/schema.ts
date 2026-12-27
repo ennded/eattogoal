@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 /** What is deleted. The same list in the app and on /delete-account. */
 export const DELETED_DATA = [
-  'Your phone number and login, on every device',
+  'Your phone number or Google login, on every device',
   'Your profile, allergies and health check answer',
   'Your weight log and daily targets',
   'All your meal plans and dish ratings',
@@ -27,14 +27,20 @@ export const deletionRetrySchema = z.object({ retryToken: z.string().min(1).max(
 
 /** GET /account/deletion: can this user delete now? */
 export const deletionInfoSchema = z.object({
-  /** False for an account without a phone number (Google only): it cannot be confirmed yet. */
+  /** False when it cannot be confirmed now: a Google-only account while Google login is off. */
   available: z.boolean(),
+  /** How the user confirms: a code by SMS, or Google again. */
+  method: z.enum(['phone', 'google']).default('phone'),
   /** Set while a Swiggy order is in progress: the user must wait. */
   waitMessage: z.string().nullable(),
   /** Something to know first, for example an old order that was never confirmed. */
   note: z.string().nullable(),
 });
 export type DeletionInfo = z.infer<typeof deletionInfoSchema>;
+
+/** POST /account/deletion/google/start: Google must put this value in the token. It works once. */
+export const deletionChallengeSchema = z.object({ nonce: z.string().min(1) });
+export type DeletionChallenge = z.infer<typeof deletionChallengeSchema>;
 
 /** The answer after the right code, and after "Try again". */
 export const deletionResultSchema = z.discriminatedUnion('status', [

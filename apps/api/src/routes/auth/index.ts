@@ -8,6 +8,8 @@ import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { isAccountBlocked, type AccountDeletion } from '../../services/account/deleteAccount.js';
 import type { OtpService } from '../../services/otp/otpService.js';
+import { isDeletionNonce } from '../../services/account/googleChallenge.js';
+import { verifyGoogleToken } from '../../services/google/googleLogin.js';
 import type { GoogleVerifier } from '../../services/google/GoogleVerifier.js';
 import { parseBody } from '../admin/validateBody.js';
 import {
@@ -25,7 +27,8 @@ export interface AuthRouterOptions {
   jwtRefreshSecret: string;
   otp: OtpService;
   deletion: AccountDeletion;
-  googleVerifier: GoogleVerifier;
+  /** Missing: Google login is off. */
+  googleVerifier?: GoogleVerifier;
   isProduction: boolean;
   logger?: Logger;
 }
@@ -120,19 +123,21 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
   router.post('/google', async (req: Request, res: Response, next) => {
     try {
       const { idToken } = parseBody(googleAuthRequestSchema, req.body);
-
-      let payload;
-      try {
-        payload = await googleVerifier.verify(idToken);
-      } catch {
-        // Wrong audience, expired, bad signature... Never echo the token or the library error.
-        throw new ApiError(401, 'INVALID_GOOGLE_TOKEN', 'Google sign-in could not be verified');
+      const { sub: googleId, nonce } = await verifyGoogleToken(googleVerifier, idToken, 401);
+      if (isDeletionNonce(nonce)) {
+        throw new ApiError(401, 'INVALID_GOOGLE_TOKEN', 'Google sign-in could not be verified. Please try again.');
       }
 
-      let user = await UserModel.findOne({ googleId: payload.sub });
+      // By Google's account ID only. An email address can change, and is never used to find or join accounts.
+      let user = await UserModel.findOne({ googleId });
       if (user && (await deletion.finishIfBlocked(user._id.toString()))) user = null;
       if (!user) {
-        user = await UserModel.create({ googleId: payload.sub, role: 'user', tokenVersion: 0 });
+        user = await UserModel.create({ googleId, role: 'user', tokenVersion: 0 }).catch(async (err: unknown) => {
+          // Two first logins at once: the other one made the account.
+          const other = (err as { code?: number }).code === 11000 ? await UserModel.findOne({ googleId }) : null;
+          if (!other) throw err;
+          return other;
+        });
       }
 
       await sendSession(req, res, user);

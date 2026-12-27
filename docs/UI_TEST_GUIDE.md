@@ -283,7 +283,6 @@ Change only items named "UI Test ...". Editing a recipe turns it back into a dra
 - Progress tab, weigh-ins and the weekly loop
 - Editing your answers, settings or deleting your data from Profile
 - "I like / I avoid" foods
-- Google login button in the mobile app
 - AI helper and AI reasons for meals
 - Your own goal in your own words, in the mobile app
 - Diabetes, cholesterol and PCOS plans (they show "Coming soon")

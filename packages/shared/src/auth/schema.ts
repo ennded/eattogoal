@@ -23,7 +23,7 @@ export const otpVerifyRequestSchema = z.object({
 });
 export type OtpVerifyRequest = z.infer<typeof otpVerifyRequestSchema>;
 
-export const googleAuthRequestSchema = z.object({ idToken: z.string().min(1) });
+export const googleAuthRequestSchema = z.object({ idToken: z.string().min(1).max(10_000) });
 export type GoogleAuthRequest = z.infer<typeof googleAuthRequestSchema>;
 
 export const authResponseSchema = z.object({

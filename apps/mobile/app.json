@@ -22,7 +22,7 @@
       "expo-web-browser"
     ],
     "android": {
-      "package": "com.anonymous.eat2goal"
+      "package": "com.eat2goal.app"
     }
   }
 }

@@ -9,7 +9,7 @@ import { connectWithRetry, disconnect } from './db/connect.js';
 import { keepDeletionsGoing, type AccountDeletion } from './services/account/deleteAccount.js';
 import { ConsoleSmsProvider } from './services/sms/SmsProvider.js';
 import { MockGoalParser } from './services/goal/GoalParser.js';
-import { MockGoogleVerifier, RealGoogleVerifier } from './services/google/GoogleVerifier.js';
+import { RealGoogleVerifier } from './services/google/GoogleVerifier.js';
 import { MockInstamartClient } from './services/instamart/mockClient.js';
 import { SwiggyInstamartClient } from './services/instamart/swiggyClient.js';
 
@@ -24,10 +24,8 @@ const goalParser = new MockGoalParser();
 const googleAudiences = [env.GOOGLE_CLIENT_ID, env.GOOGLE_ANDROID_CLIENT_ID].filter(
   (id): id is string => Boolean(id),
 );
-const googleVerifier =
-  googleAudiences.length > 0
-    ? new RealGoogleVerifier(googleAudiences)
-    : new MockGoogleVerifier();
+// Without a client ID Google login is off. Never a mock here: it would accept any text as a Google login.
+const googleVerifier = googleAudiences.length > 0 ? new RealGoogleVerifier(googleAudiences) : undefined;
 
 if (env.NODE_ENV === 'production') {
   if (smsProvider instanceof ConsoleSmsProvider) {
@@ -35,9 +33,6 @@ if (env.NODE_ENV === 'production') {
   }
   if (goalParser instanceof MockGoalParser) {
     throw new Error('MockGoalParser cannot be used in production. Set a real GoalParser.');
-  }
-  if (googleVerifier instanceof MockGoogleVerifier) {
-    throw new Error('MockGoogleVerifier cannot be used in production. Set GOOGLE_CLIENT_ID and/or GOOGLE_ANDROID_CLIENT_ID.');
   }
 }
 
@@ -53,6 +48,7 @@ const instamart =
     : undefined;
 
 const logger = pino({ level: env.LOG_LEVEL });
+if (!googleVerifier) logger.warn('GOOGLE_CLIENT_ID is not set: Google login is off. Phone login works.');
 
 const app = createApp({
   webOrigin: env.WEB_ORIGIN,
