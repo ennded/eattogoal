@@ -120,7 +120,7 @@ describe('Approved plan: which days can change', () => {
     onChange = () => jsonResponse(200, { ...answer(approved(rename(1, 'Safe dal'))), undoId: undefined });
     await open();
     expect(screen.getByText(/Not safe for your allergy \(milk.*Swap it\./)).toBeTruthy();
-    expect(screen.getByText('Today you can only change a dish that is not right for you.')).toBeTruthy();
+    expect(screen.getByText('Today you can only change food that is not right for you.')).toBeTruthy();
     expect(screen.queryByTestId(/^add-/)).toBeNull();
     for (const slot of ['breakfast', 'snack', 'dinner']) expect(screen.queryByTestId(`swap-${slot}`)).toBeNull();
     await fireEvent.press(within(screen.getByTestId('fix-lunch')).getByText('Swap this dish'));
@@ -158,6 +158,75 @@ describe('Approved plan: which days can change', () => {
     onChange = () => jsonResponse(200, changedBody({ ...draft }));
     await fireEvent.press(screen.getByTestId('swap-lunch'));
     await waitFor(() => expect(sent).toEqual([`plans/${PLAN_ID}/swap ${TODAY}`, `plans/${DRAFT_ID}/swap ${TOMORROW}`]));
+  });
+});
+
+describe('An unsafe side', () => {
+  const FOOD = '507f1f77bcf86cd799439011';
+  const curd = (alert = true) => ({ ...planBody().days[0]!.meals.find((m) => m.kind === 'side')!, slot: 'lunch' as const, ...(alert ? { allergyAlert: ['milk' as const] } : {}) });
+  const withCurd = (day: number, alert = true) => (p: PlanResponse) => void p.days[day]!.meals.push(curd(alert));
+  const short = (day: number) => (p: PlanResponse) => {
+    p.days[day]!.checkPassed = false;
+    p.days[day]!.misses = [{ rule: 'protein', direction: 'low', amount: 11 }];
+  };
+  const noUndo = (plan: PlanResponse) => jsonResponse(200, { ...answer(plan), undoId: undefined });
+
+  it('today: Remove is next to the warning, only for that side, and there is a gentle note and no Undo', async () => {
+    current = approved(withCurd(1));
+    onChange = () => noUndo(approved(short(1)));
+    await open();
+    const lunch = within(screen.getByTestId('meal-lunch'));
+    expect(lunch.getByText(/Not safe for your allergy \(milk.*Remove it\./)).toBeTruthy();
+    expect(screen.queryByTestId(/^(swap|options|add|fix)-/)).toBeNull();
+    await fireEvent.press(lunch.getByText('Remove'));
+    expect(await screen.findByText('Curd removed. Today is 11 g short on protein.')).toBeTruthy();
+    expect(sent).toEqual([`plans/${PLAN_ID}/dishes/remove ${TODAY}`]);
+    expect(JSON.parse(String((globalThis.fetch as jest.Mock).mock.calls.find(([u]) => String(u).endsWith('/remove'))![1].body))).toEqual({ date: TODAY, slot: 'lunch', foodId: FOOD });
+    expect(screen.queryByTestId(`remove-${FOOD}`)).toBeNull();
+    expect(screen.queryByText('Undo')).toBeNull();
+  });
+
+  it('a safe side has no Remove button, today or later', async () => {
+    current = approved((p) => [1, 2].forEach((i) => withCurd(i, false)(p)));
+    await open();
+    expect(screen.getByText(/1 katori curd/)).toBeTruthy();
+    expect(screen.queryByText('Remove')).toBeNull();
+    await goToDay(2);
+    expect(screen.getByText(/1 katori curd/)).toBeTruthy();
+    expect(screen.queryByText('Remove')).toBeNull();
+  });
+
+  it('tomorrow: a day that is still on target has no extra note, and a short one offers to add a dish', async () => {
+    const both = (p: PlanResponse) => [2, 3].forEach((i) => withCurd(i)(p));
+    current = approved(both);
+    onChange = () => noUndo(approved(withCurd(3)));
+    await open();
+    await goToDay(2);
+    await fireEvent.press(screen.getByTestId(`remove-${FOOD}`));
+    expect(await screen.findByText('Curd removed.')).toBeTruthy();
+    onChange = () => noUndo(approved(short(3)));
+    await goToDay(3);
+    await fireEvent.press(screen.getByTestId(`remove-${FOOD}`));
+    expect(await screen.findByText('Curd removed. Thursday is 11 g short on protein. You can add a dish if you like.')).toBeTruthy();
+  });
+
+  it('works on the Today card, when today is from the plan before', async () => {
+    const next = approved((p) => p.days.forEach((d, i) => (d.date = addDays(TODAY, i + 1))));
+    current = { ...next, today: approved(withCurd(1)).days[1]! };
+    onChange = () => jsonResponse(200, { ...answer(next), undoId: undefined, today: approved(short(1)).days[1]! });
+    await open();
+    await fireEvent.press(screen.getByTestId(`plan-today-remove-${FOOD}`));
+    expect(await screen.findByText('Curd removed. Today is 11 g short on protein.')).toBeTruthy();
+    expect(screen.queryByTestId(`plan-today-remove-${FOOD}`)).toBeNull();
+  });
+
+  it('not saved: the side and its warning stay', async () => {
+    current = approved(withCurd(1));
+    onChange = () => error(500, 'INTERNAL');
+    await open();
+    await fireEvent.press(screen.getByTestId(`remove-${FOOD}`));
+    expect(await screen.findByText("We couldn't save this. Your plan stays the same.")).toBeTruthy();
+    expect(screen.getByText(/Not safe for your allergy/)).toBeTruthy();
   });
 });
 

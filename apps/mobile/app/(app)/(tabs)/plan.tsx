@@ -260,6 +260,7 @@ export default function PlanScreen() {
             title="Today"
             note={waiting ? 'Stays the same. The new plan starts after today.' : 'From your earlier plan. Your new plan starts tomorrow.'}
             onSwap={dayRights(current.data!, today, today) === 'unfit' ? changes.swap : undefined}
+            onRemove={dayRights(current.data!, today, today) === 'unfit' ? changes.remove : undefined}
             onlyUnfit
             changing={changes.changing?.startsWith(today) ? (changes.changing.split(':')[1] as MealType) : null}
             disabled={busy}
@@ -423,7 +424,7 @@ function LockedNote({ rights, isToday, waiting }: { rights: DayRights; isToday: 
   if (rights === 'all') return null;
   const note =
     rights === 'unfit'
-      ? 'Today you can only change a dish that is not right for you.'
+      ? 'Today you can only change food that is not right for you.'
       : waiting
         ? 'This day stays as it is in your approved plan.'
         : isToday

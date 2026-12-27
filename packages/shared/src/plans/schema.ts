@@ -65,8 +65,11 @@ export const createPlanRequestSchema = z.strictObject({
 /** POST /plans/:id/swap. Without recipeId the server picks the best match. */
 export const swapMealRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, recipeId: objectIdString.optional() });
 
-/** POST /plans/:id/dishes adds a dish to a meal, POST /plans/:id/dishes/remove takes an added one out. */
+/** POST /plans/:id/dishes adds a dish to a meal. */
 export const planDishRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, recipeId: objectIdString });
+
+/** POST /plans/:id/dishes/remove takes out a dish the user added, or (foodId) a side that is not safe for the user any more. */
+export const removeDishRequestSchema = z.union([planDishRequestSchema, z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, foodId: objectIdString })]);
 
 /** GET /plans/:id/dishes: what may go in place of a dish ("swap") or next to it ("add"). `q` searches in the names. */
 export const planDishesQuerySchema = z.strictObject({

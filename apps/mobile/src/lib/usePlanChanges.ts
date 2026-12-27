@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { leaveOutText, type ChangedPlanResponse, type CurrentPlanResponse, type MealType, type PlanMealResponse, type PlanResponse } from '@eat2goal/shared';
 import { ApiError, NetworkError, waitProblem } from './api';
+import { belowTargetText } from './planAdvice';
 import { fetchGroceryList, formatGrams } from './groceryService';
 import { indiaToday } from './planDates';
 import {
@@ -52,7 +53,7 @@ interface Extra {
 }
 
 /** What waits for a yes, because groceries for this plan were already ordered. */
-type Asked = { swap: PlanChange; keeps: string } | { dishes: DishTarget };
+type Asked = { swap: PlanChange; keeps: string | undefined } | { dishes: DishTarget };
 
 /** "Also buy: Paneer 200 g and 2 more". */
 function alsoBuyText(items: Extra['items']): string {
@@ -128,6 +129,15 @@ export function usePlanChanges(current: CurrentPlanResponse | null | undefined, 
       const added = change.kind === 'add' ? next.days.find((d) => d.date === change.date)?.meals.find((m) => m.isAdded && m.slot === change.slot && m.recipeId === change.recipeId) : undefined;
       const leaveOut = (dish ?? added)?.leaveOut;
       const said = { swap: dish ? `Meal swapped to ${dish.name}` : 'Meal swapped', add: added ? `${added.name} added` : 'Dish added', remove: 'Dish removed', undo: 'Change undone' }[change.kind];
+      if (change.kind === 'remove' && change.foodId) {
+        const side = sentPlan.days.find((d) => d.date === change.date)?.meals.find((m) => m.foodId === change.foodId);
+        const day = next.days.find((d) => d.date === change.date);
+        const low = day && belowTargetText(day, indiaToday());
+        // An approved plan takes no new dish today.
+        const canAdd = !approved || change.date > indiaToday();
+        setNote({ message: `${side?.name ?? 'Side'} removed.${low ? ` ${low}${canAdd ? ' You can add a dish if you like.' : ''}` : ''}`, durationMs: UNDO_MS });
+        return;
+      }
       setNote({
         message: `${said}${leaveOut?.length ? `. ${leaveOutText(leaveOut)}` : ''}${alsoBuyText(alsoBuy)}`,
         ...(undoId ? { action: 'undo' as const } : {}),
@@ -188,7 +198,7 @@ export function usePlanChanges(current: CurrentPlanResponse | null | undefined, 
     setAsked(wanted);
     return true;
   };
-  const start = (change: PlanChange, keeps: string) => {
+  const start = (change: PlanChange, keeps: string | undefined) => {
     if (!askFirst(change.date, { swap: change, keeps })) send(change, keeps);
   };
   const startDishes = (next: DishTarget) => {
@@ -202,7 +212,10 @@ export function usePlanChanges(current: CurrentPlanResponse | null | undefined, 
   });
   const swap = useCallback((date: string, slot: MealType, meal: PlanMealResponse) => latest.current.start({ kind: 'swap', date, slot }, meal.name), []);
   const remove = useCallback(
-    (date: string, slot: MealType, meal: PlanMealResponse) => latest.current.start({ kind: 'remove', date, slot, recipeId: meal.recipeId! }, meal.name),
+    (date: string, slot: MealType, meal: PlanMealResponse) => 
+      meal.kind === 'side'
+        ? latest.current.start({ kind: 'remove', date, slot, foodId: meal.foodId! }, undefined)
+        : latest.current.start({ kind: 'remove', date, slot, recipeId: meal.recipeId! }, meal.name),
     [],
   );
   const openOptions = useCallback((date: string, slot: MealType) => latest.current.startDishes({ date, slot, change: 'swap' }), []);

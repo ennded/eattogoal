@@ -216,6 +216,17 @@ export function changeDish(days: WeekDay[], context: PlanContext, ref: MealRef, 
   return changed(days, context, option.day, change === 'swap' ? current!.recipeId : null);
 }
 
+/**
+ * Takes out a protein side, for example curd that is not safe for the user any more. Everything else of the day stays as it
+ * is. Whether the side may go is up to the caller.
+ */
+export function removeSide(days: WeekDay[], context: PlanContext, ref: MealRef, foodId: string): ChangeResult {
+  const day = days.find((d) => d.date === ref.date);
+  const isIt = (m: WeekMeal) => m.slot === ref.slot && m.kind === 'side' && m.recipeId === foodId;
+  if (!day?.meals.some(isIt)) return { ok: false, reason: 'no_meal' };
+  return changed(days, context, withMeals(context, day, day.meals.filter((m) => !isIt(m))).day, null);
+}
+
 /** Takes out a dish the user added. The planned dishes of the day cannot be removed. */
 export function removeDish(days: WeekDay[], context: PlanContext, ref: MealRef, recipeId: string): ChangeResult {
   const day = days.find((d) => d.date === ref.date);

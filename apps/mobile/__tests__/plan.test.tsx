@@ -170,7 +170,7 @@ describe('Plan: draft', () => {
     expect(screen.getByText(/Your approved plan and grocery list stay active/)).toBeTruthy();
   });
 
-  it('a side that does not fit: a new plan, and an allergy warning comes before the diet note', async () => {
+  it('a side that does not fit has a Remove button, and an allergy warning comes before the diet note', async () => {
     const plan = dietPlan(['dinner']);
     Object.assign(plan.days[0]!.meals.find((m) => m.kind === 'side')!, { dietAlert: 'vegan' });
     Object.assign(plan.days[0]!.meals.find((m) => m.slot === 'dinner')!, { allergyAlert: ['gluten'] });
@@ -178,7 +178,8 @@ describe('Plan: draft', () => {
     await renderPlan();
     const snack = within(await screen.findByTestId('meal-snack'));
     expect(snack.getByText(/Does not fit your vegan diet/)).toBeTruthy();
-    expect(snack.getByText('Make a new plan')).toBeTruthy();
+    expect(snack.getByText('Remove')).toBeTruthy();
+    expect(snack.queryByText('Make a new plan')).toBeNull();
     const dinner = within(screen.getByTestId('meal-dinner'));
     expect(dinner.getByText(/Not safe for your allergy/)).toBeTruthy();
     expect(dinner.queryByText(/Does not fit your/)).toBeNull();

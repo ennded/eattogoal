@@ -40,6 +40,13 @@ export function missText({ rule, direction, amount }: PlanDayMiss): string {
   }
 }
 
+/** "Today is 11 g short on protein." Only for too few calories or too little protein. Null when there is enough. */
+export function belowTargetText(day: PlanDayResponse, today: string): string | null {
+  const low = (day.misses ?? []).filter((m) => (m.rule === 'protein' && m.direction !== 'high') || (m.rule === 'calories' && m.direction === 'low'));
+  if (low.length === 0) return null;
+  return `${day.date === today ? 'Today' : WEEKDAY_LONG[day.weekday]} ${low.map(missText).join(', and ')}.`;
+}
+
 /** Why a dish goes against the goal, one sentence each. Empty: it does not. The dish may still be chosen. */
 export function dishWarnings({ misses, belowFloor, tooMuchSoya }: PlanDish, weekday: number): string[] {
   const day = WEEKDAY_LONG[weekday];

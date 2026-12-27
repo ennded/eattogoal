@@ -122,24 +122,29 @@ export function applyKeptDays(plan: PlanDoc, kept: KeptDays, profile: { househol
   setNumbers(plan, summarizeWeek(days, profile));
 }
 
-/** The meals of today that are still to come, without a dish that is not safe for the user, and what they are made of. */
-async function restOfToday(userId: string, today: WeekDay, moment: Date, context: PlanContext): Promise<{ day: WeekDay; sources: GrocerySources }> {
-  const ahead = today.meals.filter((meal) => meal.kind !== 'treat' && mealIsAhead(meal.slot, moment));
-  const notes = await loadAllergyNotes(userId, [{ days: [toDayDocument({ ...today, meals: ahead })] }]);
+/** Recipes that were retired since are still in the plan, so their food still counts. */
+export async function withRetired<T extends GrocerySources>(meals: WeekDay['meals'], context: T): Promise<T | (Omit<T, 'recipes' | 'foods'> & Pick<GrocerySources, 'recipes' | 'foods'>)> {
   const known = new Set(context.recipes.map((r) => r.id));
-  // A recipe that was retired since is still today's meal.
-  const retired = await RecipeModel.find({ _id: { $in: ahead.flatMap((m) => (m.kind === 'recipe' && !known.has(m.recipeId!) ? [m.recipeId!] : [])) } }).lean();
-  const recipes = [
-    ...context.recipes,
-    ...retired.map((r) => ({ id: r._id.toString(), ingredients: r.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })) })),
-  ];
+  const missing = meals.flatMap((m) => (m.kind === 'recipe' && !known.has(m.recipeId!) ? [m.recipeId!] : []));
+  if (missing.length === 0) return context;
+  const retired = await RecipeModel.find({ _id: { $in: missing } }).lean();
   const foods = await FoodModel.find({ _id: { $in: retired.flatMap((r) => r.ingredients.map((i) => i.foodId)) } }).lean();
-  const sources = {
-    recipes,
-    sides: context.sides,
+  return {
+    ...context,
+    recipes: [
+      ...context.recipes,
+      ...retired.map((r) => ({ id: r._id.toString(), ingredients: r.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })) })),
+    ],
     foods: { ...Object.fromEntries(foods.map((f) => [f._id.toString(), { name: shownFoodName(f) }])), ...context.foods },
   };
-  const ids = new Set([...recipes, ...(context.sides ?? [])].map((r) => r.id));
+}
+
+/** The meals of today that are still to come, without a dish that is not safe for the user, and what they are made of. */
+async function restOfToday(userId: string, today: WeekDay, moment: Date, context: GrocerySources): Promise<{ day: WeekDay; sources: GrocerySources }> {
+  const ahead = today.meals.filter((meal) => meal.kind !== 'treat' && mealIsAhead(meal.slot, moment));
+  const notes = await loadAllergyNotes(userId, [{ days: [toDayDocument({ ...today, meals: ahead })] }]);
+  const sources = await withRetired(ahead, context);
+  const ids = new Set([...sources.recipes, ...(context.sides ?? [])].map((r) => r.id));
   const meals = ahead.filter((meal) => {
     const note = notes.get(meal.recipeId!);
     return ids.has(meal.recipeId!) && !note?.allergyAlert && !note?.dietAlert;
@@ -147,12 +152,15 @@ async function restOfToday(userId: string, today: WeekDay, moment: Date, context
   return { day: { ...today, meals }, sources };
 }
 
+/** What a grocery list needs to know. */
+export type ListContext = GrocerySources & { profile: { householdSize: number } };
+
 /**
  * What the user has to shop for if this draft is approved now. Approve, the preview and every change use it, so their
  * totals cannot differ. In place of another plan, food for days that are over was on that plan's list. Today's meals stay
  * as they are in that plan, so what is left of them is on the new list. Saves nothing.
  */
-export async function groceryOnApproval(plan: PlanDoc, kept: KeptDays, moment: Date, context: PlanContext): Promise<{ grocery: PlanGrocery; firstDay: string }> {
+export async function groceryOnApproval(plan: PlanDoc, kept: KeptDays, moment: Date, context: ListContext): Promise<{ grocery: PlanGrocery; firstDay: string }> {
   const days = toWeekDays(plan);
   const today = dayText(indiaToday(moment));
   const { householdSize } = context.profile;
@@ -169,7 +177,7 @@ export async function groceryOnApproval(plan: PlanDoc, kept: KeptDays, moment: D
   };
 }
 
-export async function groceryPreview(userId: string, plan: PlanDoc, kept: KeptDays, moment: Date, context: PlanContext): Promise<GroceryPreviewResponse> {
+export async function groceryPreview(userId: string, plan: PlanDoc, kept: KeptDays, moment: Date, context: ListContext): Promise<GroceryPreviewResponse> {
   const { grocery, firstDay } = await groceryOnApproval(plan, kept, moment, context);
   const { totalCostInr, hasEstimates, unpricedCount } = await loadGroceryList(userId, grocery);
   return {

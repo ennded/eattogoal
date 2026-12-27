@@ -77,12 +77,16 @@ export function planForDay(current: CurrentPlanResponse | null | undefined, date
 }
 
 /** A dish that no longer fits the user's allergies or diet. Only this may still be changed today. */
-export const isUnfit = (meal: PlanMealResponse): boolean => meal.kind === 'recipe' && Boolean(meal.dietAlert || meal.allergyAlert?.length);
+const hasAlert = (meal: PlanMealResponse) => Boolean(meal.dietAlert || meal.allergyAlert?.length);
+export const isUnfit = (meal: PlanMealResponse): boolean => meal.kind === 'recipe' && hasAlert(meal);
+
+/** A side, such as curd, that no longer fits the user. It can be removed, on today too. A side that fits stays. */
+export const isUnfitSide = (meal: PlanMealResponse): boolean => meal.kind === 'side' && meal.foodId !== null && hasAlert(meal);
 
 /**
  * What may change on a day:
  * - all: every meal.
- * - unfit: today, only a dish that no longer fits the user.
+ * - unfit: today, only a dish or side that no longer fits the user.
  * - old: nothing, because the plan was approved before meals could be changed. A new plan is the way.
  * - none: today or a past day of an approved plan.
  */
@@ -93,7 +97,7 @@ export function dayRights(current: CurrentPlanResponse, date: string, today: str
   if (date > today) return current.pendingDraft || current.canChange ? 'all' : 'old';
   if (date < today || !current.canChange) return 'none';
   const day = planForDay(current, date, today)?.days.find((d) => d.date === date);
-  return day?.meals.some(isUnfit) ? 'unfit' : 'none';
+  return day?.meals.some((meal) => isUnfit(meal) || isUnfitSide(meal)) ? 'unfit' : 'none';
 }
 
 /** POST /plans/:id/approve. Safe to call again. */
@@ -109,7 +113,9 @@ export interface SwapRequest {
 /** One change to a dish. Without recipeId a swap takes the server's best match. */
 export type PlanChange =
   | (SwapRequest & { kind: 'swap'; recipeId?: string })
-  | (SwapRequest & { kind: 'add' | 'remove'; recipeId: string })
+  | (SwapRequest & { kind: 'add'; recipeId: string })
+  /** An added dish (recipeId), or a side that does not fit the user (foodId). */
+  | (SwapRequest & { kind: 'remove'; recipeId?: string; foodId?: string })
   | (SwapRequest & { kind: 'undo'; undoId: string });
 
 const CHANGE_PATH = { swap: 'swap', add: 'dishes', remove: 'dishes/remove', undo: 'undo' } as const;
@@ -117,7 +123,7 @@ const CHANGE_PATH = { swap: 'swap', add: 'dishes', remove: 'dishes/remove', undo
 /** The server saves the change and answers with the whole plan and its grocery total. */
 export function sendChange(planId: string, change: PlanChange): Promise<ChangedPlanResponse> {
   const { kind, date, slot } = change;
-  const body = change.kind === 'undo' ? { undoId: change.undoId } : { date, slot, ...(change.recipeId ? { recipeId: change.recipeId } : {}) };
+  const body = change.kind === 'undo' ? { undoId: change.undoId } : { date, slot, ...(change.recipeId ? { recipeId: change.recipeId } : {}), ...(change.kind === 'remove' && change.foodId ? { foodId: change.foodId } : {}) };
   return apiRequest(`/plans/${planId}/${CHANGE_PATH[kind]}`, changedPlanResponseSchema, { method: 'POST', body });
 }
 
@@ -177,7 +183,7 @@ export async function changePlanSafely(shown: PlanResponse, change: PlanChange, 
  */
 export type SwapErrorKind = 'retry' | 'final' | 'reload' | 'redirect';
 
-const RELOAD_CODES = new Set(['PLAN_CHANGED', 'PLAN_OUTDATED', 'PLAN_EXPIRED', 'PLAN_APPROVED', 'PLAN_REPLACED', 'PLAN_TOO_OLD', 'NOT_FOUND', 'MEAL_NOT_FOUND', 'DAY_LOCKED', 'UNDO_GONE', 'UNDO_NOT_SAFE']);
+const RELOAD_CODES = new Set(['PLAN_CHANGED', 'PLAN_OUTDATED', 'PLAN_EXPIRED', 'PLAN_APPROVED', 'PLAN_REPLACED', 'PLAN_TOO_OLD', 'NOT_FOUND', 'MEAL_NOT_FOUND', 'DAY_LOCKED', 'SIDE_FITS', 'UNDO_GONE', 'UNDO_NOT_SAFE']);
 
 export function swapErrorKind(err: unknown): SwapErrorKind {
   if (!(err instanceof ApiError)) return 'retry';
@@ -300,6 +306,7 @@ const SWAP_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
   DISH_IN_MEAL: { title: 'Already in this meal', message: 'Please choose another dish.', fix: 'retry' },
   MEAL_FULL: { title: 'This meal is full', message: 'You can add 2 dishes to a meal. Remove one first.', fix: 'retry' },
   DAY_LOCKED: { title: 'This day cannot be changed', message: 'It stays as it is in your approved plan.', fix: 'retry' },
+  SIDE_FITS: { title: 'This side fits you', message: 'It stays in your plan. We loaded your latest plan.', fix: 'retry' },
   ORDER_IN_PROGRESS: {
     title: 'Your grocery order is not finished',
     message: 'Your meals stay the same for now. Finish or cancel the order, then change the meal.',

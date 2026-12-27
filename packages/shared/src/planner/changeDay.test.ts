@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MealType } from '../schemas/enums.js';
 import { worseMisses } from '../plans/dayMisses.js';
 import { buildWeek, summarizeWeek, type WeekDay } from './buildWeek.js';
-import { MAX_ADDED_PER_MEAL, changeDish, dishOptions, removeDish } from './changeDay.js';
+import { MAX_ADDED_PER_MEAL, changeDish, dishOptions, removeDish, removeSide } from './changeDay.js';
 import { createRng } from './rng.js';
 import { findOutdatedMeals, swapMeal, type PlanContext } from './swapMeal.js';
 import type { FoodLookup, PlannerProfile, PlannerRecipe } from './types.js';
@@ -83,6 +83,27 @@ describe('add and remove a dish', () => {
       expect(mealsIn(swapped.days, slot)[0]!.recipeId).not.toBe(mealsIn(added, slot)[0]!.recipeId);
       expect(swapped.days[0]!.totals.kcal).toBe(sumOf(swapped.days[0]!, 'kcal'));
     }
+  });
+});
+
+describe('removeSide', () => {
+  const curd = { id: 'curd', name: 'Curd', dietType: 'veg' as const, jainSafe: true, allergens: ['milk' as const], foodIds: ['curd'], nutrition: { kcal: 90, protein: 11, carbs: 7, fat: 5 }, costPerServing: 12, homeMeasure: '1 katori curd', rawGrams: 150 };
+  const c = context([], { sides: [curd] });
+  const start = week({ ...c, sides: [] });
+  const side = { ...mealsIn(start, 'lunch')[0]!, kind: 'side' as const, recipeId: 'curd', name: 'Curd', portion: 1, kcal: 90, protein: 11, carbs: 7, fat: 5, costInr: 12 };
+  const days = start.map((d, i) => (i === 0 ? { ...d, meals: [...d.meals, side] } : d));
+
+  it('takes out only the side, and works out the day, the week and the cost again', () => {
+    const result = must(removeSide(days, c, lunch, 'curd'));
+    const day = result.days[0]!;
+    expect(day.meals).toEqual(start[0]!.meals);
+    for (const key of ['kcal', 'protein', 'carbs', 'fat', 'costInr'] as const) expect(day.totals[key], key).toBeCloseTo(sumOf(day, key), 1);
+    expect(result.summary).toEqual(summarizeWeek(result.days, c.profile));
+    expect(result.days.slice(1)).toEqual(days.slice(1));
+  });
+  it('never takes out a dish, or a side of another meal', () => {
+    expect(removeSide(days, c, lunch, mealsIn(days, 'lunch')[0]!.recipeId!)).toEqual({ ok: false, reason: 'no_meal' });
+    expect(removeSide(days, c, { date: MONDAY, slot: 'dinner' }, 'curd')).toEqual({ ok: false, reason: 'no_meal' });
   });
 });
 

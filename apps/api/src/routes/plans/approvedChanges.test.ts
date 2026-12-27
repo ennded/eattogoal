@@ -16,6 +16,7 @@ import { importSampleData } from '../../seed.js';
 import { MockGoalParser } from '../../services/goal/GoalParser.js';
 import { MockGoogleVerifier } from '../../services/google/GoogleVerifier.js';
 import { MockInstamartClient } from '../../services/instamart/mockClient.js';
+import { loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
 import { ConsoleSmsProvider } from '../../services/sms/SmsProvider.js';
 import { startMongoMemory, stopMongoMemory } from '../../test/mongoMemory.js';
 import { signAccessToken } from '../auth/jwtUtils.js';
@@ -338,7 +339,8 @@ describe('today and the days before', () => {
 
     const current = await user.current();
     expect(current.today).toEqual(changed.today);
-    expect(current.today.meals.some((m: Json) => m.recipeId === milky)).toBe(false);
+    // Only dinner was swapped: the same dish may be planned in another meal of that day.
+    expect(current.today.meals.some((m: Json) => m.slot === 'dinner' && m.recipeId === milky)).toBe(false);
     expect(await historyOf(user.id, TUESDAY)).toEqual(recipeRows(changed.today));
     expect(changed.groceryList.restOfDay).toBe(TUESDAY);
     const list = grams(await user.ok('get', `${url}/grocery-list`));
@@ -361,6 +363,148 @@ describe('today and the days before', () => {
     const changed = await user.ok('post', `/plans/${plan.id}/swap`, { date: TUESDAY, slot: 'lunch', recipeId: dishes[0].recipeId });
     expect(changed.alsoBuy).toEqual([]);
     expect(changed.groceryList).toEqual(before);
+  });
+});
+
+describe('a side that is not safe any more', () => {
+  const HUNGRY = { mainGoal: 'build_muscle', householdSize: 2, targets: { ...TARGETS, protein: 125 } };
+  const sideOf = (day: Json): Json => day.meals.find((m: Json) => m.kind === 'side');
+  /** A draft with a milk side on Tuesday and Wednesday. Plans are random, so a few are tried. */
+  async function withSides() {
+    const user = await newUser(HUNGRY);
+    for (let i = 0; i < 20; i++) {
+      const plan = await user.ok('post', '/plans');
+      if (sideOf(dayOf(plan, TUESDAY)) && sideOf(dayOf(plan, WEDNESDAY))) return { user, plan };
+    }
+    throw new Error('No plan with sides');
+  }
+  const milkAllergy = (userId: string) => ProfileModel.updateOne({ userId }, { allergens: ['milk'] });
+  const wantFor = (day: Json) => ({ date: day.date, slot: sideOf(day).slot, foodId: sideOf(day).foodId });
+  const without = (day: Json) => day.meals.filter((m: Json) => m !== sideOf(day)).map((m: Json) => [m.slot, m.recipeId, m.foodId, m.portion]);
+  const mealsIn = (day: Json) => day.meals.map((m: Json) => [m.slot, m.recipeId, m.foodId, m.portion]);
+  /** Removes the side, and checks that the day, the week and the list moved together by exactly this side. */
+  async function removeAndCheck(user: Json, plan: Json, before: Json, date: string) {
+    const old = dayOf(plan, date);
+    const side = sideOf(old);
+    const changed = changedPlanResponseSchema.parse(await user.ok('post', `/plans/${plan.id}/dishes/remove`, wantFor(old))) as Json;
+    const day = dayOf(changed, date);
+    expect(mealsIn(day)).toEqual(without(old));
+    for (const key of ['kcal', 'protein', 'costInr']) expect(day.totals[key], key).toBeCloseTo(old.totals[key] - side[key], 0);
+    expect(changed.summary.averages.protein).toBeLessThan(plan.summary.averages.protein);
+    expect(changed.summary.estimatedGroceryCostInr).toBeLessThan(plan.summary.estimatedGroceryCostInr);
+    expect(changed.undoId).toBeUndefined();
+    if (before) {
+      const context = await loadPlannerContext(await loadEligibleProfile(user.id), clock, new Date(`${MONDAY}T00:00:00Z`));
+      const { rawGrams } = context.sides!.find((s) => s.id === side.foodId)!;
+      const [was, is] = [grams(before), grams(changed.groceryList)];
+      expect(was.get(side.foodId)! - (is.get(side.foodId) ?? 0)).toBeCloseTo(rawGrams * side.portion * 2, 0);
+      for (const [id, need] of was) if (id !== side.foodId) expect(is.get(id), id).toBe(need);
+      expect(changed.alsoBuy).toEqual([]);
+      expect(changed.groceryPreview.totalCostInr).toBeLessThanOrEqual(before.totalCostInr);
+      expect(await user.ok('get', `/plans/${plan.id}/grocery-list`)).toEqual(changed.groceryList);
+    }
+    return changed;
+  }
+
+  it('can be removed today and tomorrow, also when other dishes are not safe either. There is no Undo', async () => {
+    const { user, plan: draft } = await withSides();
+    const plan = await user.approve(draft.id);
+    goTo(TUESDAY, '00:30'); // 06:00 in India: every meal is still ahead
+    await milkAllergy(user.id);
+    const list = await user.ok('get', `/plans/${plan.id}/grocery-list`);
+    const first = await removeAndCheck(user, plan, list, TUESDAY);
+    await removeAndCheck(user, first, first.groceryList, WEDNESDAY);
+    expect((await MealPlanModel.findById(plan.id))!.lastChange?._id).toBeUndefined();
+  });
+
+  it('an earlier Undo is gone, so the side cannot come back that way', async () => {
+    const { user, plan: draft } = await withSides();
+    const plan = await user.approve(draft.id);
+    goTo(TUESDAY);
+    const { undoId } = await user.ok('post', `/plans/${plan.id}/swap`, { date: '2026-06-19', slot: 'lunch' });
+    await milkAllergy(user.id);
+    await user.ok('post', `/plans/${plan.id}/dishes/remove`, wantFor(dayOf(plan, WEDNESDAY)));
+    expectError(await user.call('post', `/plans/${plan.id}/undo`, { undoId }), 409, 'UNDO_GONE');
+  });
+
+  it('a diet change counts too, on a draft, and says when the day is short on protein', async () => {
+    const { user, plan } = await withSides();
+    const before = await user.ok('get', `/plans/${plan.id}/grocery-preview`);
+    await ProfileModel.updateOne({ userId: user.id }, { dietType: 'vegan' });
+    const changed = await removeAndCheck(user, plan, null, TUESDAY);
+    expect(changed.groceryPreview.totalCostInr).toBeLessThanOrEqual(before.totalCostInr);
+    const day = dayOf(changed, TUESDAY);
+    // The gap is the real one: the target minus the new total.
+    const low = day.misses.find((m: Json) => m.rule === 'protein');
+    expect(low !== undefined || day.totals.protein >= 100).toBe(true);
+    if (low) expect(low).toMatchObject({ direction: 'low', amount: Math.max(1, Math.round(125 - day.totals.protein)) });
+  });
+
+  it('a safe side stays: not today, not on a past day, not tomorrow', async () => {
+    const { user, plan: draft } = await withSides();
+    const plan = await user.approve(draft.id);
+    goTo(TUESDAY);
+    const remove = (body: object) => user.call('post', `/plans/${plan.id}/dishes/remove`, body);
+    expectError(await remove(wantFor(dayOf(plan, TUESDAY))), 409, 'DAY_LOCKED');
+    expectError(await remove(wantFor(dayOf(plan, WEDNESDAY))), 409, 'SIDE_FITS');
+    // An allergy to something else does not make it unsafe.
+    await ProfileModel.updateOne({ userId: user.id }, { allergens: ['fish'] });
+    expectError(await remove(wantFor(dayOf(plan, TUESDAY))), 409, 'DAY_LOCKED');
+    await milkAllergy(user.id);
+    goTo(WEDNESDAY);
+    expectError(await remove(wantFor(dayOf(plan, TUESDAY))), 409, 'DAY_LOCKED');
+    expectError(await remove({ ...wantFor(dayOf(plan, '2026-06-17')), foodId: plan.id }), 409, 'DAY_LOCKED');
+    expect((await user.current()).days.map(mealsIn)).toEqual(plan.days.map(mealsIn));
+  });
+
+  it('works when today is from the plan before', async () => {
+    const { user, plan: draft } = await withSides();
+    await user.approve(draft.id);
+    goTo(TUESDAY, '00:30');
+    const next = await user.approve((await user.ok('post', '/plans', { replaceApproved: true })).id);
+    await milkAllergy(user.id);
+    const old = (await user.current()).today;
+    const changed = await user.ok('post', `/plans/${next.id}/dishes/remove`, wantFor(old));
+    expect(mealsIn(changed.today)).toEqual(without(old));
+    expect((await user.current()).today).toEqual(changed.today);
+    expect(changed.days.map(mealsIn)).toEqual(next.days.map(mealsIn));
+  });
+
+  it('works when the dish next to it was taken out of the recipe list', async () => {
+    const { user, plan: draft } = await withSides();
+    const { slot } = sideOf(dayOf(draft, WEDNESDAY));
+    const { recipeId } = mainOf(draft, WEDNESDAY, slot);
+    await RecipeModel.updateOne({ _id: recipeId }, { status: 'retired' });
+    try {
+      await milkAllergy(user.id);
+      await user.ok('post', `/plans/${draft.id}/dishes/remove`, wantFor(dayOf(draft, WEDNESDAY)));
+    } finally {
+      await RecipeModel.updateOne({ _id: recipeId }, { status: 'approved' });
+    }
+    const second = await withSides();
+    const plan = await second.user.approve(second.plan.id);
+    const { slot: slot2 } = sideOf(dayOf(plan, WEDNESDAY));
+    const main = mainOf(plan, WEDNESDAY, slot2).recipeId;
+    await RecipeModel.updateOne({ _id: main }, { status: 'retired' });
+    try {
+      await milkAllergy(second.user.id);
+      const list = await second.user.ok('get', `/plans/${plan.id}/grocery-list`);
+      await removeAndCheck(second.user, plan, list, WEDNESDAY);
+    } finally {
+      await RecipeModel.updateOne({ _id: main }, { status: 'approved' });
+    }
+  });
+
+  it('waits while an order is in progress', async () => {
+    const { user, plan: draft } = await withSides();
+    const plan = await user.approve(draft.id);
+    goTo(TUESDAY);
+    await milkAllergy(user.id);
+    await InstamartOrderModel.create({
+      userId: user.id, planId: plan.id, previewId: plan.id, payment: 'upi', status: 'awaiting_payment', active: true,
+      startedAt: clock, holdUntil: new Date(clock.getTime() + 60_000), expiresAt: new Date(clock.getTime() + 86_400_000),
+    });
+    expectError(await user.call('post', `/plans/${plan.id}/dishes/remove`, wantFor(dayOf(plan, TUESDAY))), 409, 'ORDER_IN_PROGRESS');
   });
 });
 

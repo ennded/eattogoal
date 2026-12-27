@@ -124,7 +124,7 @@ export default function PlanReviewScreen() {
     if (redirect) router.replace(redirect);
   }, [redirect, router]);
 
-  const { swap, openOptions } = changes;
+  const { swap, remove, openOptions } = changes;
   const open = useCallback((date: string, slot: MealType) => openOptions(date, slot), [openOptions]);
   const header = <BackHeader title="Your week" onBack={goBack} />;
 
@@ -198,6 +198,7 @@ export default function PlanReviewScreen() {
               day={day}
               note={locked ? 'Stays as it is in your approved plan.' : undefined}
               onSwap={locked ? undefined : swap}
+              onRemove={locked ? undefined : remove}
               onOpen={locked ? undefined : open}
               openHint="See more options"
               changing={changes.changing?.startsWith(day.date) ? (changes.changing.split(':')[1] as MealType) : null}

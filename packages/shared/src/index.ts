@@ -273,6 +273,7 @@ export {
   createPlanRequestSchema,
   swapMealRequestSchema,
   planDishRequestSchema,
+  removeDishRequestSchema,
   planDishesQuerySchema,
   undoPlanRequestSchema,
   approvePlanRequestSchema,

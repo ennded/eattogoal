@@ -5,11 +5,12 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { leaveOutText, type MealType, type PlanMealResponse } from '@eat2goal/shared';
 import { dietAlertText } from '../../lib/foodChoices';
 import { formatNumber } from '../../lib/format';
-import { isUnfit, mainMeal, mealKey } from '../../lib/planService';
+import { isUnfit, isUnfitSide, mainMeal, mealKey } from '../../lib/planService';
 import { colors, fontFamily, fontSize, goalTints, radius, sizes, spacing, text } from '../../theme/tokens';
 import { Button } from '../Button';
 import { PressableScale } from '../PressableScale';
 import { AllergyNote } from './AllergyNote';
+import { UnfitSide } from './UnfitSide';
 
 export const SLOTS: Record<MealType, { label: string; Icon: typeof Coffee; tint: { bg: string; ink: string } }> = {
   breakfast: { label: 'Breakfast', Icon: Coffee, tint: goalTints.gain },
@@ -34,7 +35,7 @@ interface MealCardProps {
   /** "See more options": choose another dish from a list. */
   onOptions?: () => void;
   onAdd?: () => void;
-  /** Takes out a dish the user added. */
+  /** Takes out a dish the user added, or a side that does not fit the user. */
   onRemove?: (meal: PlanMealResponse) => void;
   /** Opens how to cook the dish. Only a recipe opens: not a treat, a side or an empty slot. */
   onOpen?: (meal: PlanMealResponse) => void;
@@ -51,14 +52,16 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
   const { label, Icon, tint } = SLOTS[slot];
   const main = mainMeal(meals);
   const added = meals.filter((meal) => meal.isAdded);
-  const extras = meals.filter((meal) => meal !== main && !meal.isAdded);
+  const unfitSides = onRemove ? meals.filter((meal) => meal !== main && isUnfitSide(meal)) : [];
+  const extras = meals.filter((meal) => meal !== main && !meal.isAdded && !unfitSides.includes(meal));
   const canSwap = Boolean(onSwap && main && !main.isTreat && (!onlyUnfit || isUnfit(main)));
   const inactive = swapping || swapDisabled;
   const key = mealKey(main);
   const [firstKey] = useState(key);
   const canOpen = Boolean(onOpen && main && main.kind === 'recipe' && main.recipeId && !main.isTreat);
 
-  const dietAlert = meals.some((meal) => meal.dietAlert);
+  // A side with its own Remove button needs no new plan.
+  const dietAlert = meals.some((meal) => meal.dietAlert && !unfitSides.includes(meal));
   const swapHelps = canSwap && (swapFixes || onlyUnfit);
   // An unsafe dish of today has its own button. A new plan starts tomorrow, so it would not help today.
   const needsFix = dietAlert || (onlyUnfit && canSwap);
@@ -85,7 +88,7 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
               <>
                 <Text style={styles.name}>{main.name}</Text>
                 <Text style={text.small}>{main.homeMeasure}</Text>
-                <AllergyNote leaveOut={main.leaveOut} allergyAlert={main.allergyAlert} dietAlert={main.dietAlert} canSwap={onlyUnfit && canSwap} testID={`allergy-${slot}`} />
+                <AllergyNote leaveOut={main.leaveOut} allergyAlert={main.allergyAlert} dietAlert={main.dietAlert} action={onlyUnfit && canSwap ? 'swap' : undefined} testID={`allergy-${slot}`} />
                 {main.isTreat ? (
                   <Text style={styles.numbers}>{`About ${formatNumber(main.kcal)} kcal`}</Text>
                 ) : (
@@ -127,6 +130,9 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
           </PressableScale>
         ) : null}
       </View>
+      {unfitSides.map((side) => (
+        <UnfitSide key={side.foodId} side={side} onRemove={() => onRemove?.(side)} removing={swapping} disabled={inactive} testID={`remove-${side.foodId}`} />
+      ))}
       {added.map((dish) => (
         <View key={dish.recipeId} style={styles.added} testID={`added-${dish.recipeId}`}>
           <PressableScale
