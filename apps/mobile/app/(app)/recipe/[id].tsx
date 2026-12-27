@@ -4,13 +4,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, Clock, SearchX, WifiOff } from 'lucide-react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { scaleIngredients, type MealType } from '@eat2goal/shared';
+import { leaveOutText, scaleIngredients, type MealType } from '@eat2goal/shared';
 import { BackHeader } from '../../../src/components/BackHeader';
 import { BlockSkeleton } from '../../../src/components/BlockSkeleton';
 import { Button } from '../../../src/components/Button';
 import { ChoiceTile } from '../../../src/components/Choice';
 import { CenterMessage } from '../../../src/components/CenterMessage';
 import { Screen } from '../../../src/components/Screen';
+import { AllergyNote } from '../../../src/components/plan/AllergyNote';
 import { SLOTS } from '../../../src/components/plan/MealCard';
 import { allergenText } from '../../../src/lib/foodChoices';
 import { formatNumber } from '../../../src/lib/format';
@@ -106,6 +107,8 @@ export default function RecipeScreen() {
         </Text>
       </Animated.View>
 
+      <AllergyNote leaveOut={data.leaveOut} allergyAlert={data.allergyAlert} testID="recipe-leave-out" />
+
       <View style={styles.block}>
         <Text style={styles.section}>Per person</Text>
         <View style={styles.macros} accessibilityLabel={macros.map((m) => `${m.value} ${m.label}`).join(', ')} accessible>
@@ -146,6 +149,9 @@ export default function RecipeScreen() {
 
       <View style={styles.block}>
         <Text style={styles.section}>How to make it</Text>
+        {data.leaveOut?.length && data.steps.length > 0 ? (
+          <Text style={text.small} testID="steps-changed">{`We changed the steps for your allergy. ${leaveOutText(data.leaveOut)}.`}</Text>
+        ) : null}
         {data.steps.length === 0 ? (
           <Text style={text.body} testID="recipe-no-steps">
             Steps for this dish are coming soon. Cook it the way you usually do, with the amounts above.

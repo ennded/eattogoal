@@ -1,12 +1,10 @@
 import {
   CALORIE_FLOOR,
   DISLIKE_COOLDOWN_DAYS,
-  computeRecipeNutrition,
-  seasoningAllergens,
+  shownFoodName,
   type AddOnCard,
   type Allergen,
   type FoodLookup,
-  type FoodNutritionSource,
   type MainGoalCard,
   type PlanContext,
   type PlannerRecipe,
@@ -26,6 +24,7 @@ import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { plainSeasonings, toFoodSource } from '../../routes/admin/recipeComputation.js';
 import { addDays, daysBetween, indiaToday, toIndiaClock } from './planDates.js';
+import { withCurrentSafety } from './recipeSafety.js';
 import { SIDE_FOOD_NAMES, loadProteinSides } from './proteinSides.js';
 
 const RECENT_DAYS = 14;
@@ -65,7 +64,7 @@ async function loadFeedback(userId: string) {
   return { likedRecipeIds, neverRecipeIds, dislikes };
 }
 
-type LoadedRecipe = PlannerRecipe & { seasonings: RecipeSeasonings };
+type LoadedRecipe = PlannerRecipe & { seasonings: RecipeSeasonings; steps: string[] };
 
 /** Approved recipes only, as plain planner data. */
 async function loadRecipes(): Promise<LoadedRecipe[]> {
@@ -91,23 +90,9 @@ async function loadRecipes(): Promise<LoadedRecipe[]> {
       ...(unit ? { serving: { unit, quantity: doc.servingMeasure.quantity } } : {}),
       nutrition: doc.computed.nutrition,
       seasonings: plainSeasonings(doc.seasonings),
+      steps: doc.steps ?? [],
     };
   });
-}
-
-/**
- * Works out the allergens and the Jain flag again from the foods and the masala as they are now. The saved values may be
- * older than a safety rule. The strictest answer wins: this can only add an allergen or remove Jain-safe.
- */
-export function withCurrentSafety({ seasonings, ...recipe }: LoadedRecipe, foodsById: Record<string, FoodNutritionSource>): PlannerRecipe {
-  const hidden = seasoningAllergens(seasonings);
-  const known = recipe.ingredients.every((i) => foodsById[i.foodId]);
-  const now = known ? computeRecipeNutrition({ ingredients: recipe.ingredients, seasonings }, foodsById) : { allergens: [], jainSafe: false };
-  return {
-    ...recipe,
-    allergens: [...new Set([...recipe.allergens, ...hidden.contains, ...hidden.mayContain, ...now.allergens])].sort(),
-    jainSafe: recipe.jainSafe && now.jainSafe,
-  };
 }
 
 /**
@@ -130,11 +115,12 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
 
   const foodSources = foodDocs.map((doc) => ({
     id: doc._id.toString(),
-    displayName: doc.displayName,
+    displayName: shownFoodName(doc),
     ...toFoodSource(doc),
   }));
   const sourceById = Object.fromEntries(foodSources.map((f) => [f.id, f]));
-  const recipes = loaded.map((recipe) => withCurrentSafety(recipe, sourceById));
+  const allergens = (profile.allergens ?? []) as Allergen[];
+  const recipes = loaded.map((recipe) => withCurrentSafety(recipe, sourceById, allergens));
   const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, displayName: f.displayName, category: f.category, proteinPer100g: f.per100g.protein }]));
 
   // Dislikes typed in About you: an exact food name (or local name) counts as "I avoid". Other words have no effect.
@@ -149,7 +135,7 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
     sides: await loadProteinSides(foodSources),
     profile: {
       dietType: profile.dietType as UserDietType,
-      allergens: (profile.allergens ?? []) as Allergen[],
+      allergens,
       avoidFoodIds: [...new Set([...profile.avoidFoodIds.map((id) => id.toString()), ...typedFoodIds])],
       neverRecipeIds: feedback.neverRecipeIds,
       dislikes: feedback.dislikes,

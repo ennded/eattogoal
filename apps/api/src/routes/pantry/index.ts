@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { savePantryRequestSchema } from '@eat2goal/shared';
+import { savePantryRequestSchema, shownFoodName } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
 import { PantryModel, type PantryDocument } from '../../models/Pantry.js';
 import { ApiError } from '../../middleware/errorHandler.js';
@@ -7,8 +7,8 @@ import { requireAuth } from '../../middleware/requireAuth.js';
 import { parseBody } from '../admin/validateBody.js';
 
 async function toPantryDto(items: PantryDocument['items']) {
-  const foods = await FoodModel.find({ _id: { $in: items.map((i) => i.foodId) } }).select('name displayName').lean();
-  const names = new Map(foods.map((f) => [f._id.toString(), f.displayName ?? f.name]));
+  const foods = await FoodModel.find({ _id: { $in: items.map((i) => i.foodId) } }).select('name displayName certifiedGlutenFree').lean();
+  const names = new Map(foods.map((f) => [f._id.toString(), shownFoodName(f)]));
   // A food that was deleted later has no name any more: it is left out
   return {
     items: items.flatMap((i) => {

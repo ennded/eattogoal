@@ -243,7 +243,8 @@ describe('protein sides follow the diet and allergy rules', () => {
     expect(await sideNames({ dietType: 'vegan' })).toEqual([]);
   });
   it('milk allergy: no curd and no milk', async () => {
-    expect(await sideNames({ dietType: 'veg', allergens: ['milk'] })).toEqual([]);
+    // 125 g of protein is out of reach without milk, and then there is no plan at all
+    expect(await sideNames({ dietType: 'veg', allergens: ['milk'], targets: { ...TARGETS, protein: 90 } })).toEqual([]);
     expect(await sideNames({ dietType: 'egg', allergens: ['milk'] })).toEqual(['Anda (Egg)']);
   }, 30_000);
   it('egg allergy: no eggs', async () => {
@@ -480,6 +481,118 @@ describe('allergens hidden in masala', () => {
       await RecipeModel.collection.updateOne({ _id: recipe._id }, { $set: { seasonings: recipe.seasonings, computed: recipe.computed } });
     }
   });
+});
+
+describe('gluten and mustard allergies', () => {
+  const OUT = { gluten: 'hing', mustard: 'mustard_seeds' } as const;
+  /** The whole truth about a dish, straight from the database: its foods and every masala on it. */
+  async function sourcesOf(recipeId: string, allergen: 'gluten' | 'mustard') {
+    const recipe = (await RecipeModel.findById(recipeId).lean())!;
+    const foods = await FoodModel.find({ _id: { $in: recipe.ingredients.map((i) => i.foodId) } }).lean();
+    const mixes = { gluten: ['hing', 'sambar_powder', 'chaat_masala', 'goda_masala'], mustard: ['mustard_seeds', 'sambar_powder', 'goda_masala'] }[allergen];
+    return {
+      foods: foods.filter((f) => f.allergens.includes(allergen)).map((f) => f.name),
+      masala: (recipe.seasonings ?? []).filter((s) => mixes.includes(s.id)).map((s) => s.id),
+    };
+  }
+  async function checkPlan(plan: Json, allergen: 'gluten' | 'mustard') {
+    let notes = 0;
+    for (const meal of mealsOf(plan).filter((m) => m.kind === 'recipe')) {
+      const { foods, masala } = await sourcesOf(meal.recipeId, allergen);
+      expect(foods, meal.name).toEqual([]);
+      expect(masala.filter((id) => id !== OUT[allergen]), meal.name).toEqual([]);
+      expect(meal.leaveOut, meal.name).toEqual(masala.length > 0 ? [OUT[allergen]] : undefined);
+      expect(meal.allergyAlert, meal.name).toBeUndefined();
+      if (meal.leaveOut) notes += 1;
+    }
+    expect(notes).toBeGreaterThan(5);
+  }
+
+  it.each(['gluten', 'mustard'] as const)('%s: a full week, and every dish with hing or mustard seeds says so, also after a swap', async (allergen) => {
+    const user = await newUser({ allergens: [allergen] });
+    let plan = await user.plan();
+    expect(plan.days.every((d: Json) => d.checkPassed && new Set(d.meals.map((m: Json) => m.slot)).size === 4)).toBe(true);
+    await checkPlan(plan, allergen);
+    for (const slot of ['breakfast', 'lunch', 'snack', 'dinner']) {
+      const response = await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot });
+      if (response.status === 409) continue; // no other dish: the plan stays as it is
+      expect(response.status).toBe(200);
+      plan = response.body;
+    }
+    await checkPlan(plan, allergen);
+    await checkPlan((await user.call('get', '/plans/current')).body, allergen);
+    await checkPlan((await user.call('post', `/plans/${plan.id}/approve`)).body, allergen);
+  }, 60_000);
+
+  it('a user without the allergy sees no note', async () => {
+    const plan = await (await newUser({ allergens: ['peanut'] })).plan();
+    for (const meal of mealsOf(plan)) expect([meal.leaveOut, meal.allergyAlert]).toEqual([undefined, undefined]);
+  });
+
+  it('the recipe has no hing in its steps or allergens, and others still see both', async () => {
+    const recipe = (await RecipeModel.findOne({ name: /^Rajma Chawal \(/ }))!;
+    const steps = ['Boil the rajma.', 'Heat oil, add cumin and a pinch of hing.', 'Add mustard seeds and let them splutter.', 'Serve with rice.'];
+    await RecipeModel.updateOne({ _id: recipe._id }, { steps });
+    try {
+      const get = async (allergens: string[]) => (await (await newUser({ allergens })).call('get', `/recipes/${recipe.id}`)).body;
+      expect(await get(['gluten'])).toMatchObject({ leaveOut: ['hing'], allergens: [], mayContain: ['mustard'], steps: ['Boil the rajma.', 'Heat oil, add cumin.', steps[2], steps[3]] });
+      expect(await get(['gluten', 'mustard'])).toMatchObject({ leaveOut: ['hing', 'mustard_seeds'], allergens: [], mayContain: [], steps: ['Boil the rajma.', 'Heat oil, add cumin.', 'Serve with rice.'] });
+      const other = await get([]);
+      expect(other).toMatchObject({ steps, allergens: [], mayContain: ['gluten', 'mustard'] });
+      expect(other).not.toHaveProperty('leaveOut');
+    } finally {
+      await RecipeModel.updateOne({ _id: recipe._id }, { steps: [] });
+    }
+  });
+
+  it('an allergy added after the plan was approved: notes on dishes that can be changed, a warning on the others', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    await user.call('post', `/plans/${plan.id}/approve`);
+    await ProfileModel.updateOne({ userId: user.id }, { allergens: ['gluten'] });
+    const now = (await user.call('get', '/plans/current')).body;
+    let alerts = 0;
+    for (const meal of mealsOf(now).filter((m) => m.kind === 'recipe')) {
+      const { foods, masala } = await sourcesOf(meal.recipeId, 'gluten');
+      const unsafe = foods.length > 0 || masala.some((id) => id !== 'hing');
+      expect(meal.allergyAlert, meal.name).toEqual(unsafe ? ['gluten'] : undefined);
+      expect(meal.leaveOut, meal.name).toEqual(!unsafe && masala.length > 0 ? ['hing'] : undefined);
+      if (!unsafe) continue;
+      alerts += 1;
+      expect((await user.call('get', `/recipes/${meal.recipeId}`)).body.allergyAlert).toEqual(['gluten']);
+    }
+    expect(alerts).toBeGreaterThan(0);
+  });
+
+  it('oats are blocked until the food is certified gluten-free', async () => {
+    const user = await newUser({ allergens: ['gluten'] });
+    const oats = async () => {
+      const { recipes } = await loadPlannerContext(await loadEligibleProfile(user.id), clock, new Date(`${MONDAY}T00:00:00Z`));
+      return recipes.find((r) => r.name.startsWith('Peanut Banana Oats'))!.allergens;
+    };
+    expect(await oats()).toContain('gluten');
+    const admin = signAccessToken((await UserModel.create({ phone: '+919999900001', role: 'admin', tokenVersion: 0 }))._id.toString(), 'admin', JWT_SECRET);
+    const mark = async (certifiedGlutenFree: boolean) => request(app).patch(`/api/v1/admin/foods/${await foodId('Oats')}`).set('Authorization', `Bearer ${admin}`).send({ certifiedGlutenFree });
+    try {
+      expect((await mark(true)).body.certifiedGlutenFree).toBe(true);
+      expect(await oats()).not.toContain('gluten');
+      const recipe = (await RecipeModel.findOne({ name: /^Peanut Banana Oats/ }))!;
+      expect((await user.call('get', `/recipes/${recipe.id}`)).body.ingredients.map((i: Json) => i.name)).toContain('Oats, certified gluten-free');
+    } finally {
+      await mark(false);
+    }
+    expect(await oats()).toContain('gluten');
+  });
+
+  it('a kind message when the safe dishes cannot meet the targets, and nothing is saved', async () => {
+    // Every allergy at once: almost nothing is left
+    const allergens = ['gluten', 'mustard', 'milk', 'soy', 'peanut', 'sesame'];
+    const user = await newUser({ allergens, dietType: 'vegan', mainGoal: 'build_muscle', targets: { ...TARGETS, calories: 3000, protein: 150, fat: 80, carbs: 420 } });
+    const response = await user.call('post', '/plans');
+    expectError(response, 409, 'NO_SAFE_PLAN');
+    expect(response.body.error.message).toMatch(/never relax an allergy rule/);
+    expect(await MealPlanModel.countDocuments({ userId: user.id })).toBe(0);
+  }, 30_000);
 });
 
 describe('what the planner learns', () => {

@@ -165,6 +165,25 @@ describe('Recipe: opened from Plan', () => {
     expect(screen.queryByTestId('recipe-allergens')).toBeNull();
   });
 
+  it('an allergy: says what to leave out at the top and at the steps', async () => {
+    setApi({ recipe: ok({ ...rajma, leaveOut: ['hing'], mayContain: [], steps: ['Heat oil, add cumin.'] }) });
+    await openLunchRecipe();
+    expect(await screen.findByText('Make this without hing')).toBeTruthy();
+    expect(screen.getByText('We changed the steps for your allergy. Make this without hing.')).toBeTruthy();
+    expect(screen.getByTestId('step-1')).toHaveTextContent('1Heat oil, add cumin.');
+  });
+
+  it('an unsafe dish has a clear warning, and a normal dish has no note', async () => {
+    const api = setApi({ recipe: ok({ ...rajma, allergyAlert: ['gluten'] }) });
+    await openLunchRecipe();
+    expect(await screen.findByText(/Not safe for your allergy \(gluten\)/)).toBeTruthy();
+    api.answers.recipe = ok({ ...rajma, id: RICE });
+    await renderRouter(routes, { initialUrl: `/recipe/${RICE}` });
+    expect(await screen.findByText('Per person')).toBeTruthy();
+    expect(screen.queryByTestId('recipe-leave-out')).toBeNull();
+    expect(screen.queryByTestId('steps-changed')).toBeNull();
+  });
+
   it('Back returns to the plan', async () => {
     setApi();
     await openLunchRecipe();

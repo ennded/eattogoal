@@ -101,6 +101,21 @@ describe('Plan: draft', () => {
     expect(totals.getByText(/of 90 g/)).toBeTruthy();
   });
 
+  it('an allergy: says what to leave out, warns about an unsafe dish, and says nothing on the others', async () => {
+    const plan = planBody();
+    const set = (slot: string, extra: object) => Object.assign(plan.days[0]!.meals.find((m) => m.slot === slot && m.kind === 'recipe')!, extra);
+    set('breakfast', { leaveOut: ['hing'] });
+    set('lunch', { leaveOut: ['hing', 'mustard_seeds'] });
+    set('dinner', { allergyAlert: ['gluten'] });
+    setApi({ current: () => jsonResponse(200, plan) });
+    await renderPlan();
+    expect(await within(await screen.findByTestId('meal-breakfast')).findByText('Make this without hing')).toBeTruthy();
+    expect(within(screen.getByTestId('meal-lunch')).getByText('Make this without hing and mustard seeds')).toBeTruthy();
+    expect(within(screen.getByTestId('meal-dinner')).getByText('Not safe for your allergy (gluten). Please do not eat this. Build a new plan.')).toBeTruthy();
+    expect(screen.queryByTestId('allergy-snack')).toBeNull();
+    expect(screen.getByLabelText(/Make this without hing\. See how to cook it/)).toBeTruthy();
+  });
+
   it('changes the day, and shows a treat meal without made-up protein', async () => {
     setApi({ current: () => jsonResponse(200, planBody()) });
     await renderPlan();
@@ -244,6 +259,15 @@ describe('Plan: 409 errors', () => {
     api.answers.current = () => jsonResponse(200, planBody({ status: 'approved' }));
     await fireEvent.press(screen.getByText('Reload'));
     expect(await screen.findByText('Approved')).toBeTruthy();
+  });
+
+  it('NO_SAFE_PLAN on build: a kind message, and no broken plan', async () => {
+    setApi({ current: noPlan, build: apiError(409, 'NO_SAFE_PLAN') });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Build my week'));
+    expect(await screen.findByText('We need a little more to plan safely')).toBeTruthy();
+    expect(screen.getByText(/we never relax an allergy rule/)).toBeTruthy();
+    expect(screen.queryByTestId('meal-lunch')).toBeNull();
   });
 
   it('NO_RECIPES on build says why, and can be tried again', async () => {

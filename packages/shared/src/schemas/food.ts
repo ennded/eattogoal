@@ -30,6 +30,8 @@ export const foodInputSchema = z.object({
   dietType: dietTypeSchema,
   jainSafe: z.boolean().default(false),
   allergens: z.array(allergenSchema).default([]),
+  /** Oats sold with a gluten-free certificate. Missing or false: oats count as gluten. No effect on other foods. */
+  certifiedGlutenFree: z.boolean().optional(),
   source: z.string().min(1).default('ICMR-NIN IFCT 2017'),
   verified: z.boolean().default(false),
 });
@@ -46,6 +48,12 @@ export const foodUpdateSchema = foodInputSchema
   })
   .partial();
 export type FoodUpdate = z.infer<typeof foodUpdateSchema>;
+
+/** The name users see. Certified oats say so, because the ordinary ones are not safe for a gluten allergy. */
+export function shownFoodName(food: { name: string; displayName?: string; certifiedGlutenFree?: boolean }): string {
+  const name = food.displayName ?? food.name;
+  return food.certifiedGlutenFree && /\boats?\b/i.test(food.name) && !/gluten/i.test(name) ? `${name}, certified gluten-free` : name;
+}
 
 export const foodSchema = foodInputSchema.extend({
   id: objectIdString,

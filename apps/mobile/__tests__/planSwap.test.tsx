@@ -167,6 +167,22 @@ describe('Swap: busy', () => {
   });
 });
 
+describe('Swap: allergy', () => {
+  it('shows what to leave out in the sheet, in the message and on the new dish', async () => {
+    const before = planBody();
+    Object.assign(before.days[0]!.meals.find((m) => m.slot === 'lunch')!, { leaveOut: ['mustard_seeds'] });
+    const after = swappedPlan('lunch');
+    Object.assign(after.days[0]!.meals.find((m) => m.slot === 'lunch')!, { leaveOut: ['hing'] });
+    setApi({ current: ok(before), swap: ok(after) });
+    await renderPlan();
+    await fireEvent.press(await screen.findByTestId('swap-lunch'));
+    expect(within(screen.getByTestId('swap-sheet')).getByText('Make this without mustard seeds')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('swap-confirm'));
+    expect(await within(screen.getByTestId('meal-lunch')).findByText('Make this without hing')).toBeTruthy();
+    expect(screen.getByText('Meal swapped to New lunch dish. Make this without hing')).toBeTruthy();
+  });
+});
+
 describe('Swap: errors', () => {
   it('409 NO_ALTERNATIVE: says so, offers Close only, and the plan stays the same', async () => {
     const api = setApi({ current: ok(planBody()), swap: apiError(409, 'NO_ALTERNATIVE') });

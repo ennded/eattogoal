@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ArrowLeftRight, Coffee, Cookie, Moon, Soup } from 'lucide-react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import type { MealType, PlanMealResponse } from '@eat2goal/shared';
+import { leaveOutText, type MealType, type PlanMealResponse } from '@eat2goal/shared';
 import { formatNumber } from '../../lib/format';
 import { mainMeal, mealKey } from '../../lib/planService';
 import { colors, fontFamily, fontSize, goalTints, radius, sizes, spacing, text } from '../../theme/tokens';
 import { PressableScale } from '../PressableScale';
+import { AllergyNote } from './AllergyNote';
 
 export const SLOTS: Record<MealType, { label: string; Icon: typeof Coffee; tint: { bg: string; ink: string } }> = {
   breakfast: { label: 'Breakfast', Icon: Coffee, tint: goalTints.gain },
@@ -14,6 +15,10 @@ export const SLOTS: Record<MealType, { label: string; Icon: typeof Coffee; tint:
   snack: { label: 'Snack', Icon: Cookie, tint: goalTints.budget },
   dinner: { label: 'Dinner', Icon: Moon, tint: goalTints.build_muscle },
 };
+
+/** The same warning for a screen reader, which reads the card as one button. */
+const allergyLabel = ({ leaveOut, allergyAlert }: PlanMealResponse) =>
+  allergyAlert?.length ? 'Not safe for your allergy. ' : leaveOut?.length ? `${leaveOutText(leaveOut)}. ` : '';
 
 interface MealCardProps {
   slot: MealType;
@@ -46,7 +51,7 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
         disabled={!canOpen || swapping}
         onPress={() => main && onOpen?.(main)}
         accessibilityRole={canOpen ? 'button' : undefined}
-        accessibilityLabel={canOpen && main ? `${main.name}, ${label.toLowerCase()}. See how to cook it` : undefined}
+        accessibilityLabel={canOpen && main ? `${main.name}, ${label.toLowerCase()}. ${allergyLabel(main)}See how to cook it` : undefined}
         style={styles.open}
         testID={`open-${slot}`}
       >
@@ -60,6 +65,7 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
             <>
               <Text style={styles.name}>{main.name}</Text>
               <Text style={text.small}>{main.homeMeasure}</Text>
+              <AllergyNote leaveOut={main.leaveOut} allergyAlert={main.allergyAlert} testID={`allergy-${slot}`} />
               {main.isTreat ? (
                 <Text style={styles.numbers}>{`About ${formatNumber(main.kcal)} kcal`}</Text>
               ) : (
@@ -73,9 +79,12 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
             <Text style={text.small}>We found no recipe for this meal that fits your choices.</Text>
           )}
           {extras.map((side) => (
-            <Text key={side.foodId ?? side.name} style={styles.side}>
-              {`+ ${side.homeMeasure}: ${formatNumber(side.kcal)} kcal, ${formatNumber(side.protein)} g protein`}
-            </Text>
+            <View key={side.foodId ?? side.name}>
+              <Text style={styles.side}>
+                {`+ ${side.homeMeasure}: ${formatNumber(side.kcal)} kcal, ${formatNumber(side.protein)} g protein`}
+              </Text>
+              <AllergyNote allergyAlert={side.allergyAlert} />
+            </View>
           ))}
         </Animated.View>
       </PressableScale>

@@ -107,6 +107,17 @@ describe('weeks from the sample recipes meet calories, protein and fat', () => {
     }
   }, 120_000);
 
+  it.each(
+    (['gluten', 'mustard'] as const).flatMap((allergy) => (['veg', 'nonveg'] as const).flatMap((diet) => (['lose', 'gain', 'build_muscle', 'eat_healthy'] as const).map((goal) => [allergy, diet, goal] as const))),
+  )('%s allergy, %s, %s: at least 95 percent of days, and only safe dishes', async (allergy, diet, goal) => {
+    const weeks = await weeksOf(goal, diet, BODIES, [allergy]);
+    expect(percentPassing(weeks.flatMap((w) => w.days))).toBeGreaterThanOrEqual(95);
+    for (const { context, days } of weeks) {
+      const recipes = new Map(context.recipes.map((r) => [r.id, r]));
+      for (const meal of days.flatMap((d) => d.meals).filter((m) => m.kind === 'recipe')) expect(recipes.get(meal.recipeId!)!.allergens).not.toContain(allergy);
+    }
+  }, 120_000);
+
   it('a veg day that misses the targets misses protein only, and is "a bit short" only inside the limits', async () => {
     for (const goal of ['lose', 'build_muscle'] as const) {
       for (const { context, days } of await weeksOf(goal, 'veg', ALL_BODIES)) {

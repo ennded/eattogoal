@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { CalendarDays, Check, CircleAlert, WifiOff } from 'lucide-react-native';
 import Animated, { FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import {
+  leaveOutText,
   mealTypeSchema,
   type CurrentPlanResponse,
   type MacroTargets,
@@ -141,7 +142,7 @@ export default function PlanScreen() {
       else queryClient.setQueryData(planKey, outcome.plan);
       const shown = shownPlan(outcome.plan);
       const now = shown ? findMainMeal(shown, target) : undefined;
-      if (outcome.swapped) setToast(now ? `Meal swapped to ${now.name}` : 'Meal swapped');
+      if (outcome.swapped) setToast(now ? `Meal swapped to ${now.name}${now.leaveOut?.length ? `. ${leaveOutText(now.leaveOut)}` : ''}` : 'Meal swapped');
       else setToast(now ? `This meal was already swapped to ${now.name}` : 'Your plan was updated');
       successHaptic();
       endSwap();

@@ -1,7 +1,7 @@
 import { DIET_TYPE_RANK, type Allergen, type DietType, type FoodCategory } from '../schemas/enums.js';
 import type { Per100g } from '../schemas/food.js';
 import type { RecipeSeasonings } from '../schemas/seasonings.js';
-import { allergensFromName, seasoningAllergens } from './allergens.js';
+import { foodAllergens, seasoningAllergens } from './allergens.js';
 import { mixesCurdAndPulse } from './curdAndPulse.js';
 import { isJainExcludedFood } from './jainGuard.js';
 
@@ -21,6 +21,8 @@ export interface FoodNutritionSource {
   dietType: DietType;
   jainSafe: boolean;
   allergens: Allergen[];
+  /** Only used for oats: see `foodAllergens`. */
+  certifiedGlutenFree?: boolean;
 }
 
 export interface ComputedRecipeNutrition {
@@ -79,7 +81,7 @@ export function computeRecipeNutrition(
     dietRank = Math.max(dietRank, DIET_TYPE_RANK[food.dietType]);
     // Both must be true: the hand-set flag AND the name guard (so a wrong flag cannot make onion Jain-safe).
     jainSafe = jainSafe && food.jainSafe && !isJainExcludedFood(food.name);
-    for (const allergen of [...food.allergens, ...allergensFromName(food.name)]) {
+    for (const allergen of foodAllergens(food)) {
       allergens.add(allergen);
     }
   }

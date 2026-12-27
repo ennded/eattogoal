@@ -211,6 +211,10 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
           Jain safe
         </label>
         <label className="flex items-center gap-2">
+          <input type="checkbox" {...register('certifiedGlutenFree')} />
+          Oats: certified gluten-free
+        </label>
+        <label className="flex items-center gap-2">
           <input type="checkbox" {...register('verified')} />
           Verified
         </label>

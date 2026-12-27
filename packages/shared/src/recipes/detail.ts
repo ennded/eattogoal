@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { leaveOutIdSchema } from '../nutrition/leaveOut.js';
 import { allergenSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
 import { cookMinutesSchema, nutritionPerServingSchema, recipeStepsSchema } from '../schemas/recipe.js';
@@ -23,6 +24,10 @@ export const recipeDetailResponseSchema = z.object({
   allergens: z.array(allergenSchema),
   /** Allergens it may have (for example wheat in hing). The planner treats them as if they are there. */
   mayContain: z.array(allergenSchema),
+  /** Make the dish without these, because of this user's allergy. Missing: nothing to leave out. */
+  leaveOut: z.array(leaveOutIdSchema).optional(),
+  /** This user's allergens that are, or may be, in the dish and cannot be left out. */
+  allergyAlert: z.array(allergenSchema).optional(),
   nutrition: nutritionPerServingSchema,
 });
 export type RecipeDetailResponse = z.infer<typeof recipeDetailResponseSchema>;

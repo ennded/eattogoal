@@ -24,6 +24,8 @@ export interface FoodDocument {
   dietType: DietType;
   jainSafe: boolean;
   allergens: Allergen[];
+  /** Oats with a gluten-free certificate. Missing: oats count as gluten. */
+  certifiedGlutenFree?: boolean;
   source: string;
   verified: boolean;
 }
@@ -48,6 +50,7 @@ const foodSchema = new Schema<FoodDocument>(
     dietType: { type: String, required: true },
     jainSafe: { type: Boolean, default: false },
     allergens: { type: [String], default: [] },
+    certifiedGlutenFree: { type: Boolean },
     source: { type: String, required: true, default: 'ICMR-NIN IFCT 2017' },
     verified: { type: Boolean, default: false },
   },

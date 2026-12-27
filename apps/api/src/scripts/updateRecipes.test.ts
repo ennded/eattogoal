@@ -1,11 +1,14 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Types } from 'mongoose';
 import { FoodModel } from '../models/Food.js';
 import { GroceryItemModel } from '../models/GroceryItem.js';
 import { RecipeModel } from '../models/Recipe.js';
 import { importSampleData } from '../seed.js';
 import { clearMongoCollections, startMongoMemory, stopMongoMemory } from '../test/mongoMemory.js';
 import { readDataFile } from './checkRecipes.js';
-import { updateRecipes, type UpdateData } from './updateRecipes.js';
+import { MealPlanModel } from '../models/MealPlan.js';
+import { ProfileModel } from '../models/Profile.js';
+import { savedPlanEffects, updateRecipes, type UpdateData } from './updateRecipes.js';
 
 const food = (name: string, extra: object = {}) => ({ name, category: 'pulse', per100g: { kcal: 340, protein: 20, carbs: 60, fat: 2, fibre: 10 }, dietType: 'vegan', jainSafe: true, allergens: [], ...extra });
 const recipe = (name: string, foods: string[], extra: object = {}) => ({
@@ -44,7 +47,8 @@ const everything = async () => JSON.stringify([await FoodModel.find().sort({ _id
 describe('updateRecipes', () => {
   it('a preview lists the changes and writes nothing', async () => {
     const before = await everything();
-    const report = await updateRecipes(DATA, false);
+    const { report, counts } = await updateRecipes(DATA, false);
+    expect(counts).toEqual({ new: 1, changed: 2, unchanged: 0, skipped: 1, removed: 0, onlyInDatabase: 0 });
     expect(await everything()).toBe(before);
     expect(report).toContain('Food Rajma: would be added');
     expect(report).toContain('Recipe Rajma: would be added as draft');
@@ -53,7 +57,7 @@ describe('updateRecipes', () => {
 
   it('saving keeps ids, status, grams, steps and food values, and adds new dishes as draft', async () => {
     const [tadka, dahi] = [(await RecipeModel.findOne({ name: 'Dal Tadka' }).lean())!, (await RecipeModel.findOne({ name: 'Dal Curd' }).lean())!];
-    const report = await updateRecipes(DATA, true);
+    const { report } = await updateRecipes(DATA, true);
 
     const newTadka = (await RecipeModel.findById(tadka._id).lean())!;
     expect(newTadka).toMatchObject({ name: 'Dal Tadka (Tempered Lentils)', status: 'approved', steps: ['My own step'], ingredients: tadka.ingredients });
@@ -81,15 +85,40 @@ describe('updateRecipes', () => {
     expect((await RecipeModel.findOne({ name: 'Dal Tadka (Tempered Lentils)' }).lean())!.computed.allergens).toEqual(['mustard', 'sesame']);
     expect((await FoodModel.findOne({ name: 'Toor Dal' }).lean())!.displayName).toBe('Arhar Dal');
     const after = await everything();
-    const again = await updateRecipes(DATA, true);
+    const { report: again } = await updateRecipes(DATA, true);
     expect(await everything()).toBe(after);
     expect(again.filter((l) => !/kept as saved|not found, skipped/.test(l))).toEqual([]);
+  });
+
+  it('counts what it means for saved plans, without naming a user', async () => {
+    const meal = async (name: string) => ({ slot: 'lunch', kind: 'recipe', recipeId: (await RecipeModel.findOne({ name }))!._id, name });
+    const today = new Date('2026-06-15T00:00:00Z');
+    const plan = async (allergens: string[], dietType: string, name: string, weekStart = today) => {
+      const userId = new Types.ObjectId();
+      await ProfileModel.collection.insertOne({ userId, dietType, allergens });
+      await MealPlanModel.collection.insertOne({ userId, weekStart, status: 'approved', days: [{ date: weekStart, meals: [await meal(name)] }] });
+    };
+    await plan(['gluten'], 'veg', 'Dal Tadka'); // hing only: fits, made without hing
+    await plan(['mustard'], 'veg', 'Dal Tadka'); // mustard oil: does not fit
+    await plan([], 'jain', 'Dal Curd'); // curd with dal: does not fit
+    await plan([], 'veg', 'Dal Curd', new Date('2026-05-01T00:00:00Z')); // over
+    const before = JSON.stringify(await MealPlanModel.find().lean());
+    const lines = await savedPlanEffects(await updateRecipes(DATA, false), today);
+    expect(lines).toEqual([
+      'Saved plans: 4 (3 for this week or later)',
+      '  with a dish that changes: 3 (their saved names, numbers and grocery lists stay the same)',
+      '  with a dish that does not fit its user after the update: 2',
+      '  dishes in these plans that no longer exist: 0',
+      '  Dal Dahi (Lentils, Curd): does not fit the jain diet',
+      '  Dal Tadka (Tempered Lentils): has or may have mustard',
+    ]);
+    expect(JSON.stringify(await MealPlanModel.find().lean())).toBe(before);
   });
 
   it('has nothing to do on a database made from the real files', async () => {
     await clearMongoCollections();
     const data = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), recipes: await readDataFile('recipes') } as UpdateData;
     await importSampleData({ ...data, portionMeasures: await readDataFile('portionMeasures') });
-    expect(await updateRecipes(data, true)).toEqual([]);
+    expect((await updateRecipes(data, true)).report).toEqual([]);
   }, 60_000);
 });

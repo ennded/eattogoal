@@ -64,7 +64,7 @@ export type {
 export { SEASONING_ALLERGENS, seasoningIdSchema, recipeSeasoningSchema, recipeSeasoningsSchema } from './schemas/seasonings.js';
 export type { SeasoningId, RecipeSeasoning, RecipeSeasonings } from './schemas/seasonings.js';
 
-export { per100gSchema, foodInputSchema, foodUpdateSchema, foodSchema } from './schemas/food.js';
+export { per100gSchema, foodInputSchema, foodUpdateSchema, foodSchema, shownFoodName } from './schemas/food.js';
 export type { Per100g, FoodInput, FoodUpdate, Food } from './schemas/food.js';
 
 export {
@@ -132,7 +132,10 @@ export type {
 export { computeRecipeNutrition } from './nutrition/computeRecipeNutrition.js';
 export { rawToCookedGrams, cookedToRawGrams } from './nutrition/yield.js';
 export { gramsToMl, mlToGrams, GRAMS_PER_EGG } from './nutrition/units.js';
-export { allergensFromName, seasoningAllergens, HIDDEN_ALLERGENS } from './nutrition/allergens.js';
+export { allergensFromName, foodAllergens, seasoningAllergens, HIDDEN_ALLERGENS } from './nutrition/allergens.js';
+export { LEAVE_OUT, LEAVE_OUT_IDS, adaptForAllergies, leaveOutText, stepsWithout } from './nutrition/leaveOut.js';
+export { leaveOutIdSchema } from './nutrition/leaveOut.js';
+export type { AdaptedDish, LeaveOutId } from './nutrition/leaveOut.js';
 export { isCurdFood, isPulseFood, mixesCurdAndPulse } from './nutrition/curdAndPulse.js';
 export { isJainExcludedFood, jainExclusionFor, JAIN_EXCLUDED_FOODS } from './nutrition/jainGuard.js';
 export type {

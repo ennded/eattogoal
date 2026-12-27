@@ -42,6 +42,7 @@ function toFoodDto(doc: HydratedDocument<FoodDocument>): Food {
     dietType: doc.dietType,
     jainSafe: doc.jainSafe,
     allergens: doc.allergens,
+    certifiedGlutenFree: doc.certifiedGlutenFree,
     source: doc.source,
     verified: doc.verified,
   };

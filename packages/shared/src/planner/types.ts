@@ -1,3 +1,4 @@
+import type { LeaveOutId } from '../nutrition/leaveOut.js';
 import type { Allergen, DietType, FoodCategory, MealType, Region, RecipeStatus, RecipeStyle, UserDietType } from '../schemas/enums.js';
 
 /**
@@ -17,6 +18,8 @@ export interface PlannerRecipe {
   dietType: DietType;
   jainSafe: boolean;
   allergens: Allergen[];
+  /** Made without these for this user, because of an allergy. `allergens` no longer has them. */
+  leaveOut?: LeaveOutId[];
   /** Rupees for one serving (one person's portion, portion 1). */
   costPerServing: number;
   /** How one serving is measured at home, for example 2 rotis or 1 katori. The API fills it from the PortionMeasure. */

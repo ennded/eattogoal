@@ -8,13 +8,14 @@ import type { Types } from 'mongoose';
 import { RecipeModel, type RecipeDocument } from '../../models/Recipe.js';
 
 /** The parts of a saved food that nutrition, diet and allergens are computed from. */
-export const toFoodSource = (doc: Pick<FoodDocument, 'name' | 'category' | 'per100g' | 'dietType' | 'jainSafe' | 'allergens'>): FoodNutritionSource => ({
+export const toFoodSource = (doc: Pick<FoodDocument, 'name' | 'category' | 'per100g' | 'dietType' | 'jainSafe' | 'allergens' | 'certifiedGlutenFree'>): FoodNutritionSource => ({
   name: doc.name,
   category: doc.category,
   per100g: doc.per100g,
   dietType: doc.dietType,
   jainSafe: doc.jainSafe,
   allergens: doc.allergens,
+  certifiedGlutenFree: doc.certifiedGlutenFree,
 });
 
 /** Masala as plain data. null: not recorded. */

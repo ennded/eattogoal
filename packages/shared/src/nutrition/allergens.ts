@@ -29,6 +29,17 @@ export function allergensFromName(foodName: string): Allergen[] {
   return NAME_RULES.filter((rule) => rule.match.test(rule.ignore ? name.replace(rule.ignore, '') : name)).map((rule) => rule.allergen);
 }
 
+/**
+ * The allergens of one food: the ticked ones and those its name gives away. Oats count as gluten, because they are almost
+ * always milled with wheat, unless the food is marked as certified gluten-free. That mark works for oats only: it can
+ * never make atta or rava safe.
+ */
+export function foodAllergens(food: { name: string; allergens: readonly Allergen[]; certifiedGlutenFree?: boolean }): Allergen[] {
+  const all = [...new Set([...food.allergens, ...allergensFromName(food.name)])];
+  const onlyOats = /\boats?\b/i.test(food.name) && !allergensFromName(food.name.replace(/\boats?\b/gi, '')).includes('gluten');
+  return food.certifiedGlutenFree && onlyOats ? all.filter((a) => a !== 'gluten') : all;
+}
+
 /** Every allergen that masala and tempering can hide. */
 export const HIDDEN_ALLERGENS: readonly Allergen[] = [...new Set(Object.values(SEASONING_ALLERGENS).flat())].sort();
 
