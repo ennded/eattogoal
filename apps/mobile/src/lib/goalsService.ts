@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { addOnCardSchema, mainGoalCardSchema, type GoalSelection } from '@eat2goal/shared';
-import { apiRequest } from './api';
+import { ApiError, apiRequest } from './api';
 import { toSelection } from './goalRules';
 import { useGoalStore } from '../stores/goalStore';
 
@@ -25,7 +25,14 @@ export async function syncPendingGoals(): Promise<boolean> {
   const { mainGoal, addOns } = useGoalStore.getState();
   const selection = toSelection({ mainGoal, addOns });
   if (!selection) return false;
-  await saveGoals(selection);
+  try {
+    await saveGoals(selection);
+  } catch (err) {
+    // Not safe at the saved weight. The goal on the server stays, and the app must not ask again on every start.
+    if (!(err instanceof ApiError && err.code === 'GOAL_NOT_SAFE')) throw err;
+    useGoalStore.getState().clearGoals();
+    return false;
+  }
   useGoalStore.getState().clearGoals();
   return true;
 }

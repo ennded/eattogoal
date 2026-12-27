@@ -3,6 +3,13 @@ import {
   activitySchema,
   addOnCardSchema,
   bodySchema,
+  calorieChangeSchema,
+  foodChoicesResponseSchema,
+  goalSelectionSchema,
+  logWeightRequestSchema,
+  saveBodyRequestSchema,
+  saveFoodHabitsRequestSchema,
+  weightLogResponseSchema,
   budgetSchema,
   consentsSchema,
   foodHabitsSchema,
@@ -10,7 +17,11 @@ import {
   mainGoalCardSchema,
   saveRegionRequestSchema,
   type Activity,
-  type Body,
+  type FoodChoice,
+  type GoalSelection,
+  type SaveBodyRequest,
+  type SaveFoodHabitsRequest,
+  type WeightEntry,
   type Budget,
   type Consents,
   type FoodHabits,
@@ -27,6 +38,7 @@ import { useProfileDraftStore } from '../stores/profileDraftStore';
 export const profileSchema = z.object({
   mainGoal: mainGoalCardSchema,
   addOns: z.array(addOnCardSchema),
+  name: z.string().nullish(),
   age: z.number().nullish(),
   sex: bodySchema.shape.sex.nullish(),
   heightCm: z.number().nullish(),
@@ -35,6 +47,8 @@ export const profileSchema = z.object({
   workoutDaysPerWeek: z.number().nullish(),
   dietType: foodHabitsSchema.shape.dietType.nullish(),
   allergens: z.array(z.string()).nullish(),
+  dislikes: z.array(z.string()).nullish(),
+  avoidFoodIds: z.array(z.string()).nullish(),
   foodStyle: foodHabitsSchema.shape.foodStyle.nullish(),
   region: foodHabitsSchema.shape.region.nullish(),
   weeklyBudgetInr: z.number().nullish(),
@@ -44,12 +58,16 @@ export const profileSchema = z.object({
   healthEligible: z.boolean().nullish(),
   dataProcessingConsent: z.boolean().nullish(),
   aboutYouComplete: z.boolean().nullish(),
+  /** The goal is "lose weight" and the weight is already low: no new weight-loss plans. */
+  weightLossPaused: z.boolean().nullish(),
+  /** Only in the answer to a save that calculated the calories again. */
+  calorieChange: calorieChangeSchema.nullish(),
 });
 export type Profile = z.infer<typeof profileSchema>;
 
-/** PUT /profile/body: all four fields at once (the API needs them together). */
-export function saveBody(body: Body): Promise<Profile> {
-  return apiRequest('/profile/body', profileSchema, { method: 'PUT', body: bodySchema.parse(body) });
+/** PUT /profile/body: all four fields at once (the API needs them together). Without a name the saved name stays. */
+export function saveBody(body: SaveBodyRequest): Promise<Profile> {
+  return apiRequest('/profile/body', profileSchema, { method: 'PUT', body: saveBodyRequestSchema.parse(body) });
 }
 
 /** PUT /profile/activity. */
@@ -57,9 +75,37 @@ export function saveActivity(activity: Activity): Promise<Profile> {
   return apiRequest('/profile/activity', profileSchema, { method: 'PUT', body: activitySchema.parse(activity) });
 }
 
-/** PUT /profile/food-habits. */
-export function saveFoodHabits(values: FoodHabits): Promise<Profile> {
-  return apiRequest('/profile/food-habits', profileSchema, { method: 'PUT', body: foodHabitsSchema.parse(values) });
+/** PUT /profile/food-habits. Without avoidFoodIds the saved "I avoid" list stays. */
+export function saveFoodHabits(values: SaveFoodHabitsRequest): Promise<Profile> {
+  return apiRequest('/profile/food-habits', profileSchema, { method: 'PUT', body: saveFoodHabitsRequestSchema.parse(values) });
+}
+
+/** PUT /profile/goals from Profile: answers with the whole profile. */
+export function saveGoalChange(goals: GoalSelection): Promise<Profile> {
+  return apiRequest('/profile/goals', profileSchema, { method: 'PUT', body: goalSelectionSchema.parse(goals) });
+}
+
+/** GET /profile/weights: one entry for each day, oldest first. */
+export async function fetchWeights(): Promise<WeightEntry[]> {
+  return (await apiRequest('/profile/weights', weightLogResponseSchema)).weights;
+}
+
+const savedWeightSchema = profileSchema.extend(weightLogResponseSchema.shape);
+export type SavedWeight = z.infer<typeof savedWeightSchema>;
+
+/** POST /profile/weights: today's weight. A second one today replaces the first. */
+export function logWeight(weightKg: number): Promise<SavedWeight> {
+  return apiRequest('/profile/weights', savedWeightSchema, { method: 'POST', body: logWeightRequestSchema.parse({ weightKg }) });
+}
+
+/** GET /foods?search=: foods for the "I avoid" list. */
+export async function searchFoods(search: string): Promise<FoodChoice[]> {
+  return (await apiRequest(`/foods?search=${encodeURIComponent(search)}`, foodChoicesResponseSchema)).foods;
+}
+
+/** GET /foods?ids=: the names of the foods on the list. */
+export async function fetchFoodNames(ids: string[]): Promise<FoodChoice[]> {
+  return ids.length === 0 ? [] : (await apiRequest(`/foods?ids=${ids.join(',')}`, foodChoicesResponseSchema)).foods;
 }
 
 /** PUT /profile/region: only the region. The other food answers stay. */

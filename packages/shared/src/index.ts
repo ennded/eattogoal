@@ -230,6 +230,7 @@ export { weeklyAdjustment } from './nutrition/weeklyAdjustment.js';
 export type { WeeklyAdjustmentResult } from './nutrition/weeklyAdjustment.js';
 export { checkPlan } from './nutrition/checkPlan.js';
 export { calculateTargets } from './nutrition/calculateTargets.js';
+export { isTooLightToLose } from './nutrition/lowWeight.js';
 
 export {
   bodySchema,
@@ -252,6 +253,24 @@ export type {
   Consents,
   AboutYou,
 } from './profile/schema.js';
+
+export {
+  MAX_NAME_LENGTH,
+  profileNameSchema,
+  saveBodyRequestSchema,
+  saveFoodHabitsRequestSchema,
+  logWeightRequestSchema,
+  weightEntrySchema,
+  weightLogResponseSchema,
+  calorieChangeSchema,
+  NEW_PLAN_CALORIE_CHANGE,
+  caloriesNeedNewPlan,
+  MIN_FOOD_SEARCH,
+  foodSearchQuerySchema,
+  foodChoiceSchema,
+  foodChoicesResponseSchema,
+} from './profile/edit.js';
+export type { SaveBodyRequest, SaveFoodHabitsRequest, WeightEntry, WeightLogResponse, CalorieChange, FoodChoice } from './profile/edit.js';
 
 export { healthCheckSchema, healthConditionsFor, isEligible } from './profile/healthCheck.js';
 export type { HealthCheck, HealthCondition } from './profile/healthCheck.js';

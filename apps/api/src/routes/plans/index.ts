@@ -18,7 +18,7 @@ import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js
 import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
 import { approvedOn, assertNotReplaced, groceryOrderOf, replacedPlanIds, sharesDaysWith } from '../../services/planner/activePlans.js';
 import { addDays, dayText, daysBetween, indiaToday, parseDay } from '../../services/planner/planDates.js';
-import { loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
+import { assertWeightLossIsSafe, loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
 import { parseBody } from '../admin/validateBody.js';
 import { addChangeRoutes } from './changes.js';
 import { writeHistory } from './planHistory.js';
@@ -139,6 +139,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       }
 
       const profile = await loadEligibleProfile(userId);
+      assertWeightLossIsSafe(profile);
       if (keepsToday && !body.replaceApproved && !body.weekStart) throw alreadyApproved();
       if (keepsToday && body.replaceApproved && weekStart <= today) {
         throw new ApiError(400, 'INVALID_WEEK_START', "Today's meals stay as they are: the new plan starts tomorrow or later");
@@ -279,6 +280,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       const plan = await findOwnPlan(userId, req.params.id);
 
       if (plan.status !== 'approved') {
+        assertWeightLossIsSafe(profile);
         assertNotOver(plan, indiaToday(moment));
         const today = indiaToday(moment);
         await assertNoApprovedOverlap(userId, plan.weekStart, plan.replaces);

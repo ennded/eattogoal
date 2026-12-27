@@ -463,18 +463,19 @@ describe('GET /profile/targets', () => {
 // ─── POST /profile/weights ──────────────────────────────────────────────────
 
 describe('POST /profile/weights', () => {
-  it('appends a weigh-in to history', async () => {
+  it('saves today\'s weight in the log', async () => {
     const app = buildTestApp();
     const { user, token } = await seedUser('+916610000018');
     await seedFullProfile(user._id.toString());
+    await request(app).put('/api/v1/profile/consents').set('Authorization', `Bearer ${token}`).send({ dataProcessing: true });
 
     const res = await request(app)
       .post('/api/v1/profile/weights')
       .set('Authorization', `Bearer ${token}`)
-      .send({ date: '2026-12-15T07:00:00.000Z', weightKg: 71.5 });
+      .send({ weightKg: 71.5 });
 
     expect(res.status).toBe(200);
-    expect(res.body.weightsHistory).toHaveLength(1);
-    expect(res.body.weightsHistory[0].weightKg).toBe(71.5);
+    expect(res.body.weights).toHaveLength(1);
+    expect(res.body.weights[0].weightKg).toBe(71.5);
   });
 });

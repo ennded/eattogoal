@@ -116,6 +116,28 @@ describe('login and eligibility', () => {
     expectError(await request(app)[method](`/api/v1${path}`), 401, 'UNAUTHORIZED');
   });
 
+  it('a low weight pauses new weight-loss plans: nothing is built or approved, and the plan stays', async () => {
+    const user = await newUser({ mainGoal: 'lose' });
+    const draft = await user.plan();
+    await ProfileModel.updateOne({ userId: user.id }, { weightKg: 45 }); // BMI 17.6
+    expectError(await user.call('post', '/plans'), 409, 'WEIGHT_LOSS_PAUSED');
+    expectError(await user.call('post', `/plans/${draft.id}/approve`), 409, 'WEIGHT_LOSS_PAUSED');
+    expect((await user.call('get', '/plans/current')).body).toMatchObject({ id: draft.id, status: 'draft' });
+    // With another goal it goes on.
+    await user.call('put', '/profile/goals', { mainGoal: 'eat_healthy', addOns: [] });
+    expect((await user.call('post', '/plans')).status).toBe(201);
+  });
+
+  it('"Yes" in the health check hides an approved plan and its grocery list, and deletes nothing', async () => {
+    const user = await newUser();
+    const plan = await user.plan();
+    expect((await user.call('post', `/plans/${plan.id}/approve`)).status).toBe(200);
+    expect((await user.call('post', '/profile/health-check', { anyApply: true })).body).toEqual({ eligible: false, doctorMessage: true });
+    expectError(await user.call('get', '/plans/current'), 403, 'NOT_ELIGIBLE');
+    expectError(await user.call('get', `/plans/${plan.id}/grocery-list`), 403, 'NOT_ELIGIBLE');
+    expect(await MealPlanModel.countDocuments({ userId: user.id, status: 'approved' })).toBe(1);
+  });
+
   it('an out-of-scope user gets the doctor message, also for an older plan', async () => {
     const user = await newUser();
     const plan = await user.plan();

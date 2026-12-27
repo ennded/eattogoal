@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MapPin } from 'lucide-react-native';
@@ -8,8 +9,8 @@ import { useAuthStore } from '../stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../theme/tokens';
 import { Chip } from './Chip';
 
-/** Profile: the region whose dishes the planner prefers. Saved on tap. Hidden when the profile did not load. */
-export function RegionCard() {
+/** Profile: the region whose dishes the planner prefers. Saved on tap. Hidden when the profile did not load. `afterSave` is shown under "Saved". */
+export function RegionCard({ afterSave }: { afterSave?: ReactNode }) {
   const queryClient = useQueryClient();
   const userId = useAuthStore((s) => s.user?.id);
   const profile = useQuery({ queryKey: ['profile', userId], queryFn: fetchProfile, retry: shouldRetry });
@@ -47,6 +48,7 @@ export function RegionCard() {
           Saved. Your next plan will use it.
         </Text>
       ) : null}
+      {save.isSuccess ? afterSave : null}
       {save.isError ? (
         <Text style={text.error} accessibilityRole="alert" testID="region-error">
           {save.error instanceof Error ? save.error.message : 'Could not save. Please try again.'}

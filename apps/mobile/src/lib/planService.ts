@@ -100,6 +100,26 @@ export function dayRights(current: CurrentPlanResponse, date: string, today: str
   return day?.meals.some((meal) => isUnfit(meal) || isUnfitSide(meal)) ? 'unfit' : 'none';
 }
 
+export interface UnfitDish {
+  date: string;
+  name: string;
+  /** Not safe for an allergy. Else it does not fit the diet. */
+  allergy: boolean;
+}
+
+/** The dishes from today on that do not fit the user's allergies or diet any more, in the active plan and in the new draft. */
+export function unfitDishes(current: CurrentPlanResponse | null | undefined, today: string): UnfitDish[] {
+  if (!current) return [];
+  const days = [...(current.today ? [current.today] : []), ...current.days, ...(current.pendingDraft?.days ?? [])];
+  const found = new Map<string, UnfitDish>();
+  for (const day of days.filter((d) => d.date >= today)) {
+    for (const meal of day.meals.filter((m) => isUnfit(m) || isUnfitSide(m))) {
+      found.set(`${day.date}:${meal.name}`, { date: day.date, name: meal.name, allergy: Boolean(meal.allergyAlert?.length) });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** POST /plans/:id/approve. Safe to call again. */
 export function approvePlan(planId: string): Promise<PlanResponse> {
   return apiRequest(`/plans/${planId}/approve`, planResponseSchema, { method: 'POST', body: {} });
@@ -275,6 +295,11 @@ const KNOWN_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
     title: 'We need a little more to plan safely',
     message:
       'The dishes that are safe for your allergies cannot reach your daily targets for a whole week yet, and we never relax an allergy rule. You can change your calories or budget in Profile and try again, or ask a dietitian for help.',
+    fix: 'retry',
+  },
+  WEIGHT_LOSS_PAUSED: {
+    title: 'We paused weight-loss plans',
+    message: 'Your weight is already on the low side, so losing more may not be good for you. Choose "Eat healthy" as your goal, or talk to a doctor.',
     fix: 'retry',
   },
   NOT_FOUND: {

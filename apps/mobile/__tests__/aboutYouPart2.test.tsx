@@ -321,7 +321,7 @@ describe('Health check (one list, one yes/no)', () => {
     await renderWithQuery(<HealthCheckScreen />);
     await fireEvent.press(screen.getByTestId('health-no'));
 
-    expect(await screen.findByText('Try again later.')).toBeTruthy();
+    expect(await screen.findByText('Not saved. Try again later. Please tap your answer again.')).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalled();
   });

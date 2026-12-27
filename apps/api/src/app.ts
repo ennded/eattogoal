@@ -10,6 +10,7 @@ import { createAuthRouter } from './routes/auth/index.js';
 import { createProfileRouter } from './routes/profile/index.js';
 import { createPantryRouter } from './routes/pantry/index.js';
 import { createPlansRouter } from './routes/plans/index.js';
+import { createFoodsRouter } from './routes/foods/index.js';
 import { createRecipesRouter } from './routes/recipes/index.js';
 import { createInstamartDisabledRouter, createInstamartRouter } from './routes/instamart/index.js';
 import { InstamartService } from './services/instamart/service.js';
@@ -44,7 +45,7 @@ export interface AppOptions {
   healthEncryptionKey: string;
   /** NODE_ENV. Only used to decide if the dev-only devOtp may be returned. Missing means never. */
   nodeEnv?: 'development' | 'test' | 'production';
-  /** The clock of the plan routes. Only tests pass it. */
+  /** The clock of the plan and profile routes. Only tests pass it. */
   now?: () => Date;
   /** Instamart cart fill. Missing: off (INSTAMART_ENABLED is not true). */
   instamart?: { client: InstamartClient; tokenKey: string; redirectUri: string; now?: () => Date; checkoutEnabled?: boolean };
@@ -106,10 +107,11 @@ export function createApp(opts: AppOptions): Express {
   );
   app.use(
     '/api/v1/profile',
-    createProfileRouter({ jwtSecret, goalParser }),
+    createProfileRouter({ jwtSecret, goalParser, now }),
   );
   app.use('/api/v1/plans', createPlansRouter({ jwtSecret, now }));
   app.use('/api/v1/pantry', createPantryRouter({ jwtSecret }));
+  app.use('/api/v1/foods', createFoodsRouter({ jwtSecret }));
   app.use('/api/v1/recipes', createRecipesRouter({ jwtSecret }));
   app.use(
     '/api/v1/instamart',

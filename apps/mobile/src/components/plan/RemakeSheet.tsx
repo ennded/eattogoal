@@ -16,6 +16,8 @@ interface RemakeSheetProps {
   cheaper?: boolean;
   /** A dish no longer fits the diet. The numbers did not change, so the title does not talk about them. */
   forDiet?: boolean;
+  /** The user changed an answer in Profile, and not only the numbers. */
+  forAnswers?: boolean;
   onDone: (plan: PlanResponse) => void;
   onClose: () => void;
 }
@@ -26,7 +28,7 @@ const ORDER_WARNING = {
 };
 
 /** Asks before a new plan is made. An approved plan is never replaced here: the new one waits as a draft. Mounted only while open. */
-export function RemakeSheet({ current, cheaper = false, forDiet = false, onDone, onClose }: RemakeSheetProps) {
+export function RemakeSheet({ current, cheaper = false, forDiet = false, forAnswers = false, onDone, onClose }: RemakeSheetProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const userId = useAuthStore((s) => s.user?.id);
@@ -47,7 +49,7 @@ export function RemakeSheet({ current, cheaper = false, forDiet = false, onDone,
   };
 
   return (
-    <Sheet title={cheaper ? 'Make a cheaper plan?' : forDiet ? 'Make a new plan for your diet?' : 'Make a new plan with these numbers?'} onClose={close} testID="remake-sheet">
+    <Sheet title={cheaper ? 'Make a cheaper plan?' : forDiet ? 'Make a new plan for your diet?' : forAnswers ? 'Make a new plan with your new answers?' : 'Make a new plan with these numbers?'} onClose={close} testID="remake-sheet">
       <Text style={text.body}>
         {approved
           ? 'Your approved plan and grocery list stay active until you approve the new one.'

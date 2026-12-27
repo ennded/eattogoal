@@ -7,28 +7,16 @@ import { z } from 'zod';
 import { bodySchema } from '@eat2goal/shared';
 import { AgePicker } from '../../../src/components/AgePicker';
 import { Button } from '../../../src/components/Button';
-import { ChoiceTile } from '../../../src/components/Choice';
 import { FlowHeader } from '../../../src/components/FlowHeader';
 import { PrivacyNote } from '../../../src/components/PrivacyNote';
 import { Screen } from '../../../src/components/Screen';
+import { SexInput } from '../../../src/components/profile/BodyInputs';
 import { useProfileDraftStore } from '../../../src/stores/profileDraftStore';
 import { text } from '../../../src/theme/tokens';
 
 // Gender and age only. Height and weight are on the next screen, and the API gets all four together.
 const basicsSchema = z.object({ age: bodySchema.shape.age, sex: bodySchema.shape.sex });
 type Basics = z.infer<typeof basicsSchema>;
-
-/** Two rows of two tiles. */
-const SEX_ROWS = [
-  [
-    { value: 'male', label: 'Male' },
-    { value: 'female', label: 'Female' },
-  ],
-  [
-    { value: 'other', label: 'Other' },
-    { value: 'prefer_not_to_say', label: 'Prefer not to say' },
-  ],
-] as const;
 
 export default function BodyScreen() {
   const router = useRouter();
@@ -71,23 +59,7 @@ export default function BodyScreen() {
         <Controller
           control={control}
           name="sex"
-          render={({ field: { value, onChange } }) => (
-            <View style={styles.tileRows}>
-              {SEX_ROWS.map((row) => (
-                <View key={row[0].value} style={styles.tiles}>
-                  {row.map((option) => (
-                    <ChoiceTile
-                      key={option.value}
-                      testID={`sex-${option.value}`}
-                      label={option.label}
-                      selected={value === option.value}
-                      onPress={() => onChange(option.value)}
-                    />
-                  ))}
-                </View>
-              ))}
-            </View>
-          )}
+          render={({ field: { value, onChange } }) => <SexInput value={value} onChange={onChange} />}
         />
         {errors.sex ? <Text style={text.error}>Choose an option</Text> : null}
         <Text style={text.small}>
@@ -117,6 +89,4 @@ export default function BodyScreen() {
 const styles = StyleSheet.create({
   block: { gap: 10 },
   heading: { ...text.label, fontSize: 15, fontFamily: 'PlusJakartaSans_700Bold' },
-  tileRows: { gap: 8 },
-  tiles: { flexDirection: 'row', gap: 8 },
 });
