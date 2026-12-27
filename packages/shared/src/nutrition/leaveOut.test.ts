@@ -60,6 +60,7 @@ describe('cooking steps', () => {
     ['Heat oil, add hing, cumin and curry leaves.', 'Heat oil, add cumin and curry leaves.'],
     ['Heat oil. Add ½ tsp hing. Add the dal.', 'Heat oil. Add the dal.'],
     ['Sprinkle hing over the dal, then cover.', 'Cover.'],
+    ['Add cumin and hing', 'Add cumin'], // no full stop
   ])('without hing: %s', (step, expected) => {
     expect(stepsWithout([step], ['hing'])).toEqual([expected]);
   });
@@ -92,6 +93,7 @@ describe('cooking steps', () => {
     expect(adapt(['mustard'], masala('mustard_seeds'), [], ['Fry in mustard oil.']).leaveOut).toEqual([]);
     // Also when the masala list forgot it
     expect(adapt(['gluten'], masala(), [], ['Add a pinch of hing.']).allergens).toContain('gluten');
+    for (const step of ['Crackle the rai in hot oil.', 'Add mohri and curry leaves.']) expect(adapt(['mustard'], masala(), [], [step]).allergens, step).toContain('mustard');
   });
 
   it('never leaves the word in a dish that is offered', () => {
