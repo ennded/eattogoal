@@ -15,9 +15,9 @@ import { AllergyNote } from '../../../src/components/plan/AllergyNote';
 import { SLOTS } from '../../../src/components/plan/MealCard';
 import { allergenText } from '../../../src/lib/foodChoices';
 import { formatNumber } from '../../../src/lib/format';
-import { fetchCurrentPlan, redirectForPlanError, shouldRetry, shownPlan } from '../../../src/lib/planService';
+import { fetchCurrentPlan, redirectForPlanError, shouldRetry } from '../../../src/lib/planService';
 import { WEEKDAY_LONG } from '../../../src/lib/planDates';
-import { cookTimeText, describeRecipeError, fetchRecipe, findPlanMeal, ingredientAmount } from '../../../src/lib/recipeService';
+import { cookTimeText, describeRecipeError, fetchRecipe, findShownMeal, ingredientAmount } from '../../../src/lib/recipeService';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../../src/theme/tokens';
 
@@ -73,7 +73,7 @@ export default function RecipeScreen() {
   }
 
   const data = recipe.data;
-  const found = findPlanMeal(shownPlan(plan.data), date, slot, data.id);
+  const found = findShownMeal(plan.data, date, slot, data.id);
   // Opened without its plan meal (the plan changed): one serving, with the recipe's own numbers.
   const portion = found?.meal.portion ?? 1;
   const numbers = found?.meal ?? { kcal: data.nutrition.kcal, protein: data.nutrition.protein, carbs: data.nutrition.carbs, fat: data.nutrition.fat };

@@ -36,6 +36,8 @@ export const groceryListResponseSchema = z.object({
   planId: objectIdString,
   weekStart: z.iso.date(),
   householdSize: z.number().int().positive(),
+  /** The list also has the food for the rest of this day, from the plan before this one. */
+  restOfDay: z.iso.date().optional(),
   items: z.array(groceryLineSchema),
   /** Full packs: what the user pays. Foods without a price are not in here, see `unpricedCount`. */
   totalCostInr: z.number(),
@@ -48,7 +50,7 @@ export type GroceryListResponse = z.infer<typeof groceryListResponseSchema>;
 
 /** GET /plans/:id/grocery-preview: what the grocery list of a draft would cost if it was approved now. Saves nothing. */
 export const groceryPreviewResponseSchema = groceryListResponseSchema
-  .pick({ planId: true, householdSize: true, totalCostInr: true, hasEstimates: true, unpricedCount: true })
+  .pick({ planId: true, householdSize: true, restOfDay: true, totalCostInr: true, hasEstimates: true, unpricedCount: true })
   .extend({
     /** The first day the list buys food for. */
     firstDay: z.iso.date(),

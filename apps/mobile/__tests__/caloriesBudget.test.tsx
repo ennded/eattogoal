@@ -1,23 +1,25 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { CurrentPlanResponse, PlanDayMiss, PlanResponse, TargetsResponse } from '@eat2goal/shared';
-import PlanScreen from '../app/(app)/(tabs)/plan';
 import TargetsScreen from '../app/(app)/targets';
 import { numbersChanged, otherWarnings, planAdvice } from '../src/lib/planAdvice';
 import { indiaToday } from '../src/lib/planDates';
 import { useAuthStore } from '../src/stores/authStore';
 import { groceryBody } from '../test-utils/groceryBody';
 import { errorBody, jsonResponse, profileBody, testUser } from '../test-utils/helpers';
+import { changedBody, previewBody } from '../test-utils/changeBody';
 import { PLAN_ID, planBody, targetsBody } from '../test-utils/planBody';
+import { PlanFlow as PlanScreen, planFlowRouter } from '../test-utils/PlanFlow';
 
 // Changing calories and budget, and making a new plan. Fake API and made-up numbers only.
 
 const mockReplace = jest.fn();
 const mockNavigate = jest.fn();
-const mockPush = jest.fn();
+const mockPush = jest.fn((to: unknown) => planFlowRouter.push(to));
+const mockBack = jest.fn(() => planFlowRouter.back());
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
-  useRouter: () => ({ replace: mockReplace, navigate: mockNavigate, push: mockPush, canGoBack: () => true, back: jest.fn() }),
+  useRouter: () => ({ replace: mockReplace, navigate: mockNavigate, push: mockPush, canGoBack: () => true, back: mockBack }),
 }));
 
 const DRAFT_ID = '65a1f0c2e4b0a1b2c3d4e5f6';
@@ -42,6 +44,8 @@ const originalFetch = globalThis.fetch;
 const draft = (overrides: Partial<PlanResponse> = {}): PlanResponse => {
   const plan = planBody({ id: DRAFT_ID, builtWith: BUILT_WITH, ...overrides });
   plan.days[0]!.meals[0]!.name = 'New poha';
+  // A waiting draft starts after today: the days up to today stay as they are in the approved plan.
+  plan.days.forEach((day, i) => (day.date = `2099-01-0${i + 1}`));
   return plan;
 };
 const approvedPlan = (overrides: Partial<CurrentPlanResponse> = {}): CurrentPlanResponse => ({
@@ -77,6 +81,8 @@ beforeEach(() => {
         return jsonResponse(200, profileBody({ weeklyBudgetInr: server.budget, householdSize: 1 }));
       case `GET /plans/${PLAN_ID}/grocery-list`:
         return jsonResponse(200, groceryBody());
+      case `GET /plans/${PLAN_ID}/grocery-preview`:
+        return jsonResponse(200, previewBody(PLAN_ID));
       case `GET /plans/${DRAFT_ID}/grocery-preview`:
         return jsonResponse(200, { planId: DRAFT_ID, firstDay: '2026-12-07', householdSize: 2, totalCostInr: server.draftTotal, hasEstimates: true, unpricedCount: 0 });
       case `POST /plans/${DRAFT_ID}/swap`: {
@@ -84,10 +90,12 @@ beforeEach(() => {
         swapped.days[0]!.meals[0]!.name = 'Upma';
         server.plan = { ...server.plan!, pendingDraft: swapped };
         server.draftTotal = 400;
-        return jsonResponse(200, swapped);
+        return jsonResponse(200, changedBody(swapped, 400));
       }
       case 'POST /plans': {
-        const made = server.build?.(body!) ?? jsonResponse(201, draft());
+        const made = (server.build?.(body!) ?? jsonResponse(201, draft())) as ReturnType<typeof jsonResponse>;
+        // As on the real server: the new draft is saved next to the approved plan, so a reload finds it.
+        if (made.ok && body!.replaceApproved) server.plan = { ...server.plan!, pendingDraft: (await made.json()) as PlanResponse };
         return made;
       }
       case `POST /plans/${DRAFT_ID}/approve`:
@@ -247,7 +255,7 @@ describe('Budget', () => {
     expect(await screen.findByText('No cheaper plan right now')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('remake-cancel'));
     expect(screen.getByText('Besan chilla 1')).toBeTruthy();
-    expect(screen.getByText('Approve plan')).toBeTruthy();
+    expect(screen.getByText('Review and approve')).toBeTruthy();
   });
 });
 
@@ -266,7 +274,8 @@ describe('An approved plan stays until the user confirms', () => {
     expect(await screen.findByText('Your approved plan is still active')).toBeTruthy();
     expect(sent('POST /plans')).toEqual([{ replaceApproved: true }]);
     expect(screen.getByText('New poha')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('plan-approve'));
+    await fireEvent.press(screen.getByTestId('plan-review'));
+    await fireEvent.press(await screen.findByTestId('plan-approve'));
     expect(await screen.findByText('Approved')).toBeTruthy();
     expect(screen.queryByTestId('plan-waiting')).toBeNull();
   });
@@ -277,9 +286,8 @@ describe('An approved plan stays until the user confirms', () => {
     expect(await screen.findByText('Old grocery list: about Rs 350 (estimated)')).toBeTruthy();
     expect(screen.getByText('The new total is about Rs 60 lower.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('swap-breakfast'));
-    await fireEvent.press(await screen.findByTestId('swap-confirm'));
     expect(await screen.findByText('The new total is not lower. It is about Rs 50 higher.')).toBeTruthy();
-    expect(screen.getByText('Approve plan')).toBeTruthy();
+    expect(screen.getByText('Review and approve')).toBeTruthy();
   });
 
   it('a lower food cost never promises lower groceries', async () => {
@@ -407,6 +415,7 @@ describe('Days that miss a target', () => {
 it('the plan id of the approved plan is never the one that is approved again', async () => {
   server.plan = approvedPlan({ pendingDraft: draft() });
   await open(PlanScreen);
+  await fireEvent.press(await screen.findByTestId('plan-review'));
   await fireEvent.press(await screen.findByTestId('plan-approve'));
   await waitFor(() => expect(requests.map((r) => r.call)).toContain(`POST /plans/${DRAFT_ID}/approve`));
   expect(requests.map((r) => r.call)).not.toContain(`POST /plans/${PLAN_ID}/approve`);

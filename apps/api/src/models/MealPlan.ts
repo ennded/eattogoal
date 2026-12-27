@@ -22,6 +22,8 @@ export interface PlanMealDocument {
   isNewRecipe: boolean;
   isTreat: boolean;
   isPinned: boolean;
+  /** An extra dish the user added to this meal. */
+  isAdded?: boolean;
 }
 
 export interface PlanDayTotals {
@@ -50,8 +52,28 @@ export interface PlanDayDocument {
 /** What the approved week needs for the whole household. */
 export interface PlanGrocery {
   householdSize: number;
+  /** The list also has the food for the rest of this day, from the plan this one took over from. */
+  restOfDay?: Date;
   /** One row for each food, in raw grams. */
   needs: { foodId: Types.ObjectId; name: string; rawGrams: number }[];
+}
+
+/** What the plan was before its last change, so Undo puts back exactly that. */
+export interface PlanLastChange {
+  _id: Types.ObjectId;
+  /** The changed day, as it was. */
+  day: PlanDayDocument;
+  summary: MealPlanDocument['summary'];
+  warnings: string[];
+  swappedAway: SwappedAway[];
+  /** The dish a swap put in. After Undo a one-tap swap does not offer it again. */
+  swappedIn?: SwappedAway;
+}
+
+export interface SwappedAway {
+  date: Date;
+  slot: MealType;
+  recipeId: Types.ObjectId;
 }
 
 export interface MealPlanDocument {
@@ -71,7 +93,11 @@ export interface MealPlanDocument {
   };
   days: PlanDayDocument[];
   /** Recipes the user swapped away from this plan. They count as "skipped" when scoring. */
-  swappedAway: { date: Date; slot: MealType; recipeId: Types.ObjectId }[];
+  swappedAway: SwappedAway[];
+  /** Dishes a swap offered and the user took back with Undo. A one-tap swap offers something else. */
+  passedOver?: SwappedAway[];
+  /** Only while the change can be undone. */
+  lastChange?: PlanLastChange;
   /** Saved on approval. Missing on drafts, and on plans that were approved before the grocery list existed. */
   grocery?: PlanGrocery;
   /** The targets and budget this plan was built with. Missing on older plans. */
@@ -104,6 +130,7 @@ const mealSchema = new Schema<PlanMealDocument>(
     isNewRecipe: { type: Boolean, required: true, default: false },
     isTreat: { type: Boolean, required: true, default: false },
     isPinned: { type: Boolean, required: true, default: false },
+    isAdded: { type: Boolean },
   },
   { _id: false },
 );
@@ -119,6 +146,7 @@ mealSchema.pre('validate', function () {
     if (!meal.foodId) meal.invalidate('foodId', 'A side meal needs a foodId');
     if (meal.recipeId) meal.invalidate('recipeId', 'A side meal cannot have a recipeId');
     if (meal.isTreat) meal.invalidate('isTreat', 'A side meal is not a treat');
+    if (meal.isAdded) meal.invalidate('isAdded', 'Only a recipe can be an added dish');
   } else {
     if (meal.recipeId || meal.foodId) meal.invalidate('recipeId', 'A treat meal has no recipe or food');
     if (!meal.isTreat) meal.invalidate('isTreat', 'A treat meal must have isTreat true');
@@ -150,6 +178,7 @@ const daySchema = new Schema<PlanDayDocument>(
 const grocerySchema = new Schema<PlanGrocery>(
   {
     householdSize: { type: Number, required: true, min: 1 },
+    restOfDay: { type: Date },
     needs: [
       {
         _id: false,
@@ -162,6 +191,30 @@ const grocerySchema = new Schema<PlanGrocery>(
   { _id: false },
 );
 
+const summaryFields = {
+  averages: { kcal: num, protein: num, carbs: num, fat: num, costInr: num, treatKcal: num },
+  estimatedGroceryCostInr: num,
+  newMealCount: num,
+  treatCount: num,
+};
+
+const swappedSchema = new Schema<SwappedAway>(
+  {
+    date: { type: Date, required: true },
+    slot: { type: String, enum: SLOTS, required: true },
+    recipeId: { type: Schema.Types.ObjectId, ref: 'Recipe', required: true },
+  },
+  { _id: false },
+);
+
+const lastChangeSchema = new Schema<PlanLastChange>({
+  day: { type: daySchema, required: true },
+  summary: summaryFields,
+  warnings: { type: [String], default: [] },
+  swappedAway: { type: [swappedSchema], default: [] },
+  swappedIn: { type: swappedSchema },
+});
+
 const mealPlanSchema = new Schema<MealPlanDocument>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -170,19 +223,7 @@ const mealPlanSchema = new Schema<MealPlanDocument>(
     status: { type: String, enum: ['draft', 'approved'], required: true, default: 'draft' },
     approvedAt: { type: Date },
     warnings: { type: [String], default: [] },
-    summary: {
-      averages: {
-        kcal: num,
-        protein: num,
-        carbs: num,
-        fat: num,
-        costInr: num,
-        treatKcal: num,
-      },
-      estimatedGroceryCostInr: num,
-      newMealCount: num,
-      treatCount: num,
-    },
+    summary: summaryFields,
     days: {
       type: [daySchema],
       required: true,
@@ -191,19 +232,9 @@ const mealPlanSchema = new Schema<MealPlanDocument>(
         message: 'A plan has exactly 7 days',
       },
     },
-    swappedAway: {
-      type: [
-        new Schema(
-          {
-            date: { type: Date, required: true },
-            slot: { type: String, enum: SLOTS, required: true },
-            recipeId: { type: Schema.Types.ObjectId, ref: 'Recipe', required: true },
-          },
-          { _id: false },
-        ),
-      ],
-      default: [],
-    },
+    swappedAway: { type: [swappedSchema], default: [] },
+    passedOver: { type: [swappedSchema], default: undefined },
+    lastChange: { type: lastChangeSchema },
     grocery: { type: grocerySchema },
     builtWith: { type: new Schema<PlanBuiltWith>({ calories: num, protein: num, carbs: num, fat: num, weeklyBudgetInr: num }, { _id: false }) },
     replaces: { type: Schema.Types.ObjectId, ref: 'MealPlan' },

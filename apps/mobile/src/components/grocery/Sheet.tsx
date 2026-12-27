@@ -10,15 +10,17 @@ interface SheetProps {
   title: string;
   subtitle?: string;
   onClose: () => void;
+  /** Android's back button, when it should not close the sheet. */
+  onBack?: () => void;
   children: ReactNode;
   testID: string;
 }
 
 /** A bottom sheet like the swap sheet, lifted above the keyboard. Mounted only while open. */
-export function Sheet({ title, subtitle, onClose, children, testID }: SheetProps) {
+export function Sheet({ title, subtitle, onClose, onBack = onClose, children, testID }: SheetProps) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onBack}>
       <KeyboardAvoidingView
         style={styles.root}
         behavior="padding"
@@ -54,6 +56,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(20,32,26,0.45)' },
   sheet: {
+    // A long list gets shorter when the keyboard is open.
+    flexShrink: 1,
     backgroundColor: colors.card,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,

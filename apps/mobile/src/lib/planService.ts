@@ -1,10 +1,15 @@
 import {
+  changedPlanResponseSchema,
   currentPlanResponseSchema,
+  planDishesResponseSchema,
   planResponseSchema,
   saveCaloriesRequestSchema,
   targetsResponseSchema,
+  type ChangedPlanResponse,
   type CurrentPlanResponse,
   type MealType,
+  type PlanDayResponse,
+  type PlanDishesResponse,
   type PlanMealResponse,
   type PlanResponse,
   type TargetsResponse,
@@ -28,7 +33,7 @@ export interface BuildOptions {
   cheaper?: boolean;
 }
 
-/** POST /plans: builds a draft that starts today. */
+/** POST /plans: builds a draft. The server picks the first day: today, or tomorrow when an approved plan covers today. */
 export function buildPlan(options: BuildOptions = {}): Promise<PlanResponse> {
   return apiRequest('/plans', planResponseSchema, { method: 'POST', body: options });
 }
@@ -41,6 +46,12 @@ export function deleteDraft(planId: string): Promise<null> {
 /** The plan to look at: the draft that waits to replace the approved plan, else the plan itself. */
 export function shownPlan(current: CurrentPlanResponse | null | undefined): PlanResponse | null | undefined {
   return current?.pendingDraft ?? current;
+}
+
+/** Today's meals, when the plan on screen starts later: they stay as they are in the plan that was active before it. */
+export function todayBefore(current: CurrentPlanResponse | null | undefined, today: string): PlanDayResponse | undefined {
+  if (!current || shownPlan(current)!.days.some((d) => d.date === today)) return undefined;
+  return current.days.find((d) => d.date === today) ?? (current.today?.date === today ? current.today : undefined);
 }
 
 /** Puts a new or changed plan in the saved answer. A draft never pushes out an approved plan: it waits next to it. */
@@ -58,14 +69,30 @@ export interface SwapRequest {
   slot: MealType;
 }
 
-/** POST /plans/:id/swap: the server picks the new recipe and answers with the whole updated plan. */
-export function swapMeal(planId: string, ref: SwapRequest): Promise<PlanResponse> {
-  return apiRequest(`/plans/${planId}/swap`, planResponseSchema, { method: 'POST', body: ref });
+/** One change to a dish of a draft. Without recipeId a swap takes the server's best match. */
+export type PlanChange =
+  | (SwapRequest & { kind: 'swap'; recipeId?: string })
+  | (SwapRequest & { kind: 'add' | 'remove'; recipeId: string })
+  | (SwapRequest & { kind: 'undo'; undoId: string });
+
+const CHANGE_PATH = { swap: 'swap', add: 'dishes', remove: 'dishes/remove', undo: 'undo' } as const;
+
+/** The server saves the change and answers with the whole plan and its grocery total. */
+export function sendChange(planId: string, change: PlanChange): Promise<ChangedPlanResponse> {
+  const { kind, date, slot } = change;
+  const body = change.kind === 'undo' ? { undoId: change.undoId } : { date, slot, ...(change.recipeId ? { recipeId: change.recipeId } : {}) };
+  return apiRequest(`/plans/${planId}/${CHANGE_PATH[kind]}`, changedPlanResponseSchema, { method: 'POST', body });
 }
 
-/** The dish a slot shows: the main dish, not an added protein side. */
+/** GET /plans/:id/dishes: what may go in this meal, with the day before and after. */
+export function fetchDishes(planId: string, { date, slot }: SwapRequest, change: 'swap' | 'add', search: string): Promise<PlanDishesResponse> {
+  const q = search ? `&q=${encodeURIComponent(search)}` : '';
+  return apiRequest(`/plans/${planId}/dishes?change=${change}&date=${date}&slot=${slot}${q}`, planDishesResponseSchema);
+}
+
+/** The dish a slot shows: the planned dish, not a protein side or a dish the user added. */
 export function mainMeal(meals: PlanMealResponse[]): PlanMealResponse | undefined {
-  return meals.find((meal) => meal.kind !== 'side') ?? meals[0];
+  return meals.find((meal) => meal.kind !== 'side' && !meal.isAdded) ?? meals.find((meal) => !meal.isAdded);
 }
 
 /** The main dish of one day and slot of a plan. */
@@ -79,44 +106,41 @@ export function mealKey(meal: PlanMealResponse | undefined): string {
   return meal ? `${meal.kind}:${meal.recipeId ?? meal.foodId ?? ''}:${meal.name}` : 'none';
 }
 
-export interface SwapOutcome {
-  /** The changed plan, or the current plan loaded again (see `swapped`). */
-  plan: CurrentPlanResponse | null;
-  /** False when the reloaded plan showed the meal had already changed, so no swap was sent. */
-  swapped: boolean;
+/** All dishes of one day (or of the week), to see if a change reached the server. */
+export function mealsKey(plan: PlanResponse | null | undefined, date?: string): string {
+  const days = plan?.days.filter((d) => !date || d.date === date) ?? [];
+  return days.flatMap((d) => d.meals.map((m) => `${m.slot}:${mealKey(m)}:${m.portion}`)).join('|');
 }
 
+export type ChangeOutcome =
+  | { changed: true; answer: ChangedPlanResponse }
+  /** The reloaded plan showed the day had already changed, so nothing was sent. */
+  | { changed: false; plan: CurrentPlanResponse | null };
+
 /**
- * Swaps one meal. With `recheck` (after an offline, timeout or server error) the current plan is loaded
- * first: the first swap may have reached the server even though its answer was lost. If the meal already
- * changed, that plan is shown and no second swap is sent.
+ * Sends one change. With `recheck` (after an offline, timeout or server error) the current plan is loaded first: the
+ * first try may have reached the server even though its answer was lost. If the day is not as the user saw it, that plan
+ * is shown and nothing is sent again.
  */
-export async function swapMealSafely(
-  planId: string,
-  ref: SwapRequest,
-  shownMeal: PlanMealResponse,
-  recheck: boolean,
-): Promise<SwapOutcome> {
+export async function changePlanSafely(shown: PlanResponse, change: PlanChange, recheck: boolean): Promise<ChangeOutcome> {
   if (recheck) {
     const current = await fetchCurrentPlan();
     const fresh = shownPlan(current);
-    if (!fresh || fresh.id !== planId || mealKey(findMainMeal(fresh, ref)) !== mealKey(shownMeal)) {
-      return { plan: current, swapped: false };
-    }
+    if (fresh?.id !== shown.id || mealsKey(fresh, change.date) !== mealsKey(shown, change.date)) return { changed: false, plan: current };
   }
-  return { plan: await swapMeal(planId, ref), swapped: true };
+  return { changed: true, answer: await sendChange(shown.id, change) };
 }
 
 /**
- * What the swap sheet does with an error:
- * - retry: offline, timeout or server fault. "Try again" is offered (it reloads the plan first).
- * - final: the same answer would come again (no other recipe, a treat meal). Only Close.
- * - reload: the plan changed or can no longer be swapped. The sheet closes, a message shows, the plan is loaded again.
+ * What a failed change does:
+ * - retry: offline, timeout or server fault. The old dish stays, and "Try again" is offered (it reloads the plan first).
+ * - final: the same answer would come again (no other recipe, a blocked dish). Only a message.
+ * - reload: the plan changed or can no longer be changed. A message shows, and the plan is loaded again.
  * - redirect: the user belongs on another screen (doctor message, About you).
  */
 export type SwapErrorKind = 'retry' | 'final' | 'reload' | 'redirect';
 
-const RELOAD_CODES = new Set(['PLAN_CHANGED', 'PLAN_OUTDATED', 'PLAN_EXPIRED', 'PLAN_APPROVED', 'NOT_FOUND', 'MEAL_NOT_FOUND']);
+const RELOAD_CODES = new Set(['PLAN_CHANGED', 'PLAN_OUTDATED', 'PLAN_EXPIRED', 'PLAN_APPROVED', 'NOT_FOUND', 'MEAL_NOT_FOUND', 'DAY_LOCKED', 'UNDO_GONE', 'UNDO_NOT_SAFE']);
 
 export function swapErrorKind(err: unknown): SwapErrorKind {
   if (!(err instanceof ApiError)) return 'retry';
@@ -230,6 +254,16 @@ const SWAP_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
     fix: 'retry',
   },
   NOT_FOUND: { title: 'This plan was replaced', message: 'We loaded your current plan.', fix: 'retry' },
+  DISH_BLOCKED: { title: 'You cannot choose this dish', message: 'It does not fit your allergies, your diet or what you avoid.', fix: 'retry' },
+  DISH_IN_MEAL: { title: 'Already in this meal', message: 'Please choose another dish.', fix: 'retry' },
+  MEAL_FULL: { title: 'This meal is full', message: 'You can add 2 dishes to a meal. Remove one first.', fix: 'retry' },
+  DAY_LOCKED: { title: 'This day cannot be changed', message: 'It stays as it is in your approved plan.', fix: 'retry' },
+  UNDO_GONE: { title: 'This change can no longer be undone', message: 'We loaded your latest plan.', fix: 'retry' },
+  UNDO_NOT_SAFE: {
+    title: 'We kept the new dish',
+    message: 'The dish before it no longer fits your allergies or food choices.',
+    fix: 'retry',
+  },
   MEAL_NOT_FOUND: { title: 'This meal is no longer in your plan', message: 'We loaded your latest plan.', fix: 'retry' },
 };
 
@@ -237,7 +271,7 @@ const FALLBACK_TITLE: Record<PlanAction, string> = {
   load: "We couldn't load your plan",
   build: "We couldn't build your plan",
   approve: "We couldn't approve your plan",
-  swap: "We couldn't swap this meal",
+  swap: "We couldn't change this meal",
 };
 
 /** A clear title, message and next step for every failure. */

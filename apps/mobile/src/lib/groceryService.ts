@@ -183,6 +183,11 @@ export function compareTotals(old: GroceryListResponse, next: GroceryPreviewResp
 /** "1 person", "3 people". */
 export const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
 
+/** "For 7 days, 2 people". After a new plan the list also has what is left of the day before it starts. */
+export function listForText(days: number, list: Pick<GroceryListResponse, 'householdSize' | 'restOfDay'>): string {
+  return `For ${days} days${list.restOfDay ? ` and the rest of ${dateLabel(list.restOfDay)}` : ''}, ${people(list.householdSize)}`;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Errors
 // ---------------------------------------------------------------------------------------------

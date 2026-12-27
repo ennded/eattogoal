@@ -62,8 +62,22 @@ export const createPlanRequestSchema = z.strictObject({
   cheaper: z.boolean().optional(),
 });
 
-/** POST /plans/:id/swap */
-export const swapMealRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema });
+/** POST /plans/:id/swap. Without recipeId the server picks the best match. */
+export const swapMealRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, recipeId: objectIdString.optional() });
+
+/** POST /plans/:id/dishes adds a dish to a meal, POST /plans/:id/dishes/remove takes an added one out. */
+export const planDishRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, recipeId: objectIdString });
+
+/** GET /plans/:id/dishes: what may go in place of a dish ("swap") or next to it ("add"). `q` searches in the names. */
+export const planDishesQuerySchema = z.strictObject({
+  date: z.iso.date(),
+  slot: mealTypeSchema,
+  change: z.enum(['swap', 'add']),
+  q: z.string().trim().max(60).optional(),
+});
+
+/** POST /plans/:id/undo: takes back the last change, if the plan did not change again. */
+export const undoPlanRequestSchema = z.strictObject({ undoId: objectIdString });
 
 /** POST /plans/:id/approve has no body. */
 export const approvePlanRequestSchema = z.strictObject({});

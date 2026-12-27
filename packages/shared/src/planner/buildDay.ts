@@ -30,6 +30,11 @@ export const MAX_SIDES = 2;
 export const BUDGET_WARNING = 'Some meals are a bit over your budget';
 export const PROTEIN_SHORT_WARNING = 'Protein is a bit short';
 
+const RULES_WARNING = 'This day does not fully meet the plan rules';
+const rulesWarning = (failedRules: string[]) => `${RULES_WARNING} (${failedRules.join(', ')}).`;
+/** True for the day warnings that follow from the numbers. They are made again when a dish changes. */
+export const isDayNumberWarning = (text: string): boolean => text === BUDGET_WARNING || text === PROTEIN_SHORT_WARNING || text.startsWith(RULES_WARNING);
+
 /** A day may be "a bit short" on protein only down to this share of the target (and never below 0.83 g per kg). */
 export const PROTEIN_SHORT_MIN_PERCENT = 0.9;
 /** A day below 0.83 g per kg is worse than several other days that miss a target. */
@@ -274,7 +279,7 @@ function soyaFits(context: DayContext, slot: MealType, recipe: PlannerRecipe, so
 }
 
 /** The normal home portions of a dish in this slot. A soya snack has only the small ones. */
-function portionsFor(context: DayContext, slot: MealType, recipe: PlannerRecipe): FittedPortion[] {
+export function portionsFor(context: DayContext, slot: MealType, recipe: PlannerRecipe): FittedPortion[] {
   return portionOptions(recipe, context.foods).filter((option) => soyaPortionFits(recipe, slot, option.portion, context.foods));
 }
 
@@ -301,7 +306,7 @@ function slotCandidates(context: DayContext, slot: MealType, taken: string[], so
   return { candidates: relaxed, budgetRelaxed: relaxed.length > 0 };
 }
 
-function scoreContextFor(context: DayContext, slot: MealType, candidates: PlannerRecipe[], proteinSourcesToday: ProteinSource[]): ScoreContext {
+export function scoreContextFor(context: DayContext, slot: MealType, candidates: PlannerRecipe[], proteinSourcesToday: ProteinSource[]): ScoreContext {
   return {
     slot,
     mainGoal: context.mainGoal,
@@ -605,7 +610,7 @@ export function buildDay(context: DayContext, rng: Rng): BuiltDay {
   if (proteinABitShort) {
     warnings.push(PROTEIN_SHORT_WARNING);
   } else if (failedRules.length > 0 && items.length > 0) {
-    warnings.push(`This day does not fully meet the plan rules (${failedRules.join(', ')}).`);
+    warnings.push(rulesWarning(failedRules));
   }
   // Fix the display order: slots in order, the side after the meal of its slot.
   const ordered = SLOTS.flatMap((slot) => items.filter((i) => i.slot === slot).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'recipe' ? -1 : 1)));
@@ -621,6 +626,24 @@ export function buildDay(context: DayContext, rng: Rng): BuiltDay {
     treats: treatSlots.map((slot) => ({ slot, kcal: split[slot].calories })),
     reasons: attempt.reasons,
     attempts,
+  };
+}
+
+/** Checks a day whose meals are already chosen, with the same rules as `buildDay`. Nothing is swapped or added. */
+export function reviewItems(context: DayContext, items: PlannedMealItem[], budgetRelaxed: boolean) {
+  const failedRules = runCheck(context, items, new Map(context.recipes.map((r) => [r.id, r])), context.sides ?? [], budgetRelaxed);
+  const totals = totalsOf(items);
+  const proteinABitShort = isProteinABitShort(context, failedRules, totals.protein);
+  const warnings: string[] = budgetRelaxed ? [BUDGET_WARNING] : [];
+  if (proteinABitShort) warnings.push(PROTEIN_SHORT_WARNING);
+  else if (failedRules.length > 0 && items.length > 0) warnings.push(rulesWarning(failedRules));
+  return {
+    totals,
+    proteinMet: totals.protein >= proteinGoal(context),
+    checkPassed: failedRules.length === 0,
+    failedRules,
+    misses: missesOf(context, failedRules, proteinABitShort, totals.protein),
+    warnings,
   };
 }
 

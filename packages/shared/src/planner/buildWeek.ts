@@ -55,6 +55,8 @@ export interface WeekMeal {
   isNewRecipe: boolean;
   isTreat: boolean;
   isPinned: boolean;
+  /** An extra dish the user added to this meal. Missing on the planned dish, and on older plans. */
+  isAdded?: boolean;
 }
 
 export interface WeekDay {

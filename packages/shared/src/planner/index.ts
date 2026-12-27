@@ -22,6 +22,8 @@ export { buildDay, SLOTS, TOP_CHOICES, MAX_RETRIES, MAX_SIDES, BUDGET_WARNING, P
 export type { DayContext, BuiltDay, PlannedMealItem, DayTotals } from './buildDay.js';
 export { swapMeal, findOutdatedMeals, MAX_SWAP_TRIES } from './swapMeal.js';
 export type { PlanContext, MealRef, SwapResult } from './swapMeal.js';
+export { changeDish, removeDish, dishOptions, MAX_ADDED_PER_MEAL } from './changeDay.js';
+export type { ChangeResult, DishBlock, DishChange, DishOption } from './changeDay.js';
 export { buildWeek, summarizeWeek, isNumberWarning, WEEK_DAYS, NEW_MEAL_SHARE, MAX_TREATS_PER_DAY, WEEKDAY_NAMES, VARIETY_WARNING } from './buildWeek.js';
 export type { WeekContext, WeekPin, WeekMeal, WeekDay, WeekAverages, WeekSummary, BuiltWeek } from './buildWeek.js';
 export type {

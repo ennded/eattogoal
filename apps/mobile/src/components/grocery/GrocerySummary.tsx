@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { GroceryListResponse } from '@eat2goal/shared';
 import { formatRs } from '../../lib/budgetRules';
-import { people, unpricedText } from '../../lib/groceryService';
+import { listForText, unpricedText } from '../../lib/groceryService';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../theme/tokens';
 
 export const ESTIMATE_NOTE = 'Prices marked Estimate are our guesses. The real total comes from your grocery app.';
@@ -18,7 +18,7 @@ export function GrocerySummary({ list, days }: GrocerySummaryProps) {
 
   return (
     <View style={styles.card} testID="grocery-summary">
-      <Text style={text.small}>{`For ${days} days, ${people(list.householdSize)}`}</Text>
+      <Text style={text.small}>{listForText(days, list)}</Text>
       <View style={styles.totalRow}>
         <Text style={styles.totalLabel}>{sure ? 'Total' : 'Estimated'}</Text>
         <Text style={styles.total} testID="grocery-total">

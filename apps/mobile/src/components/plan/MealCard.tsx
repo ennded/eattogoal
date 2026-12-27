@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { ArrowLeftRight, Coffee, Cookie, Moon, Soup } from 'lucide-react-native';
+import { ArrowLeftRight, Coffee, Cookie, Moon, Soup, X } from 'lucide-react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { leaveOutText, type MealType, type PlanMealResponse } from '@eat2goal/shared';
 import { dietAlertText } from '../../lib/foodChoices';
@@ -25,12 +25,17 @@ const allergyLabel = ({ leaveOut, allergyAlert, dietAlert }: PlanMealResponse) =
 interface MealCardProps {
   slot: MealType;
   meals: PlanMealResponse[];
-  /** Shows the Swap button (draft plans only). Not shown for a treat meal or an empty slot. */
+  /** Shows the Swap button (draft plans only). One tap swaps. Not shown for a treat meal or an empty slot. */
   onSwap?: (meal: PlanMealResponse) => void;
   /** This card's swap is running: a spinner in place of the swap icon. */
   swapping?: boolean;
   /** Another action is running, so this Swap button waits. */
   swapDisabled?: boolean;
+  /** "See more options": choose another dish from a list. */
+  onOptions?: () => void;
+  onAdd?: () => void;
+  /** Takes out a dish the user added. */
+  onRemove?: (meal: PlanMealResponse) => void;
   /** Opens how to cook the dish. Only a recipe opens: not a treat, a side or an empty slot. */
   onOpen?: (meal: PlanMealResponse) => void;
   /** Makes a new plan. Shown under a dish that does not fit the user's diet, unless a swap can fix it. */
@@ -40,10 +45,11 @@ interface MealCardProps {
 }
 
 /** One meal slot of the day (mockup 15). An added protein side is listed under the dish of its slot. */
-export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled = false, onOpen, onNewPlan, swapFixes = false }: MealCardProps) {
+export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled = false, onOptions, onAdd, onRemove, onOpen, onNewPlan, swapFixes = false }: MealCardProps) {
   const { label, Icon, tint } = SLOTS[slot];
   const main = mainMeal(meals);
-  const extras = meals.filter((meal) => meal !== main);
+  const added = meals.filter((meal) => meal.isAdded);
+  const extras = meals.filter((meal) => meal !== main && !meal.isAdded);
   const canSwap = Boolean(onSwap && main && !main.isTreat);
   const inactive = swapping || swapDisabled;
   const key = mealKey(main);
@@ -117,6 +123,40 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
           </PressableScale>
         ) : null}
       </View>
+      {added.map((dish) => (
+        <View key={dish.recipeId} style={styles.added} testID={`added-${dish.recipeId}`}>
+          <PressableScale
+            disabled={!onOpen || inactive}
+            onPress={() => onOpen?.(dish)}
+            accessibilityRole="button"
+            accessibilityLabel={`${dish.name}, added to ${label.toLowerCase()}. ${allergyLabel(dish)}See how to cook it`}
+            style={styles.addedBody}
+          >
+            <Text style={styles.addedName}>{`+ ${dish.name}`}</Text>
+            <Text style={text.small}>{`${dish.homeMeasure}: ${formatNumber(dish.kcal)} kcal, ${formatNumber(dish.protein)} g protein`}</Text>
+            <AllergyNote leaveOut={dish.leaveOut} allergyAlert={dish.allergyAlert} dietAlert={dish.dietAlert} />
+          </PressableScale>
+          {onRemove ? (
+            <PressableScale
+              onPress={() => onRemove(dish)}
+              disabled={inactive}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${dish.name}`}
+              accessibilityState={{ disabled: inactive }}
+              style={[styles.remove, inactive && styles.swapDisabled]}
+              testID={`remove-${dish.recipeId}`}
+            >
+              <X size={18} color={colors.inkSoft} strokeWidth={2} />
+            </PressableScale>
+          ) : null}
+        </View>
+      ))}
+      {onAdd || (onOptions && canSwap) ? (
+        <View style={styles.links}>
+          {onOptions && canSwap ? <LinkButton title="See more options" onPress={onOptions} disabled={inactive} testID={`options-${slot}`} /> : null}
+          {onAdd ? <LinkButton title="Add a dish" onPress={onAdd} disabled={inactive} testID={`add-${slot}`} /> : null}
+        </View>
+      ) : null}
       {dietAlert && (swapHelps || onNewPlan) ? (
         <Button
           title={swapHelps ? 'Swap this dish' : 'Make a new plan'}
@@ -127,6 +167,15 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
         />
       ) : null}
     </View>
+  );
+}
+
+/** A quiet button under the dish: the main button of the screen stays the only big one. */
+function LinkButton({ title, onPress, disabled, testID }: { title: string; onPress: () => void; disabled: boolean; testID: string }) {
+  return (
+    <PressableScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }} style={[styles.link, disabled && styles.swapDisabled]} testID={testID}>
+      <Text style={styles.linkText}>{title}</Text>
+    </PressableScale>
   );
 }
 
@@ -158,4 +207,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   swapDisabled: { opacity: 0.45 },
+  added: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.track, paddingTop: spacing.xs },
+  addedBody: { flex: 1, minHeight: sizes.touch, justifyContent: 'center' },
+  addedName: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.ink },
+  remove: { width: sizes.touch, height: sizes.touch, alignItems: 'center', justifyContent: 'center' },
+  links: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.track, marginBottom: -6 },
+  link: { flex: 1, minHeight: sizes.touch, alignItems: 'center', justifyContent: 'center' },
+  linkText: { fontFamily: fontFamily.bold, fontSize: fontSize.small, color: colors.primary },
 });

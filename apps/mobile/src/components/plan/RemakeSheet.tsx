@@ -54,6 +54,7 @@ export function RemakeSheet({ current, cheaper = false, forDiet = false, onDone,
           : 'This replaces your draft, with any meals you swapped.'}
         {cheaper ? ' We pick low-cost dishes that still fit your targets, diet and allergies.' : ''}
       </Text>
+      {approved ? <Text style={text.body}>{"The new plan starts tomorrow. Today's meals stay the same."}</Text> : null}
       {approved && current.groceryOrder ? (
         <PlanNotice problem={{ title: 'Check your groceries', message: ORDER_WARNING[current.groceryOrder], offline: false }} />
       ) : null}

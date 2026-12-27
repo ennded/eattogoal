@@ -149,7 +149,7 @@ describe('an approved plan stays until the user confirms', () => {
     const user = await newUser();
     const { old, draft } = await user.withDraft();
     expect(old).toMatchObject({ status: 'approved', weekStart: MONDAY, pendingDraft: draft });
-    expect(draft).toMatchObject({ status: 'draft', weekStart: WEDNESDAY });
+    expect(draft).toMatchObject({ status: 'draft', weekStart: THURSDAY });
     expect((await user.grocery(old.id)).items.length).toBeGreaterThan(0);
     expectError(await user.call('get', `/plans/${draft.id}/grocery-list`), 409, 'PLAN_NOT_APPROVED');
   });
@@ -313,7 +313,8 @@ describe('approving the new plan', () => {
     expect((await user.grocery(draft.id)).items.length).toBeGreaterThan(0);
     await user.approve(draft.id);
     expect(await MealHistoryModel.countDocuments({ planId: draft.id })).toBeGreaterThan(20);
-    expect(await MealHistoryModel.countDocuments({ planId: old.id, date: { $gte: day(WEDNESDAY) } })).toBe(0);
+    expect(await MealHistoryModel.countDocuments({ planId: old.id, date: { $gt: day(WEDNESDAY) } })).toBe(0);
+    expect(await MealHistoryModel.countDocuments({ planId: old.id, date: day(WEDNESDAY) })).toBeGreaterThan(2); // today stays
   });
 
   it('two drafts can never both take over from the same plan', async () => {
@@ -327,37 +328,38 @@ describe('approving the new plan', () => {
     expect(await MealPlanModel.countDocuments({ status: 'approved', replaces: old.id })).toBe(1);
   });
 
-  it('days that are over stay in the history as they were', async () => {
+  it('today and the days that are over stay in the history as they were', async () => {
     const user = await newUser();
     const { old, draft } = await user.withDraft();
-    const eaten = (await history(user.id)).filter((row) => row.date < day(WEDNESDAY));
+    const eaten = (await history(user.id)).filter((row) => row.date <= day(WEDNESDAY));
     expect(eaten.length).toBeGreaterThan(4);
     await user.approve(draft.id);
     const rows = await history(user.id);
-    expect(rows.filter((row) => row.date < day(WEDNESDAY))).toEqual(eaten);
-    expect(rows.filter((row) => row.date >= day(WEDNESDAY)).every((row) => row.planId.toString() === draft.id)).toBe(true);
+    expect(rows.filter((row) => row.date <= day(WEDNESDAY))).toEqual(eaten);
+    expect(rows.filter((row) => row.date > day(WEDNESDAY)).every((row) => row.planId.toString() === draft.id)).toBe(true);
     const kept = (await MealPlanModel.findById(old.id).lean())!;
     expect(kept.days.map((d) => d.meals.map((m) => m.name))).toEqual(old.days.map((d: Json) => d.meals.map((m: Json) => m.name)));
   });
 
-  it('approved a day later: the day that is over keeps the old meals, and is not on the new list', async () => {
+  it('approved a day later: today keeps the old meals, and only what is left of today is on the new list', async () => {
     const user = await newUser();
     const { old, draft } = await user.withDraft();
-    const eaten = (await history(user.id)).filter((row) => row.date < day(THURSDAY));
+    const eaten = (await history(user.id)).filter((row) => row.date <= day(THURSDAY));
     goTo(THURSDAY);
     const approved = await user.approve(draft.id);
-    const oldWednesday = old.days.find((d: Json) => d.date === WEDNESDAY);
-    expect(approved.days[0].meals).toEqual(oldWednesday.meals);
+    const oldThursday = old.days.find((d: Json) => d.date === THURSDAY);
+    expect(approved.days[0].meals).toEqual(oldThursday.meals);
     expect(approved.days.slice(1).map((d: Json) => d.meals)).toEqual(draft.days.slice(1).map((d: Json) => d.meals));
-    expect((await history(user.id)).filter((row) => row.date < day(THURSDAY))).toEqual(eaten);
+    expect((await history(user.id)).filter((row) => row.date <= day(THURSDAY))).toEqual(eaten);
 
-    // The list has the food of the 6 days that are left
+    // It is 11:30 in India: the list has today's lunch, snack and dinner, and the 6 days after that
     const saved = (await MealPlanModel.findById(draft.id).lean())!;
     const cost = approved.days.reduce((sum: number, d: Json) => sum + d.totals.costInr, 0);
     expect(approved.summary.estimatedGroceryCostInr).toBe(Math.round(cost));
     const recipes = new Map((await RecipeModel.find().lean()).map((r) => [r._id.toString(), r]));
     const grams = new Map<string, number>();
-    for (const m of approved.days.slice(1).flatMap((d: Json) => d.meals).filter((x: Json) => x.kind === 'recipe')) {
+    const toCome = [...approved.days[0].meals.filter((m: Json) => m.slot !== 'breakfast'), ...approved.days.slice(1).flatMap((d: Json) => d.meals)];
+    for (const m of toCome.filter((x: Json) => x.kind === 'recipe')) {
       for (const i of recipes.get(m.recipeId)!.ingredients) grams.set(i.foodId.toString(), (grams.get(i.foodId.toString()) ?? 0) + i.rawGrams * m.portion);
     }
     const inSides = new Set(approved.days.flatMap((d: Json) => d.meals).filter((m: Json) => m.kind === 'side').map((m: Json) => m.foodId));

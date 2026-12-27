@@ -1,13 +1,19 @@
 import { Types } from 'mongoose';
-import { buildGroceryList, shownFoodName, sumNeeds, type GroceryList, type PlanContext, type WeekDay } from '@eat2goal/shared';
+import { buildGroceryList, shownFoodName, sumNeeds, type GroceryList, type ProteinSide, type WeekDay } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
 import type { PlanGrocery } from '../../models/MealPlan.js';
 import { PantryModel } from '../../models/Pantry.js';
 
+/** What the dishes are made of. */
+export interface GrocerySources {
+  recipes: { id: string; ingredients: { foodId: string; rawGrams: number }[] }[];
+  sides?: ProteinSide[];
+  foods: Record<string, { name: string; displayName?: string }>;
+}
+
 /** The raw grams of each food for the whole household. Saved on approval, so later recipe or profile changes do not alter it. */
-export function planGrocery(days: WeekDay[], context: PlanContext): PlanGrocery {
-  const { householdSize } = context.profile;
+export function planGrocery(days: WeekDay[], context: GrocerySources, householdSize: number): PlanGrocery {
   const needs = sumNeeds(days, { recipes: context.recipes, sides: context.sides ?? [] }, householdSize);
   return {
     householdSize,
