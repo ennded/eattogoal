@@ -101,6 +101,76 @@ describe('Plan: draft', () => {
     expect(totals.getByText(/of 90 g/)).toBeTruthy();
   });
 
+  it('an allergy: says what to leave out, warns about an unsafe dish, and says nothing on the others', async () => {
+    const plan = planBody();
+    const set = (slot: string, extra: object) => Object.assign(plan.days[0]!.meals.find((m) => m.slot === slot && m.kind === 'recipe')!, extra);
+    set('breakfast', { leaveOut: ['hing'] });
+    set('lunch', { leaveOut: ['hing', 'mustard_seeds'] });
+    set('dinner', { allergyAlert: ['gluten'] });
+    setApi({ current: () => jsonResponse(200, plan) });
+    await renderPlan();
+    expect(await within(await screen.findByTestId('meal-breakfast')).findByText('Make this without hing')).toBeTruthy();
+    expect(within(screen.getByTestId('meal-lunch')).getByText('Make this without hing and mustard seeds')).toBeTruthy();
+    expect(within(screen.getByTestId('meal-dinner')).getByText('Not safe for your allergy (gluten). Please do not eat this. Build a new plan.')).toBeTruthy();
+    expect(screen.queryByTestId('allergy-snack')).toBeNull();
+    expect(screen.getByLabelText(/Make this without hing\. See how to cook it/)).toBeTruthy();
+  });
+
+  /** Day 1 with a diet note on these slots. */
+  const dietPlan = (slots: string[], overrides: Parameters<typeof planBody>[0] = {}, dietAlert = 'jain') => {
+    const plan = planBody(overrides);
+    for (const slot of slots) Object.assign(plan.days[0]!.meals.find((m) => m.slot === slot && m.kind === 'recipe')!, { dietAlert });
+    return plan;
+  };
+
+  it.each([['jain', 'Jain'], ['veg', 'vegetarian'], ['vegan', 'vegan']])('%s: one dish that does not fit has a note and a swap button', async (diet, words) => {
+    setApi({ current: () => jsonResponse(200, dietPlan(['dinner'], {}, diet)) });
+    await renderPlan();
+    const dinner = within(await screen.findByTestId('meal-dinner'));
+    expect(dinner.getByText(`Does not fit your ${words} diet. Swap it or make a new plan.`)).toBeTruthy();
+    expect(screen.getByLabelText(new RegExp(`Does not fit your ${words} diet\\. See how to cook it`))).toBeTruthy();
+    for (const slot of ['breakfast', 'lunch', 'snack']) {
+      expect(screen.queryByTestId(`allergy-${slot}`)).toBeNull();
+      expect(screen.queryByTestId(`fix-${slot}`)).toBeNull();
+    }
+    await fireEvent.press(dinner.getByText('Swap this dish'));
+    expect(within(screen.getByTestId('swap-sheet')).getByText(/Does not fit your/)).toBeTruthy();
+  });
+
+  it('two dishes that do not fit: a swap would be refused, so the button makes a new plan', async () => {
+    const api = setApi({ current: () => jsonResponse(200, dietPlan(['lunch', 'dinner'])), build: () => jsonResponse(201, planBody()) });
+    await renderPlan();
+    await fireEvent.press(await screen.findByTestId('fix-lunch'));
+    expect(screen.queryByTestId('swap-sheet')).toBeNull();
+    expect(screen.getByText('Make a new plan for your diet?')).toBeTruthy();
+    expect(api.calls()).not.toContain('POST /plans');
+    await fireEvent.press(screen.getByTestId('remake-confirm'));
+    await waitFor(() => expect(screen.queryByTestId('fix-lunch')).toBeNull());
+    expect(api.calls()).toContain('POST /plans');
+  });
+
+  it('an approved plan cannot be swapped, so the button makes a new plan', async () => {
+    setApi({ current: () => jsonResponse(200, dietPlan(['dinner'], { status: 'approved', approvedAt: '2026-12-07T06:00:00.000Z' })) });
+    await renderPlan();
+    expect(within(await screen.findByTestId('meal-dinner')).getByText('Make a new plan')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('fix-dinner'));
+    expect(screen.getByText(/Your approved plan and grocery list stay active/)).toBeTruthy();
+  });
+
+  it('a side that does not fit: a new plan, and an allergy warning comes before the diet note', async () => {
+    const plan = dietPlan(['dinner']);
+    Object.assign(plan.days[0]!.meals.find((m) => m.kind === 'side')!, { dietAlert: 'vegan' });
+    Object.assign(plan.days[0]!.meals.find((m) => m.slot === 'dinner')!, { allergyAlert: ['gluten'] });
+    setApi({ current: () => jsonResponse(200, plan) });
+    await renderPlan();
+    const snack = within(await screen.findByTestId('meal-snack'));
+    expect(snack.getByText(/Does not fit your vegan diet/)).toBeTruthy();
+    expect(snack.getByText('Make a new plan')).toBeTruthy();
+    const dinner = within(screen.getByTestId('meal-dinner'));
+    expect(dinner.getByText(/Not safe for your allergy/)).toBeTruthy();
+    expect(dinner.queryByText(/Does not fit your/)).toBeNull();
+  });
+
   it('changes the day, and shows a treat meal without made-up protein', async () => {
     setApi({ current: () => jsonResponse(200, planBody()) });
     await renderPlan();
@@ -244,6 +314,15 @@ describe('Plan: 409 errors', () => {
     api.answers.current = () => jsonResponse(200, planBody({ status: 'approved' }));
     await fireEvent.press(screen.getByText('Reload'));
     expect(await screen.findByText('Approved')).toBeTruthy();
+  });
+
+  it('NO_SAFE_PLAN on build: a kind message, and no broken plan', async () => {
+    setApi({ current: noPlan, build: apiError(409, 'NO_SAFE_PLAN') });
+    await renderPlan();
+    await fireEvent.press(await screen.findByText('Build my week'));
+    expect(await screen.findByText('We need a little more to plan safely')).toBeTruthy();
+    expect(screen.getByText(/we never relax an allergy rule/)).toBeTruthy();
+    expect(screen.queryByTestId('meal-lunch')).toBeNull();
   });
 
   it('NO_RECIPES on build says why, and can be tried again', async () => {

@@ -1,6 +1,6 @@
 import type { Recipe, RecipeInput, RecipeUpdate } from '@eat2goal/shared';
 
-const EDITABLE = ['name', 'ingredients', 'mealTypes', 'regions', 'styles', 'tags', 'servingMeasure', 'steps', 'cookMinutes'] as const;
+const EDITABLE = ['name', 'ingredients', 'mealTypes', 'regions', 'styles', 'tags', 'servingMeasure', 'steps', 'cookMinutes', 'seasonings'] as const;
 
 /**
  * Only the fields the admin changed. PATCH keeps every field it is not sent, so a field that was not

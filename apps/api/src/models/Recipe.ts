@@ -4,6 +4,7 @@ import type {
   DietType,
   MealType,
   Region,
+  RecipeSeasonings,
   RecipeStatus,
   RecipeStyle,
 } from '@eat2goal/shared';
@@ -21,6 +22,8 @@ export interface RecipeDocument {
   steps: string[];
   /** Cooking time in whole minutes. null: not known yet. */
   cookMinutes: number | null;
+  /** Masala and tempering that can hide an allergen. null or missing: not recorded, so it counts as having all of them. */
+  seasonings?: RecipeSeasonings;
   computed: {
     nutrition: {
       kcal: number;
@@ -57,6 +60,8 @@ const recipeSchema = new Schema<RecipeDocument>(
     status: { type: String, required: true, default: 'draft' },
     steps: { type: [String], default: [] },
     cookMinutes: { type: Number, default: null },
+    // Not a plain array: null (not recorded) and [] (none) mean different things.
+    seasonings: { type: [{ _id: false, id: { type: String, required: true }, sure: { type: Boolean, required: true } }], default: null },
     computed: {
       nutrition: {
         kcal: { type: Number, required: true, default: 0 },

@@ -1,16 +1,19 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, Clock, SearchX, WifiOff } from 'lucide-react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { scaleIngredients, type MealType } from '@eat2goal/shared';
+import { leaveOutText, scaleIngredients, type MealType } from '@eat2goal/shared';
 import { BackHeader } from '../../../src/components/BackHeader';
 import { BlockSkeleton } from '../../../src/components/BlockSkeleton';
 import { Button } from '../../../src/components/Button';
+import { ChoiceTile } from '../../../src/components/Choice';
 import { CenterMessage } from '../../../src/components/CenterMessage';
 import { Screen } from '../../../src/components/Screen';
+import { AllergyNote } from '../../../src/components/plan/AllergyNote';
 import { SLOTS } from '../../../src/components/plan/MealCard';
+import { allergenText } from '../../../src/lib/foodChoices';
 import { formatNumber } from '../../../src/lib/format';
 import { fetchCurrentPlan, redirectForPlanError, shouldRetry, shownPlan } from '../../../src/lib/planService';
 import { WEEKDAY_LONG } from '../../../src/lib/planDates';
@@ -25,6 +28,7 @@ export default function RecipeScreen() {
   const router = useRouter();
   const { id, date, slot } = useLocalSearchParams<{ id: string; date?: string; slot?: string }>();
   const userId = useAuthStore((s) => s.user?.id);
+  const [people, setPeople] = useState<1 | 2>(1);
 
   // The same plan query as the Plan tab: the portion and numbers come from that day's meal.
   const plan = useQuery({ queryKey: ['plan', userId], queryFn: fetchCurrentPlan, retry: shouldRetry });
@@ -73,7 +77,7 @@ export default function RecipeScreen() {
   // Opened without its plan meal (the plan changed): one serving, with the recipe's own numbers.
   const portion = found?.meal.portion ?? 1;
   const numbers = found?.meal ?? { kcal: data.nutrition.kcal, protein: data.nutrition.protein, carbs: data.nutrition.carbs, fat: data.nutrition.fat };
-  const ingredients = scaleIngredients(data.ingredients, portion);
+  const ingredients = scaleIngredients(data.ingredients, portion * people);
   const slotLabel = slot && slot in SLOTS ? SLOTS[slot as MealType].label : null;
   const when = [slotLabel, found ? WEEKDAY_LONG[found.weekday] : null].filter(Boolean).join(', ');
   const macros = [
@@ -103,18 +107,27 @@ export default function RecipeScreen() {
         </Text>
       </Animated.View>
 
-      <View style={styles.macros} accessibilityLabel={macros.map((m) => `${m.value} ${m.label}`).join(', ')} accessible>
+      <AllergyNote leaveOut={data.leaveOut} allergyAlert={data.allergyAlert} dietAlert={data.dietAlert} testID="recipe-leave-out" />
+
+      <View style={styles.block}>
+        <Text style={styles.section}>Per person</Text>
+        <View style={styles.macros} accessibilityLabel={macros.map((m) => `${m.value} ${m.label}`).join(', ')} accessible>
         {macros.map((m) => (
           <View key={m.label} style={styles.macro} testID={`recipe-${m.label}`}>
             <Text style={styles.macroValue}>{m.value}</Text>
             <Text style={styles.macroLabel}>{m.label}</Text>
           </View>
         ))}
+        </View>
       </View>
 
       <View style={styles.block}>
-        <Text style={styles.section}>Ingredients for you</Text>
-        <Text style={text.small}>Raw weight, before cooking or peeling.</Text>
+        <Text style={styles.section}>{people === 1 ? 'Ingredients for 1 person' : 'Ingredients for 2 people'}</Text>
+        <View style={styles.people}>
+          <ChoiceTile label="1 person" selected={people === 1} onPress={() => setPeople(1)} testID="people-1" />
+          <ChoiceTile label="2 people" selected={people === 2} onPress={() => setPeople(2)} testID="people-2" />
+        </View>
+        <Text style={text.small}>Raw weight, before cooking or peeling. Masala and salt are not listed.</Text>
         <View style={styles.card}>
           {ingredients.map((item, n) => (
             <View key={`${item.foodId}-${n}`} style={[styles.ingredient, n > 0 && styles.divider]} testID={`ingredient-${n}`}>
@@ -125,8 +138,20 @@ export default function RecipeScreen() {
         </View>
       </View>
 
+      {data.allergens.length + data.mayContain.length > 0 ? (
+        <View style={styles.block} testID="recipe-allergens">
+          <Text style={styles.section}>Allergens</Text>
+          {data.allergens.length > 0 ? <Text style={text.body}>{`Contains: ${allergenText(data.allergens)}`}</Text> : null}
+          {data.mayContain.length > 0 ? <Text style={text.body}>{`May contain, from masala: ${allergenText(data.mayContain)}`}</Text> : null}
+          <Text style={text.small}>Masala brands differ, for example hing often has wheat. Check the pack.</Text>
+        </View>
+      ) : null}
+
       <View style={styles.block}>
         <Text style={styles.section}>How to make it</Text>
+        {data.leaveOut?.length && data.steps.length > 0 ? (
+          <Text style={text.small} testID="steps-changed">{`We changed the steps for your allergy. ${leaveOutText(data.leaveOut)}.`}</Text>
+        ) : null}
         {data.steps.length === 0 ? (
           <Text style={text.body} testID="recipe-no-steps">
             Steps for this dish are coming soon. Cook it the way you usually do, with the amounts above.
@@ -152,6 +177,7 @@ const styles = StyleSheet.create({
   time: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { fontFamily: fontFamily.extrabold, fontSize: 22, lineHeight: 28, color: colors.ink },
   macros: { flexDirection: 'row', gap: spacing.xs },
+  people: { flexDirection: 'row', gap: spacing.xs },
   macro: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   macroValue: { fontFamily: fontFamily.extrabold, fontSize: 17, color: colors.ink },
   macroLabel: { fontFamily: fontFamily.regular, fontSize: fontSize.caption, color: colors.inkSoft },

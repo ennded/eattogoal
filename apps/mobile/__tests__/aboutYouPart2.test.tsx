@@ -98,11 +98,16 @@ describe('Food habits (mockup 10)', () => {
     });
   });
 
+  it('offers only North, South and Maharashtra', async () => {
+    await renderWithQuery(<FoodScreen />);
+    expect(screen.getAllByTestId(/^region-/).map((c) => c.props.testID)).toEqual(['region-north_indian', 'region-south_indian', 'region-maharashtrian']);
+  });
+
   it('shows the API message and stays here when saving fails', async () => {
     setFetch(async () => jsonResponse(500, errorBody('SERVER_ERROR', 'Try again later.')));
     await renderWithQuery(<FoodScreen />);
     await fireEvent.press(screen.getByTestId('diet-veg'));
-    await fireEvent.press(screen.getByTestId('region-pan_indian'));
+    await fireEvent.press(screen.getByTestId('region-north_indian'));
     await fireEvent.press(screen.getByTestId('style-mixed'));
     await fireEvent.press(screen.getByText('Continue'));
 
@@ -470,14 +475,14 @@ describe('privacy: nothing from the new steps reaches storage', () => {
     setFetch(async () => jsonResponse(200, profileBody()));
     await renderWithQuery(<FoodScreen />);
     await fireEvent.press(screen.getByTestId('diet-jain'));
-    await fireEvent.press(screen.getByTestId('region-bengali'));
+    await fireEvent.press(screen.getByTestId('region-south_indian'));
     await fireEvent.press(screen.getByTestId('style-modern'));
     await fireEvent.press(screen.getByTestId('allergen-shellfish'));
     await fireEvent.press(screen.getByText('Continue'));
     await waitFor(() => expect(mockPush).toHaveBeenCalled());
 
     const written = writtenToStorage();
-    for (const word of ['jain', 'bengali', 'modern', 'shellfish']) expect(written).not.toContain(word);
+    for (const word of ['jain', 'south_indian', 'modern', 'shellfish']) expect(written).not.toContain(word);
   });
 
   it('the health check keeps no draft in the draft store', () => {

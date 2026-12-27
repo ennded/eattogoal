@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { macroTargetsSchema } from '../nutrition/schema.js';
-import { mealTypeSchema } from '../schemas/enums.js';
+import { leaveOutIdSchema } from '../nutrition/leaveOut.js';
+import { allergenSchema, mealTypeSchema, userDietTypeSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
 import { planMealKindSchema, planStatusSchema } from './schema.js';
 
@@ -34,6 +35,12 @@ export const planMealResponseSchema = z.object({
   isNewRecipe: z.boolean(),
   isTreat: z.boolean(),
   isPinned: z.boolean(),
+  /** Make the dish without these, because of this user's allergy. Missing: nothing to leave out. */
+  leaveOut: z.array(leaveOutIdSchema).optional(),
+  /** This user's allergens that are, or may be, in the dish and cannot be left out. Only on a plan older than the allergy. */
+  allergyAlert: z.array(allergenSchema).optional(),
+  /** This user's diet type, when the dish does not fit it (any more). Only on a plan older than the change. */
+  dietAlert: userDietTypeSchema.optional(),
 });
 export type PlanMealResponse = z.infer<typeof planMealResponseSchema>;
 

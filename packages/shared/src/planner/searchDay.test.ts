@@ -5,10 +5,12 @@ import { createDaySearch, proteinCeiling, type DayLimits, type SearchItem } from
 import type { PlannerRecipe, ProteinSide, ProteinSource } from './types.js';
 
 const portion = (kcal: number, protein: number, fat: number, costInr = 10): FittedPortion => ({ portion: 1, homeMeasure: '1 plate', kcal, protein, carbs: 0, fat, costInr });
-const item = (id: string, fitted: FittedPortion, points = 0, source: ProteinSource = 'other'): SearchItem => ({ recipe: { id } as PlannerRecipe, fitted, points, source });
+const item = (id: string, fitted: FittedPortion, points = 0, source: ProteinSource = 'other', soya = false): SearchItem => ({ recipe: { id } as PlannerRecipe, fitted, points, source, soya });
 const side = (id: string, kcal: number, protein: number, fat: number) => ({ id, nutrition: { kcal, protein, carbs: 0, fat }, costPerServing: 5 }) as ProteinSide;
 const sideNumbers = (s: ProteinSide) => portion(s.nutrition.kcal, s.nutrition.protein, s.nutrition.fat, s.costPerServing);
-const OPTIONS = { sameSourcePoints: -6, sidePoints: -4, maxSides: 2, extraProteinPoints: 0 };
+// With points for protein, and 1 main meal with soya at most: the search must still find the very best day.
+const OPTIONS = { sameSourcePoints: -6, sidePoints: -4, maxSides: 2, extraProteinPoints: -0.3, maxSoyaMains: 1 };
+const soyaMains = (items: SearchItem[]) => items.filter((x) => x.soya && !x.recipe.id.startsWith('s')).length;
 const LIMITS: DayLimits = { minKcal: 1800, maxKcal: 2200, minProtein: 95, minFatShare: 0.2, maxFatShare: 0.3, maxCostInr: 100 };
 
 type Slots = Record<'breakfast' | 'lunch' | 'snack' | 'dinner', SearchItem[]>;
@@ -19,7 +21,7 @@ function randomSlots(seed: number): { slots: Slots; sides: ProteinSide[] } {
   const items = (prefix: string, kcal: number) =>
     Array.from({ length: 5 }, (_, i) => {
       const size = kcal * (0.7 + rng() * 0.6);
-      return item(`${prefix}${i}`, portion(Math.round(size), Math.round(size * (0.03 + rng() * 0.03)), Math.round((size * (0.15 + rng() * 0.3)) / 9), Math.round(5 + rng() * 35)), rng() * 20, rng() < 0.5 ? 'dal' : 'other');
+      return item(`${prefix}${i}`, portion(Math.round(size), Math.round(size * (0.03 + rng() * 0.03)), Math.round((size * (0.15 + rng() * 0.3)) / 9), Math.round(5 + rng() * 35)), rng() * 20, rng() < 0.5 ? 'dal' : 'other', i % 2 === 0);
     });
   return { slots: { breakfast: items('b', 500), lunch: items('m', 700), snack: items('s', 200), dinner: items('m', 600) }, sides: [side('curd', 90, 5, 5), side('milk', 146, 8, 8), side('egg', 143, 13, 9)] };
 }
@@ -31,7 +33,7 @@ function bruteForce({ slots, sides }: ReturnType<typeof randomSlots>, limits: Da
   let protein = -Infinity;
   for (const b of slots.breakfast) for (const l of slots.lunch) for (const s of slots.snack) for (const d of slots.dinner) for (const set of sets) {
     const items = [b, l, s, d];
-    if (new Set(items.map((x) => x.recipe.id)).size < 4) continue;
+    if (new Set(items.map((x) => x.recipe.id)).size < 4 || soyaMains(items) > OPTIONS.maxSoyaMains) continue;
     const all = [...items.map((x) => x.fitted), ...set.map(sideNumbers)];
     const sum = (pick: (f: FittedPortion) => number) => all.reduce((t, f) => t + pick(f), 0);
     const kcal = sum((f) => f.kcal);
@@ -40,7 +42,7 @@ function bruteForce({ slots, sides }: ReturnType<typeof randomSlots>, limits: Da
     protein = Math.max(protein, sum((f) => f.protein));
     if (sum((f) => f.protein) < limits.minProtein) continue;
     const dal = items.filter((x) => x.source === 'dal').length;
-    points = Math.max(points, items.reduce((t, x) => t + x.points, 0) + set.length * OPTIONS.sidePoints + ((dal * (dal - 1)) / 2) * OPTIONS.sameSourcePoints);
+    points = Math.max(points, items.reduce((t, x) => t + x.points, 0) + set.length * OPTIONS.sidePoints + ((dal * (dal - 1)) / 2) * OPTIONS.sameSourcePoints + (sum((f) => f.protein) - limits.minProtein) * OPTIONS.extraProteinPoints);
   }
   return { points, protein };
 }
@@ -63,7 +65,9 @@ describe('createDaySearch', () => {
       }
       found += 1;
       const dal = result.items.filter((x) => x.source === 'dal').length;
-      const points = result.items.reduce((t, x) => t + x.points, 0) + result.sides.length * OPTIONS.sidePoints + ((dal * (dal - 1)) / 2) * OPTIONS.sameSourcePoints;
+      const protein = [...result.items.map((x) => x.fitted), ...result.sides.map(sideNumbers)].reduce((t, f) => t + f.protein, 0);
+      const points = result.items.reduce((t, x) => t + x.points, 0) + result.sides.length * OPTIONS.sidePoints + ((dal * (dal - 1)) / 2) * OPTIONS.sameSourcePoints + (protein - limits.minProtein) * OPTIONS.extraProteinPoints;
+      expect(soyaMains(result.items)).toBeLessThanOrEqual(1);
       expect(points).toBeCloseTo(expected.points, 6);
     }
     expect(found).toBeGreaterThan(5);

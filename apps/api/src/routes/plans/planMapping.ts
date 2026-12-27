@@ -1,6 +1,7 @@
 import { Types, type HydratedDocument } from 'mongoose';
 import { dayMisses, type PlanBuiltWith, type PlanResponse, type WeekDay } from '@eat2goal/shared';
 import type { MealPlanDocument, PlanDayDocument, PlanDayTotals, PlanMealDocument } from '../../models/MealPlan.js';
+import type { AllergyNote } from '../../services/planner/allergyNotes.js';
 import { dayText, parseDay } from '../../services/planner/planDates.js';
 
 /** Planner day -> database day. A recipe keeps its id in recipeId, a protein side in foodId. */
@@ -54,7 +55,7 @@ export function toWeekDays(plan: MealPlanDocument): WeekDay[] {
 const plainBuiltWith = ({ calories, protein, fat, carbs, weeklyBudgetInr }: PlanBuiltWith): PlanBuiltWith => ({ calories, protein, fat, carbs, weeklyBudgetInr });
 
 /** What the user sees. The seed, the scoring notes (reasons) and the swap list stay on the server. */
-export function toPlanDto(plan: HydratedDocument<MealPlanDocument>): PlanResponse {
+export function toPlanDto(plan: HydratedDocument<MealPlanDocument>, notes: ReadonlyMap<string, AllergyNote>): PlanResponse {
   const { averages, estimatedGroceryCostInr, newMealCount, treatCount } = plan.summary;
   return {
     id: plan._id.toString(),
@@ -75,6 +76,7 @@ export function toPlanDto(plan: HydratedDocument<MealPlanDocument>): PlanRespons
         ...plainMeal(meal),
         recipeId: meal.recipeId?.toString() ?? null,
         foodId: meal.foodId?.toString() ?? null,
+        ...notes.get((meal.recipeId ?? meal.foodId)?.toString() ?? ''),
       })),
       totals: plainTotals(day.totals),
       treatKcal: day.treatKcal,

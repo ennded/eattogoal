@@ -9,6 +9,8 @@ const body = {
   cookMinutes: 25,
   steps: ['Boil the dal.', 'Add the tadka.'],
   ingredients: [{ foodId: ID, name: 'Toor Dal', rawGrams: 53 }],
+  allergens: ['mustard'],
+  mayContain: ['gluten'],
   nutrition: { kcal: 230, protein: 12, carbs: 32, fat: 6, fibre: 5 },
 };
 
@@ -20,6 +22,9 @@ describe('recipeDetailResponseSchema', () => {
 
   it('rejects a bad body', () => {
     expect(recipeDetailResponseSchema.safeParse({ ...body, cookMinutes: 0 }).success).toBe(false);
+    // The allergens may never be left out by mistake
+    expect(recipeDetailResponseSchema.safeParse({ ...body, allergens: undefined }).success).toBe(false);
+    expect(recipeDetailResponseSchema.safeParse({ ...body, mayContain: undefined }).success).toBe(false);
     expect(recipeDetailResponseSchema.safeParse({ ...body, ingredients: [{ foodId: ID, rawGrams: 5 }] }).success).toBe(false);
   });
 });

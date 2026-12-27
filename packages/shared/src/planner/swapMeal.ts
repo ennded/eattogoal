@@ -3,6 +3,7 @@ import { buildDay, SLOTS, type BuiltDay } from './buildDay.js';
 import { eatenRecipeSet, summarizeWeek, toWeekDay, type WeekContext, type WeekDay, type WeekSummary } from './buildWeek.js';
 import { rejectReason, sideFits } from './filter.js';
 import { mainProteinSource } from './proteinSource.js';
+import { SOYA_LIMITS, hasSoya } from './soya.js';
 import type { PlannerRecipe } from './types.js';
 
 /** If the best replacement leaves the day off target, up to this many replacements are tried. */
@@ -59,6 +60,7 @@ const recipeIdsOf = (day: WeekDay | undefined) => (day?.meals ?? []).filter((m) 
  * - The other meals of the day stay, with the same portions. Only when no replacement meets the targets that way may
  *   their portions change. Protein sides may change, so the day still reaches its protein.
  * - It never uses a recipe of the day before or after, or one in `swappedAwayIds`, and keeps to 2 times a week.
+ * - It never adds soya or tofu above `SOYA_LIMITS`.
  * - All hard rules of the planner apply. Only the budget may be relaxed, with a warning (see `buildDay`).
  * Every recipe of the day (except the swapped one) must be in `context.recipes`: check with `findOutdatedMeals` first.
  */
@@ -101,11 +103,15 @@ export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, sw
     .filter((r) => r !== undefined)
     .map((r) => mainProteinSource(r, context.foods));
 
+  const daysWithSoya = days.filter((d, i) => i !== index && recipeIdsOf(d).some((id) => hasSoya(recipesById.get(id) ?? { allergens: [] }))).length;
+  // Another meal of this day has soya already: then the day counts anyway, and `buildDay` keeps the limits per day.
+  const soyaDayAllowed = daysWithSoya < SOYA_LIMITS.maxDaysPerWeek || Object.values(forced).some(hasSoya);
+
   let best: BuiltDay | null = null;
   // First recipes not used yet this week (liked ones may come twice), then any recipe used once.
   // Both with the other portions as they are, and only then with other portions.
   for (const [fixedPortions, strict] of [[portions, true], [portions, false], [undefined, true], [undefined, false]] as const) {
-    const pool = context.recipes.filter((r) => (used.get(r.id) ?? 0) < (strict && !liked.has(r.id) ? 1 : 2));
+    const pool = context.recipes.filter((r) => (soyaDayAllowed || !hasSoya(r)) && (used.get(r.id) ?? 0) < (strict && !liked.has(r.id) ? 1 : 2));
     const tried: string[] = [];
     while (tried.length < MAX_SWAP_TRIES) {
       const built = buildDay(

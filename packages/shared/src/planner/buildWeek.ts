@@ -2,9 +2,11 @@ import { mealSplit } from '../nutrition/mealSplit.js';
 import type { MealType } from '../schemas/enums.js';
 import { BUDGET_WARNING, PROTEIN_SHORT_WARNING, SLOTS, buildDay, type BuiltDay, type DayContext, type DayTotals } from './buildDay.js';
 import { filterRecipes, slotCalorieShare } from './filter.js';
+import { portionOptions } from './portion.js';
 import { mainProteinSource } from './proteinSource.js';
 import { pickWeighted } from './rng.js';
 import type { MealEaten } from './score.js';
+import { SOYA_LIMITS, hasSoya, soyaPortionFits } from './soya.js';
 import type { PlannerProfile, PlannerRecipe, ProteinSource, Rng } from './types.js';
 
 export const WEEK_DAYS = 7;
@@ -254,6 +256,7 @@ function dateText(startMs: number, dayIndex: number): string {
  * - a recipe appears at most 2 times a week (liked ones 2, other recipes once when there are enough recipes), never on back-to-back days;
  * - main protein sources rotate across the week;
  * - about 1 in 5 meals is "new to you" (never eaten), chosen to look like recipes the user liked;
+ * - soya and tofu stay inside `SOYA_LIMITS`, also with pins;
  * - `treatMealsPerWeek` slots are left as treat meals (no recipe, calories noted);
  * - a day that misses the targets may use recipes for the second time, or drop its "new to you" pick;
  * - too few recipes gives a warning and a partly empty day, never a crash.
@@ -312,6 +315,7 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
   // ---- 1. Pins ----
   const pinned: Array<Partial<Record<MealType, PlannerRecipe>>> = Array.from({ length: WEEK_DAYS }, () => ({}));
   const futurePins = new Map<string, number>();
+  const pinnedSoyaDays = new Set<number>();
   const pinOptions = { now: context.now, ignoreBudget: true };
   for (const pin of context.pins ?? []) {
     const recipe = recipesById.get(pin.recipeId);
@@ -329,6 +333,15 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
     if (pinned[day]![pin.slot]) {
       warn(`Two pins use ${WEEKDAY_NAMES[pin.weekday]} ${pin.slot}, so only the first was kept`);
       continue;
+    }
+    if (hasSoya(recipe)) {
+      const soyaToday = Object.entries(pinned[day]!).filter(([slot, r]) => hasSoya(r) && (slot === 'snack') === (pin.slot === 'snack')).length;
+      const maxToday = pin.slot === 'snack' ? SOYA_LIMITS.maxSnacksPerDay : SOYA_LIMITS.maxMainMealsPerDay;
+      if (soyaToday >= maxToday || (!pinnedSoyaDays.has(day) && pinnedSoyaDays.size >= SOYA_LIMITS.maxDaysPerWeek)) {
+        warn(`Pinned ${recipe.name} on ${WEEKDAY_NAMES[pin.weekday]} was left out because the week would have too much soya`);
+        continue;
+      }
+      pinnedSoyaDays.add(day);
     }
     pinned[day]![pin.slot] = recipe;
     futurePins.set(recipe.id, (futurePins.get(recipe.id) ?? 0) + 1);
@@ -362,7 +375,19 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
   for (const cell of newCells) newByDay[cell.day]!.push(cell.slot);
   let newPlaced = 0;
 
-  // ---- 4. Build the days ----
+  // ---- 4. Days without soya ----
+  // Chosen before the days are built and spread over the week, so the days without soya are not always the last ones.
+  const soyaFreeDays = new Set<number>();
+  const mayBeFree = shuffle([0, 1, 2, 3, 4, 5, 6].filter((d) => !pinnedSoyaDays.has(d)), rng);
+  for (const apart of [true, false]) {
+    for (const d of mayBeFree) {
+      if (soyaFreeDays.size >= WEEK_DAYS - SOYA_LIMITS.maxDaysPerWeek) break;
+      if (apart && (soyaFreeDays.has(d - 1) || soyaFreeDays.has(d + 1))) continue;
+      soyaFreeDays.add(d);
+    }
+  }
+
+  // ---- 5. Build the days ----
   const placedCount = new Map<string, number>();
   const used = (id: string) => (placedCount.get(id) ?? 0) + (futurePins.get(id) ?? 0);
   const sourcesThisWeek: ProteinSource[] = [];
@@ -370,8 +395,9 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
   let yesterdayIds: string[] = [];
   const days: WeekDay[] = [];
   let misses = 0;
-  const poolOf = (stage: 1 | 2 | 3) =>
+  const poolOf = (stage: 1 | 2 | 3, day: number) =>
     context.recipes.filter((r) => {
+      if (soyaFreeDays.has(day) && hasSoya(r)) return false;
       const cap = stage === 3 ? 2 : liked.has(r.id) ? 2 : 1;
       if (used(r.id) >= cap) return false;
       if (stage === 1 && hasHistory && !eatenEver.has(r.id)) return false;
@@ -390,8 +416,15 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
     const newSlots = new Set<MealType>();
     for (const slot of newByDay[d]!) {
       const takenToday = new Set(Object.values(forced).map((r) => r.id));
+      const soyaMains = Object.entries(forced).filter(([other, r]) => other !== 'snack' && hasSoya(r)).length;
+      const soyaAllowed = (r: PlannerRecipe, at: MealType) => {
+        if (!hasSoya(r)) return true;
+        if (soyaFreeDays.has(d)) return false;
+        if (at !== 'snack') return soyaMains < SOYA_LIMITS.maxMainMealsPerDay;
+        return SOYA_LIMITS.maxSnacksPerDay > 0 && portionOptions(r, context.foods).some((o) => soyaPortionFits(r, at, o.portion, context.foods));
+      };
       const options = filterRecipes(context.recipes, context.profile, slot, { now: context.now, slotCalorieShare: slotCalorieShare(split, slot) }).filter(
-        (r) => !eatenEver.has(r.id) && used(r.id) === 0 && !exclude.has(r.id) && !takenToday.has(r.id),
+        (r) => !eatenEver.has(r.id) && used(r.id) === 0 && !exclude.has(r.id) && !takenToday.has(r.id) && soyaAllowed(r, slot),
       );
       if (options.length === 0) continue;
       const scored = options.map((r) => ({ r, sim: similarity(r, likedRecipes) })).sort((a, b) => b.sim - a.sim || a.r.id.localeCompare(b.r.id));
@@ -413,7 +446,7 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
     // First unused recipes with the "new to you" picks, then without those picks, then recipes for the second time.
     const rounds = ([[1, forced], [2, forced], [2, pinnedOnly], [3, forced], [3, pinnedOnly]] as const)
       .map(([stage, picks]) => {
-        const pool = poolOf(stage);
+        const pool = poolOf(stage, d);
         return { stage, picks, pool, key: [...pool.map((r) => r.id), '|', ...Object.values(picks).map((r) => r.id)].join(',') };
       })
       .filter((round, i, all) => all.findIndex((r) => r.key === round.key) === i); // same choices as before: nothing new to try

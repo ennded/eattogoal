@@ -146,10 +146,15 @@ export function portionAt(recipe: PlannerRecipe, portion: number, foods: FoodLoo
   return portionOptions(recipe, foods).find((option) => Math.abs(option.portion - portion) < 1e-3) ?? portionOf(recipe, portion, wholeItemsOf(recipe, foods));
 }
 
-/** The normal home portion that gets closest to `targetKcal`. Equal distance: the smaller one. */
-export function fitPortion(recipe: PlannerRecipe, targetKcal: number, foods: FoodLookup = {}): FittedPortion {
+/** The portion from this list that gets closest to `targetKcal`. Equal distance: the smaller one. */
+export function closestPortion(recipe: PlannerRecipe, targetKcal: number, options: FittedPortion[]): FittedPortion {
   const wanted = recipe.nutrition.kcal > 0 ? targetKcal / recipe.nutrition.kcal : 1;
-  return portionOptions(recipe, foods).reduce((best, option) =>
+  return options.reduce((best, option) =>
     Math.abs(option.portion - wanted) < Math.abs(best.portion - wanted) - 1e-9 ? option : best,
   );
+}
+
+/** The normal home portion that gets closest to `targetKcal`. */
+export function fitPortion(recipe: PlannerRecipe, targetKcal: number, foods: FoodLookup = {}): FittedPortion {
+  return closestPortion(recipe, targetKcal, portionOptions(recipe, foods));
 }

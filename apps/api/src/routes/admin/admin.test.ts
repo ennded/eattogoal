@@ -208,6 +208,7 @@ describe('POST /admin/recipes', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         name: 'Paneer Snack',
+        seasonings: [{ id: 'hing', sure: false }],
         ingredients: [{ foodId: food._id.toString(), rawGrams: 200 }],
         mealTypes: ['snack'],
         regions: ['pan_indian'],
@@ -218,7 +219,8 @@ describe('POST /admin/recipes', () => {
     expect(response.status).toBe(201);
     expect(response.body.computed.nutrition.kcal).toBe(530);
     expect(response.body.computed.dietType).toBe('veg');
-    expect(response.body.computed.allergens).toEqual(['milk']);
+    expect(response.body.computed.allergens).toEqual(['gluten', 'milk']); // hing may have wheat
+    expect(response.body.seasonings).toEqual([{ id: 'hing', sure: false }]);
     expect(response.body.status).toBe('draft');
   });
 
@@ -431,6 +433,12 @@ describe('PATCH /admin/foods/:id', () => {
     expect((await patchFood(foodId, { densityGPerMl: 0 })).status).toBe(400);
   });
 
+  it('saves the name users see, and the food name stays', async () => {
+    const recipe = await seedOneDraftRecipe();
+    const saved = await patchFood(recipe.ingredients[0]!.foodId.toString(), { displayName: 'Chawal (Rice)' });
+    expect(saved.body).toMatchObject({ name: 'Rice', displayName: 'Chawal (Rice)' });
+  });
+
   it('saves the estimated piece and bunch weights', async () => {
     const recipe = await seedOneDraftRecipe();
     const foodId = recipe.ingredients[0]!.foodId.toString();
@@ -454,7 +462,8 @@ describe('PATCH /admin/foods/:id', () => {
 
     const saved = await RecipeModel.findById(recipe._id);
     expect(saved?.computed.nutrition.kcal).toBe(548); // 150 g raw x 3.65
-    expect(saved?.computed.allergens).toEqual(['gluten']);
+    // Its masala is not recorded, so it also counts as having mustard and sesame
+    expect(saved?.computed.allergens).toEqual(['gluten', 'mustard', 'sesame']);
     expect(saved?.status).toBe('approved');
     expect(saved?.ingredients[0]?.rawGrams).toBe(150);
   });

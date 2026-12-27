@@ -10,11 +10,13 @@ import { mealSplit } from '../nutrition/mealSplit.js';
 import type { MacroTargets, PlannedDay, WeekPlan } from '../nutrition/schema.js';
 import type { DietType, MealType } from '../schemas/enums.js';
 import { BUDGET_SLACK, filterRecipes, isDislikeActive, sideFits, slotCalorieShare } from './filter.js';
-import { fitPortion, formatQuantity, portionAt, portionOptions, type FittedPortion } from './portion.js';
+import { isCurdFood, isPulseFood } from '../nutrition/curdAndPulse.js';
+import { closestPortion, formatQuantity, portionAt, portionOptions, type FittedPortion } from './portion.js';
 import { mainProteinSource } from './proteinSource.js';
 import { pickWeighted } from './rng.js';
 import { SCORE_WEIGHTS, averageCostPerKcal, averageCostPerServing, scoreRecipe, type MealEaten, type PantryStock, type ScoreContext } from './score.js';
 import { createDaySearch, proteinCeiling, type DayLimits, type SearchItem } from './searchDay.js';
+import { SOYA_LIMITS, hasSoya, soyaPortionFits } from './soya.js';
 import type { FoodLookup, PlannerProfile, PlannerRecipe, ProteinSide, ProteinSource, Rng } from './types.js';
 
 export const SLOTS: readonly MealType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
@@ -37,7 +39,7 @@ const SEARCH_NEAR_MOST_PROTEIN = 0.99;
 /** Search: random points per recipe, so that weeks differ. The dish scores are mostly 5 to 25. */
 const SEARCH_RANDOM_POINTS = 8;
 /** Search: points lost when a meal is far from its share of the calories (x the size of the gap, on a log scale). */
-const SEARCH_PORTION_POINTS = 12;
+const SEARCH_PORTION_POINTS = 36;
 /** Search: points for each protein side, so sides are only added when they help. */
 const SEARCH_SIDE_POINTS = -4;
 /** Search: points for a recipe that other days of the week need more (`saveRecipeIds`). */
@@ -259,11 +261,40 @@ function missesOf(context: DayContext, failedRules: string[], proteinABitShort: 
   return 1 + failedRules.length + missingShare + (protein < lowestProtein(context) ? BELOW_LOWEST_PROTEIN_MISSES : 0);
 }
 
+const isMain = (slot: MealType) => slot !== 'snack';
+const fixedSoyaMains = (context: DayContext) => SLOTS.filter((slot) => isMain(slot) && context.forced?.[slot] && hasSoya(context.forced[slot])).length;
+/** An older plan may already have more soya than the limit. A swap then keeps the other meals, but never adds soya. */
+const maxSoyaMains = (context: DayContext) => Math.max(SOYA_LIMITS.maxMainMealsPerDay, fixedSoyaMains(context));
+
+/** False when this dish would put more soya on the day than the limits allow. `soyaMains`: main meals that have soya already. */
+function soyaFits(context: DayContext, slot: MealType, recipe: PlannerRecipe, soyaMains: number): boolean {
+  if (!hasSoya(recipe)) return true;
+  if (isMain(slot)) return soyaMains < SOYA_LIMITS.maxMainMealsPerDay;
+  return SOYA_LIMITS.maxSnacksPerDay > 0 && portionsFor(context, slot, recipe).length > 0;
+}
+
+/** The normal home portions of a dish in this slot. A soya snack has only the small ones. */
+function portionsFor(context: DayContext, slot: MealType, recipe: PlannerRecipe): FittedPortion[] {
+  return portionOptions(recipe, context.foods).filter((option) => soyaPortionFits(recipe, slot, option.portion, context.foods));
+}
+
+/** The portion closest to the calories of the slot. A pinned soya snack that is always too big keeps its smallest portion. */
+function fitTo(context: DayContext, slot: MealType, recipe: PlannerRecipe, kcal: number): FittedPortion {
+  const options = portionsFor(context, slot, recipe);
+  return closestPortion(recipe, kcal, options.length > 0 ? options : portionOptions(recipe, context.foods).slice(0, 1));
+}
+
+/** Jain: sides are eaten with the snack, so curd is not added to a snack with dal, besan or soya. */
+function sideClashes(context: DayContext, side: ProteinSide, snack: PlannerRecipe): boolean {
+  const foodsOf = (ids: string[]) => ids.flatMap((id) => context.foods[id] ?? []);
+  return context.profile.dietType === 'jain' && isCurdFood(side) && foodsOf(snack.ingredients.map((i) => i.foodId)).some(isPulseFood);
+}
+
 /** The recipes for a slot. When nothing fits the budget, ONLY the budget rule is relaxed. */
-function slotCandidates(context: DayContext, slot: MealType, taken: string[]): { candidates: PlannerRecipe[]; budgetRelaxed: boolean } {
+function slotCandidates(context: DayContext, slot: MealType, taken: string[], soyaMains: number): { candidates: PlannerRecipe[]; budgetRelaxed: boolean } {
   const out = new Set([...(context.excludeRecipeIds ?? []), ...taken]);
   const options = { now: context.now, slotCalorieShare: slotCalorieShare(mealSplit(context.targets), slot) };
-  const usable = (ignoreBudget: boolean) => filterRecipes(context.recipes, context.profile, slot, { ...options, ignoreBudget }).filter((r) => !out.has(r.id));
+  const usable = (ignoreBudget: boolean) => filterRecipes(context.recipes, context.profile, slot, { ...options, ignoreBudget }).filter((r) => !out.has(r.id) && soyaFits(context, slot, r, soyaMains));
   const candidates = usable(false);
   if (candidates.length > 0) return { candidates, budgetRelaxed: false };
   const relaxed = usable(true);
@@ -313,8 +344,10 @@ function pickRecipeForSlot(
 /** The portions a fixed recipe may have: the one it already has, or any normal one. */
 function fixedOptions(context: DayContext, slot: MealType, recipe: PlannerRecipe): FittedPortion[] {
   const portion = context.fixedPortions?.[slot];
-  return portion === undefined ? portionOptions(recipe, context.foods) : [portionAt(recipe, portion, context.foods)];
+  return portion === undefined ? portionsFor(context, slot, recipe) : [portionAt(recipe, portion, context.foods)];
 }
+
+const soyaMainsOf = (picks: Pick[]) => picks.filter((p) => isMain(p.item.slot) && hasSoya(p.recipe)).length;
 
 function buildAttempt(context: DayContext, rng: Rng): Attempt {
   const split = mealSplit(context.targets);
@@ -332,7 +365,7 @@ function buildAttempt(context: DayContext, rng: Rng): Attempt {
     if (treat.has(slot) || !fixed) continue;
     const slotKcal = split[slot].calories;
     const kept = context.fixedPortions?.[slot];
-    const fitted = kept === undefined ? fitPortion(fixed, slotKcal, context.foods) : portionAt(fixed, kept, context.foods);
+    const fitted = kept === undefined ? fitTo(context, slot, fixed, slotKcal) : portionAt(fixed, kept, context.foods);
     picks.push({ item: toItem(fixed, slot, fitted), recipe: fixed, slotKcal, locked: true });
     proteinSourcesToday.push(mainProteinSource(fixed, context.foods));
     reasons.push(`${slot}: ${fixed.name} (fixed for this slot)`);
@@ -340,7 +373,7 @@ function buildAttempt(context: DayContext, rng: Rng): Attempt {
 
   for (const slot of SLOTS) {
     if (treat.has(slot) || context.forced?.[slot]) continue;
-    const { candidates, budgetRelaxed: relaxed } = slotCandidates(context, slot, picks.map((p) => p.recipe.id));
+    const { candidates, budgetRelaxed: relaxed } = slotCandidates(context, slot, picks.map((p) => p.recipe.id), soyaMainsOf(picks));
     if (relaxed) {
       budgetRelaxed = true;
       reasons.push(`${slot}: nothing fitted the budget, so the budget rule was relaxed`);
@@ -353,7 +386,7 @@ function buildAttempt(context: DayContext, rng: Rng): Attempt {
 
     const recipe = pickRecipeForSlot(context, slot, candidates, proteinSourcesToday, rng, reasons);
     const slotKcal = split[slot].calories;
-    picks.push({ item: toItem(recipe, slot, fitPortion(recipe, slotKcal, context.foods)), recipe, slotKcal, locked: false });
+    picks.push({ item: toItem(recipe, slot, fitTo(context, slot, recipe, slotKcal)), recipe, slotKcal, locked: false });
     proteinSourcesToday.push(mainProteinSource(recipe, context.foods));
   }
 
@@ -375,11 +408,12 @@ function swapLowestProteinMeal(context: DayContext, attempt: Attempt): void {
     (i) => i.kcal,
   );
   const inDay = new Set(attempt.picks.map((p) => p.recipe.id));
+  const soyaMains = soyaMainsOf(attempt.picks.filter((p) => p !== lowest));
 
   let best: { recipe: PlannerRecipe; fitted: FittedPortion } | null = null;
   for (const recipe of attempt.candidatesBySlot[slot] ?? []) {
-    if (inDay.has(recipe.id)) continue;
-    const fitted = fitPortion(recipe, lowest.slotKcal, context.foods);
+    if (inDay.has(recipe.id) || !soyaFits(context, slot, recipe, soyaMains)) continue;
+    const fitted = fitTo(context, slot, recipe, lowest.slotKcal);
     if (fitted.protein <= lowest.item.protein) continue; // must have more protein
     if (otherKcal + fitted.kcal > kcalCeiling(context)) continue; // must not push calories too high
     if (best === null || fitted.protein > best.fitted.protein) best = { recipe, fitted };
@@ -408,7 +442,8 @@ const toSideItem = (side: ProteinSide): PlannedMealItem => ({ slot: 'snack', kin
 
 /** Step B of the protein fix: add simple protein sides that fit the diet, until protein is enough. */
 function addProteinSides(context: DayContext, attempt: Attempt): void {
-  const sides = (context.sides ?? []).filter((side) => sideFits(side, context.profile));
+  const snack = attempt.picks.find((p) => p.item.slot === 'snack')?.recipe;
+  const sides = (context.sides ?? []).filter((side) => sideFits(side, context.profile) && !(snack && sideClashes(context, side, snack)));
   while (attempt.sides.length < MAX_SIDES) {
     const items = [...attempt.picks.map((p) => p.item), ...attempt.sides];
     const totals = totalsOf(items);
@@ -425,6 +460,21 @@ function addProteinSides(context: DayContext, attempt: Attempt): void {
 }
 
 /**
+ * The slot lists for each way to spread soya over the main meals, for example only at lunch. A main meal that is not
+ * chosen loses its soya dishes. This keeps the protein ceiling low enough to be useful.
+ */
+function soyaCases(slots: Partial<Record<MealType, SearchItem[]>>, max: number): SearchItem[][][] {
+  const used = SLOTS.filter((slot) => slots[slot]);
+  const mains = used.filter(isMain);
+  const subsets = mains.reduce<MealType[][]>((sets, slot) => [...sets, ...sets.map((set) => [...set, slot])], [[]]);
+  const size = Math.min(max, mains.length);
+  return subsets
+    .filter((set) => set.length === size)
+    .map((set) => used.map((slot) => slots[slot]!.filter((item) => !item.soya || !isMain(slot) || set.includes(slot))))
+    .filter((lists) => lists.every((list) => list.length > 0));
+}
+
+/**
  * Looks at every allowed recipe in every normal portion, with and without protein sides, and returns the best-scored day
  * that meets calories, fat, budget and protein. If no day has enough protein, the day it returns has within 1% of the
  * most protein that the allowed recipes can give.
@@ -435,11 +485,12 @@ function searchBestDay(context: DayContext, rng: Rng): Attempt | null {
   const treat = new Set(context.treatSlots ?? []);
   const fixedIds = Object.values(context.forced ?? {}).map((r) => r.id);
   const slots: Partial<Record<MealType, SearchItem[]>> = {};
+  const soyaBefore = fixedSoyaMains(context);
   let budgetRelaxed = false;
   for (const slot of SLOTS) {
     if (treat.has(slot)) continue;
     const fixed = context.forced?.[slot];
-    const found = fixed ? { candidates: [fixed], budgetRelaxed: false } : slotCandidates(context, slot, fixedIds);
+    const found = fixed ? { candidates: [fixed], budgetRelaxed: false } : slotCandidates(context, slot, fixedIds, isMain(slot) ? soyaBefore : 0);
     if (found.candidates.length === 0) return null;
     budgetRelaxed ||= found.budgetRelaxed;
     // The same protein source twice today depends on the other meals, so the search counts it, not the score.
@@ -448,10 +499,11 @@ function searchBestDay(context: DayContext, rng: Rng): Attempt | null {
       const saved = context.saveRecipeIds?.includes(recipe.id) ? SEARCH_SAVE_POINTS : 0;
       const points = scoreRecipe(recipe, scoreContext).score + saved + rng() * SEARCH_RANDOM_POINTS;
       const source = mainProteinSource(recipe, context.foods);
-      return (fixed ? fixedOptions(context, slot, recipe) : portionOptions(recipe, context.foods)).map((fitted) => ({
+      return (fixed ? fixedOptions(context, slot, recipe) : portionsFor(context, slot, recipe)).map((fitted) => ({
         recipe,
         fitted,
         source,
+        soya: hasSoya(recipe),
         points: points - SEARCH_PORTION_POINTS * Math.abs(Math.log(Math.max(1, fitted.kcal) / Math.max(1, split[slot].calories))),
       }));
     });
@@ -467,13 +519,15 @@ function searchBestDay(context: DayContext, rng: Rng): Attempt | null {
     maxCostInr: budgetRelaxed ? Infinity : dayBudget(context),
   };
   const sides = (context.sides ?? []).filter((side) => sideFits(side, context.profile));
-  const mayPass = proteinCeiling(Object.values(slots), sides.map(sidePortion), MAX_SIDES, limits) >= proteinGoal(context) - 0.01;
+  const mayPass = Math.max(...soyaCases(slots, maxSoyaMains(context)).map((lists) => proteinCeiling(lists, sides.map(sidePortion), MAX_SIDES, limits))) >= proteinGoal(context) - 0.01;
   if (!mayPass && context.onlyIfPassing) return null;
   const search = createDaySearch(slots, sides, sidePortion, {
     sameSourcePoints: SCORE_WEIGHTS.sameProteinSourceToday,
     sidePoints: SEARCH_SIDE_POINTS,
     maxSides: MAX_SIDES,
     extraProteinPoints: SEARCH_EXTRA_PROTEIN_POINTS,
+    maxSoyaMains: maxSoyaMains(context),
+    sideClashes: (side, snack) => sideClashes(context, side, snack.recipe),
   });
   let found = mayPass ? search.find({ ...limits, minProtein: proteinGoal(context) }) : null;
   if (!found && !context.onlyIfPassing) {

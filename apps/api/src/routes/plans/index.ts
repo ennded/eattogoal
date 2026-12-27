@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 import {
+  PROTEIN_SHORT_WARNING,
   WEEK_DAYS,
   approvePlanRequestSchema,
   buildWeek,
@@ -17,6 +18,7 @@ import {
   type GroceryPreviewResponse,
   type MealRef,
   type PlanContext,
+  type WeekDay,
 } from '@eat2goal/shared';
 import { MealHistoryModel } from '../../models/MealHistory.js';
 import { MealPlanModel, type MealPlanDocument } from '../../models/MealPlan.js';
@@ -25,6 +27,7 @@ import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { loadGroceryList, planGrocery } from '../../services/grocery/groceryList.js';
+import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
 import { approvedOn, assertNotReplaced, groceryOrderOf, replacedPlanIds, sharesDaysWith } from '../../services/planner/activePlans.js';
 import { addDays, dayText, daysBetween, indiaToday, parseDay } from '../../services/planner/planDates.js';
 import { loadEligibleProfile, loadPlannerContext, notEligibleError } from '../../services/planner/plannerContext.js';
@@ -35,6 +38,8 @@ import { toDayDocument, toPlanDto, toWeekDays } from './planMapping.js';
 const MAX_DAYS_AHEAD = 7;
 /** "Make a cheaper plan" builds up to this many weeks and keeps the cheapest. */
 const CHEAPER_TRIES = 3;
+/** For a user with an allergy, a week that misses its targets is built again up to this many times in total. */
+const SAFE_TRIES = 3;
 
 export interface PlansRouterOptions {
   jwtSecret: string;
@@ -43,6 +48,8 @@ export interface PlansRouterOptions {
 }
 
 type PlanDoc = HydratedDocument<MealPlanDocument>;
+
+const planBody = async (userId: string, plan: PlanDoc) => toPlanDto(plan, await loadAllergyNotes(userId, [plan]));
 
 /** The user id is always part of the query, so another user's plan looks the same as no plan. */
 async function findOwnPlan(userId: string, planId: string): Promise<PlanDoc> {
@@ -171,6 +178,21 @@ async function findCurrentPlan(userId: string, today: Date): Promise<CurrentPlan
   return { plan, pendingDraft };
 }
 
+/**
+ * The day has all its meals and meets its targets, or is "a bit short" on protein inside the agreed limits. Only being
+ * over the budget does not make a day unusable: the user is told about it.
+ */
+const isUsable = (day: WeekDay) =>
+  !day.warnings.some((text) => text.startsWith('We could not find a')) &&
+  (day.checkPassed || day.warnings.includes(PROTEIN_SHORT_WARNING) || day.failedRules.every((rule) => rule === 'budget'));
+
+const noSafePlan = () =>
+  new ApiError(
+    409,
+    'NO_SAFE_PLAN',
+    'The dishes that are safe for your allergies cannot reach your daily targets for a whole week yet. We never relax an allergy rule. You can change your calories or budget and try again, or ask a dietitian for help.',
+  );
+
 const failingDays = (days: { checkPassed: boolean }[]) => days.filter((day) => !day.checkPassed).length;
 
 /**
@@ -229,9 +251,15 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
         );
         return { seed, week };
       };
-      const { seed, week } = body.cheaper ? buildCheaperWeek(current?.pendingDraft ?? current?.plan, build) : build();
+      const makeWeek = () => (body.cheaper ? buildCheaperWeek(current?.pendingDraft ?? current?.plan, build) : build());
+      let { seed, week } = makeWeek();
       if (!week.days.some((day) => day.meals.some((meal) => meal.kind === 'recipe'))) {
         throw new ApiError(409, 'NO_RECIPES', 'We could not find recipes that fit your diet, allergies and dislikes.');
+      }
+      // With an allergy there are fewer dishes. A message is better than a week with missing meals or missed targets.
+      if (context.profile.allergens.length > 0) {
+        for (let tries = 1; tries < SAFE_TRIES && !week.days.every(isUsable); tries++) ({ seed, week } = makeWeek());
+        if (!week.days.every(isUsable)) throw noSafePlan();
       }
 
       const plan = await MealPlanModel.create({
@@ -252,7 +280,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       });
       // Only one draft for the same days: older ones go once the new one is saved. `$lt`: of two at once, the last stays.
       await MealPlanModel.deleteMany({ userId, status: 'draft', _id: { $lt: plan._id }, weekStart: sharesDaysWith(weekStart) });
-      res.status(201).json(toPlanDto(plan));
+      res.status(201).json(await planBody(userId, plan));
     } catch (err) {
       next(err);
     }
@@ -267,9 +295,10 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       if (!current) throw new ApiError(404, 'NO_PLAN', 'You have no plan yet');
       const { plan, pendingDraft } = current;
       const groceryOrder = plan.status === 'approved' ? await groceryOrderOf(userId, plan._id) : undefined;
+      const notes = await loadAllergyNotes(userId, pendingDraft ? [plan, pendingDraft] : [plan]);
       const body: CurrentPlanResponse = {
-        ...toPlanDto(plan),
-        ...(pendingDraft ? { pendingDraft: toPlanDto(pendingDraft) } : {}),
+        ...toPlanDto(plan, notes),
+        ...(pendingDraft ? { pendingDraft: toPlanDto(pendingDraft, notes) } : {}),
         ...(groceryOrder ? { groceryOrder } : {}),
       };
       res.json(body);
@@ -343,11 +372,21 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       assertUpToDate(plan, context, ref);
 
       const swappedAwayIds = plan.swappedAway.map((s) => s.recipeId.toString());
-      const result = swapMeal(toWeekDays(plan), context, ref, swappedAwayIds);
+      const weekDays = toWeekDays(plan);
+      const noAlternative = () => new ApiError(409, 'NO_ALTERNATIVE', 'We could not find another recipe for this meal.');
+      const result = swapMeal(weekDays, context, ref, swappedAwayIds);
       if (!result.ok) {
         if (result.reason === 'no_meal') throw new ApiError(404, 'MEAL_NOT_FOUND', 'There is no meal on this day and slot');
         if (result.reason === 'treat') throw new ApiError(400, 'TREAT_MEAL', 'A treat meal cannot be swapped');
-        throw new ApiError(409, 'NO_ALTERNATIVE', 'We could not find another recipe for this meal.');
+        throw noAlternative();
+      }
+
+      // With an allergy, a swap may not turn a good day into one that misses its targets. A meal that is not safe any more
+      // may always be swapped.
+      const before = weekDays.find((d) => d.date === ref.date)!;
+      const after = result.days.find((d) => d.date === ref.date)!;
+      if (context.profile.allergens.length > 0 && isUsable(before) && !isUsable(after) && findOutdatedMeals(weekDays, context).length === 0) {
+        throw noAlternative();
       }
 
       const { warnings, ...numbers } = result.summary;
@@ -360,7 +399,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
         recipeId: new mongoose.Types.ObjectId(result.replacedRecipeId),
       });
       await savePlan(plan);
-      res.json(toPlanDto(plan));
+      res.json(await planBody(userId, plan));
     } catch (err) {
       next(err);
     }
@@ -391,7 +430,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       }
       // After the status, and also on a second call: if this failed the first time, a retry completes it.
       await writeHistory(plan);
-      res.json(toPlanDto(plan));
+      res.json(await planBody(userId, plan));
     } catch (err) {
       next(err);
     }

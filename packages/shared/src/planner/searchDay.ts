@@ -8,6 +8,8 @@ export interface SearchItem {
   /** Higher is better: the dish score, minus points when the portion is far from the slot's calories. */
   points: number;
   source: ProteinSource;
+  /** The dish has soya or tofu. */
+  soya?: boolean;
 }
 
 export interface DayLimits {
@@ -28,6 +30,10 @@ export interface SearchOptions {
   maxSides: number;
   /** Points (below 0) for each gram of protein above `minProtein`, so high-protein dishes are kept for the days that need them. */
   extraProteinPoints: number;
+  /** Most main meals (breakfast, lunch, dinner) with soya or tofu. Left out: no limit. */
+  maxSoyaMains?: number;
+  /** True when this side may not be eaten with this snack. Sides are part of the snack. */
+  sideClashes?: (side: ProteinSide, snack: SearchItem) => boolean;
 }
 
 export interface SearchResult {
@@ -50,7 +56,10 @@ interface Combo {
   protein: number;
   fat: number;
   cost: number;
+  /** The dish points, plus the points for all protein of the combo. Protein counts per gram, so this can be added up per half. */
   points: number;
+  /** Main meals with soya. */
+  soyaMains: number;
 }
 
 /** Combos with nearly the same calories. Sorting takes most of the time, so the second order is only made when it is needed. */
@@ -91,12 +100,14 @@ const itemsOf = (combo: Combo) => [combo.first, combo.second].filter((x) => x !=
 const NOTHING = { kcal: 0, protein: 0, fat: 0, costInr: 0 };
 
 /** Every pair from two slots. undefined (a treat meal) counts as nothing. There are many pairs, so this stays plain and fast. */
-function pairUp(first: SearchItem[] | undefined, second: SearchItem[] | undefined): Combo[] {
+function pairUp(first: SearchItem[] | undefined, second: SearchItem[] | undefined, secondIsMain: boolean, maxSoyaMains: number, proteinPoints: number): Combo[] {
   const combos: Combo[] = [];
   for (const a of first ?? [null]) {
     const x = a?.fitted ?? NOTHING;
     for (const b of second ?? [null]) {
       if (a && b && a.recipe.id === b.recipe.id) continue;
+      const soyaMains = (a?.soya ? 1 : 0) + (secondIsMain && b?.soya ? 1 : 0);
+      if (soyaMains > maxSoyaMains) continue;
       const y = b?.fitted ?? NOTHING;
       combos.push({
         first: a,
@@ -105,7 +116,8 @@ function pairUp(first: SearchItem[] | undefined, second: SearchItem[] | undefine
         protein: x.protein + y.protein,
         fat: x.fat + y.fat,
         cost: x.costInr + y.costInr,
-        points: (a?.points ?? 0) + (b?.points ?? 0),
+        points: (a?.points ?? 0) + (b?.points ?? 0) + (x.protein + y.protein) * proteinPoints,
+        soyaMains,
       });
     }
   }
@@ -154,23 +166,30 @@ export function createDaySearch(
 ): DaySearch {
   const morePoints = (a: Combo, b: Combo) => b.points - a.points;
   const moreProtein = (a: Combo, b: Combo) => b.protein - a.protein;
+  const maxSoyaMains = options.maxSoyaMains ?? Infinity;
 
   let sideSets: ProteinSide[][] = [[]];
   for (const side of sides) sideSets = [...sideSets, ...sideSets.filter((set) => set.length < options.maxSides).map((set) => [...set, side])];
   const extras = sideSets.map((set) => {
     const numbers = set.map(sideNumbers);
     const sum = (pick: (f: FittedPortion) => number) => numbers.reduce((total, f) => total + pick(f), 0);
-    return { sides: set, points: set.length * options.sidePoints, kcal: sum((f) => f.kcal), protein: sum((f) => f.protein), fat: sum((f) => f.fat), cost: sum((f) => f.costInr) };
+    const protein = sum((f) => f.protein);
+    return { sides: set, points: set.length * options.sidePoints + protein * options.extraProteinPoints, kcal: sum((f) => f.kcal), protein, fat: sum((f) => f.fat), cost: sum((f) => f.costInr) };
   });
   type Extra = (typeof extras)[number];
+  /** The side sets that may be eaten with the snack of this combo (always the second dish of the light half). */
+  const extrasFor = ({ second: snack }: Combo) => {
+    const { sideClashes } = options;
+    return snack && sideClashes ? extras.filter((extra) => !extra.sides.some((side) => sideClashes(side, snack))) : extras;
+  };
   const sideProtein = Math.max(...extras.map((extra) => extra.protein));
 
-  const light = pairUp(slots.breakfast, slots.snack).sort(moreProtein);
+  const light = pairUp(slots.breakfast, slots.snack, false, maxSoyaMains, options.extraProteinPoints).sort(moreProtein);
   const buckets = new Map<number, Bucket>();
   // The most points and the most protein the lunch and dinner half can add.
   let mainPoints = -Infinity;
   let mainProtein = -Infinity;
-  for (const combo of pairUp(slots.lunch, slots.dinner)) {
+  for (const combo of pairUp(slots.lunch, slots.dinner, true, maxSoyaMains, options.extraProteinPoints)) {
     const key = bucketOf(combo.kcal);
     const bucket = buckets.get(key);
     if (bucket) bucket.byProtein.push(combo);
@@ -183,6 +202,7 @@ export function createDaySearch(
 
   const fits = (a: Combo, extra: Extra, b: Combo, limits: Omit<DayLimits, 'minProtein'>) => {
     const kcal = a.kcal + extra.kcal + b.kcal;
+    if (a.soyaMains + b.soyaMains > maxSoyaMains) return false;
     if (kcal < limits.minKcal || kcal > limits.maxKcal || a.cost + extra.cost + b.cost > limits.maxCostInr) return false;
     const fatShare = ((a.fat + extra.fat + b.fat) * 9) / kcal;
     if (fatShare < limits.minFatShare || fatShare > limits.maxFatShare) return false;
@@ -203,7 +223,7 @@ export function createDaySearch(
       let most: number | null = null;
       for (const a of light) {
         if (most !== null && a.protein + sideProtein + mainProtein <= most) break; // nothing after this has more
-        for (const extra of extras) {
+        for (const extra of extrasFor(a)) {
           const protein = a.protein + extra.protein;
           if (most !== null && protein + mainProtein <= most) continue;
           for (const bucket of reachable(a.kcal + extra.kcal, limits)) {
@@ -221,7 +241,7 @@ export function createDaySearch(
       const needed = limits.minProtein - EPSILON;
       for (const a of light.filter((combo) => combo.protein + sideProtein + mainProtein >= needed).sort(morePoints)) {
         if (best && a.points + mainPoints <= best.points) break; // nothing after this is better
-        for (const extra of extras) {
+        for (const extra of extrasFor(a)) {
           const proteinLeft = needed - a.protein - extra.protein;
           const halfPoints = a.points + extra.points;
           if (mainProtein < proteinLeft || (best && halfPoints + mainPoints <= best.points)) continue;
@@ -239,8 +259,7 @@ export function createDaySearch(
                 break; // the rest of this group is not better
               }
               if (b.protein < proteinLeft || !fits(a, extra, b, limits)) continue;
-              const total =
-                points + sameSourcePairs([...itemsOf(a), ...itemsOf(b)]) * options.sameSourcePoints + (b.protein - proteinLeft) * options.extraProteinPoints;
+              const total = points + sameSourcePairs([...itemsOf(a), ...itemsOf(b)]) * options.sameSourcePoints;
               if (!best || total > best.points) best = { points: total, light: a, extra, main: b };
             }
           }

@@ -18,7 +18,7 @@ import { FoodModel } from './models/Food.js';
 import { PortionMeasureModel } from './models/PortionMeasure.js';
 import { GroceryItemModel } from './models/GroceryItem.js';
 import { RecipeModel } from './models/Recipe.js';
-import { computeCostPerServing } from './routes/admin/recipeComputation.js';
+import { computeCostPerServing, toFoodSource } from './routes/admin/recipeComputation.js';
 
 const SAMPLE_SOURCE = 'Sample data';
 const SAMPLE_TAG = 'sample';
@@ -46,6 +46,9 @@ interface RawGroceryItem {
 
 interface RawRecipe {
   name?: string;
+  /** The name before a rename. A saved recipe with it is renamed, so its id (and every plan that uses it) stays. */
+  previousName?: string;
+  seasonings?: unknown;
   ingredients?: { foodName: string; rawGrams: number }[];
   mealTypes?: string[];
   regions?: string[];
@@ -75,6 +78,8 @@ export const APPROVE_RECIPES_PRODUCTION_ERROR =
 function summarizeIssues(error: ZodError): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
+
+const hasSource = (row: unknown) => typeof row === 'object' && row !== null && 'source' in row;
 
 function rowName(row: unknown): string | undefined {
   return typeof row === 'object' && row !== null && 'name' in row && typeof row.name === 'string'
@@ -113,7 +118,7 @@ export async function importSampleData(
     }
 
     // These file values are only starting values: a saved one (for example edited by an admin) is kept.
-    const { densityGPerMl, gramsPerPiece, gramsPerBunch, ...value } = { ...result.data, source: SAMPLE_SOURCE };
+    const { densityGPerMl, gramsPerPiece, gramsPerBunch, ...value } = { ...result.data, source: hasSource(row) ? result.data.source : SAMPLE_SOURCE };
     const doc = await FoodModel.findOneAndUpdate(
       { name: value.name },
       { $set: value },
@@ -243,6 +248,7 @@ export async function importSampleData(
         quantity: row.servingMeasure?.quantity,
       },
       status: recipeStatus,
+      seasonings: row.seasonings,
     };
 
     const result = recipeInputSchema.safeParse(candidate);
@@ -261,21 +267,18 @@ export async function importSampleData(
     });
     const foodsById: Record<string, FoodNutritionSource> = {};
     for (const doc of foodDocs) {
-      foodsById[doc._id.toString()] = {
-        name: doc.name,
-        per100g: doc.per100g,
-        dietType: doc.dietType,
-        jainSafe: doc.jainSafe,
-        allergens: doc.allergens,
-      };
+      foodsById[doc._id.toString()] = toFoodSource(doc);
     }
-    const nutrition = computeRecipeNutrition({ ingredients: result.data.ingredients }, foodsById);
+    const nutrition = computeRecipeNutrition({ ingredients: result.data.ingredients, seasonings: result.data.seasonings }, foodsById);
 
     // Steps and cooking time are written by the team in the admin API, not in the sample file, so an import
     // never sets them: a new recipe gets the empty defaults, an existing one keeps what was saved.
     const fields: Partial<typeof result.data> = { ...result.data };
     delete fields.steps;
     delete fields.cookMinutes;
+    if (row.previousName && !(await RecipeModel.exists({ name: result.data.name }))) {
+      await RecipeModel.updateOne({ name: row.previousName }, { $set: { name: result.data.name } });
+    }
     await RecipeModel.findOneAndUpdate(
       { name: result.data.name },
       {

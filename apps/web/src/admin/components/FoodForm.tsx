@@ -58,6 +58,7 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
   function submit(values: FoodInput) {
     onSubmit(values);
     // Clear it first: reset() alone keeps a field whose default is empty, so the next food would get this factor.
+    setValue('displayName', undefined);
     setValue('yieldFactor', undefined);
     setValue('gramsPerPiece', undefined);
     setValue('gramsPerBunch', undefined);
@@ -80,6 +81,15 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
             placeholder="e.g. Paneer"
           />
           {errors.name ? <span className="text-xs text-danger">{errors.name.message}</span> : null}
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm text-ink-soft">
+          Display name, shown to users (optional)
+          <input
+            {...register('displayName', { setValueAs: (value: unknown) => (typeof value === 'string' && value.trim() ? value : undefined) })}
+            className="rounded-lg border border-line px-3 py-2 text-ink"
+            placeholder="e.g. Palak (Spinach)"
+          />
         </label>
 
         <label className="flex flex-col gap-1 text-sm text-ink-soft">
@@ -199,6 +209,10 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
         <label className="flex items-center gap-2">
           <input type="checkbox" {...register('jainSafe')} />
           Jain safe
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" {...register('certifiedGlutenFree')} />
+          Oats: certified gluten-free
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" {...register('verified')} />

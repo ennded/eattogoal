@@ -3,6 +3,8 @@ import type { Allergen, DietType, FoodCategory } from '@eat2goal/shared';
 
 export interface FoodDocument {
   name: string;
+  /** What users see. Missing: `name`. */
+  displayName?: string;
   localNames: string[];
   category: FoodCategory;
   per100g: {
@@ -22,6 +24,8 @@ export interface FoodDocument {
   dietType: DietType;
   jainSafe: boolean;
   allergens: Allergen[];
+  /** Oats with a gluten-free certificate. Missing: oats count as gluten. */
+  certifiedGlutenFree?: boolean;
   source: string;
   verified: boolean;
 }
@@ -29,6 +33,7 @@ export interface FoodDocument {
 const foodSchema = new Schema<FoodDocument>(
   {
     name: { type: String, required: true, trim: true },
+    displayName: { type: String, trim: true },
     localNames: { type: [String], default: [] },
     category: { type: String, required: true },
     per100g: {
@@ -45,6 +50,7 @@ const foodSchema = new Schema<FoodDocument>(
     dietType: { type: String, required: true },
     jainSafe: { type: Boolean, default: false },
     allergens: { type: [String], default: [] },
+    certifiedGlutenFree: { type: Boolean },
     source: { type: String, required: true, default: 'ICMR-NIN IFCT 2017' },
     verified: { type: Boolean, default: false },
   },

@@ -199,6 +199,12 @@ const KNOWN_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
     message: 'We could not find recipes that fit your diet, allergies and dislikes.',
     fix: 'retry',
   },
+  NO_SAFE_PLAN: {
+    title: 'We need a little more to plan safely',
+    message:
+      'The dishes that are safe for your allergies cannot reach your daily targets for a whole week yet, and we never relax an allergy rule. You can change your calories or budget in Profile and try again, or ask a dietitian for help.',
+    fix: 'retry',
+  },
   NOT_FOUND: {
     title: 'We could not find this plan',
     message: 'It may have been replaced. Reload to see your current plan.',

@@ -8,6 +8,7 @@ import type { PlanProblem, SwapErrorKind } from '../../lib/planService';
 import { colors, fontFamily, fontSize, radius, sizes, spacing, text } from '../../theme/tokens';
 import { Button } from '../Button';
 import { PressableScale } from '../PressableScale';
+import { AllergyNote } from './AllergyNote';
 import { PlanNotice } from './PlanNotice';
 import { SLOTS } from './MealCard';
 
@@ -62,6 +63,7 @@ export function SwapSheet({ slot, meal, pending, problem, errorKind, onSwap, onR
             <View style={styles.mealBody}>
               <Text style={styles.mealName}>{meal.name}</Text>
               <Text style={text.small}>{meal.homeMeasure}</Text>
+              <AllergyNote leaveOut={meal.leaveOut} allergyAlert={meal.allergyAlert} dietAlert={meal.dietAlert} testID="swap-allergy" />
               <Text style={styles.numbers}>
                 {`${formatNumber(meal.kcal)} kcal  `}
                 <Text style={styles.protein}>{`${formatNumber(meal.protein)} g protein`}</Text>

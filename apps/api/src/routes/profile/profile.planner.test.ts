@@ -95,6 +95,31 @@ describe('GET /profile: pinned meals and the "I avoid" list', () => {
   });
 });
 
+describe('PUT /profile/region', () => {
+  const put = (token: string, body: object) => request(buildTestApp()).put('/api/v1/profile/region').set('Authorization', `Bearer ${token}`).send(body);
+
+  it('changes only the region', async () => {
+    const { user, token } = await seedUserWithProfile({ allergens: ['peanut'], dietType: 'jain' });
+    const before = (await ProfileModel.findOne({ userId: user._id }).lean())!;
+    const response = await put(token, { region: 'south_indian' });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ region: 'south_indian', allergens: ['peanut'], dietType: 'jain' });
+    const { region, updatedAt, ...after } = (await ProfileModel.findOne({ userId: user._id }).lean())! as unknown as Record<string, unknown>;
+    void updatedAt;
+    expect(region).toBe('south_indian');
+    expect(before).toMatchObject(after);
+  });
+
+  it('takes only the three regions, needs a login and a profile', async () => {
+    const { user, token } = await seedUserWithProfile();
+    for (const region of ['pan_indian', 'bengali', 'mars', undefined]) expect((await put(token, { region })).status).toBe(400);
+    expect((await ProfileModel.findOne({ userId: user._id }))?.region).toBe('pan_indian'); // an older choice is kept
+    expect((await request(buildTestApp()).put('/api/v1/profile/region').send({ region: 'north_indian' })).status).toBe(401);
+    await ProfileModel.deleteMany({});
+    expect((await put(token, { region: 'north_indian' })).status).toBe(404);
+  });
+});
+
 describe('About you saves keep the planner lists', () => {
   const saves: Array<[string, Record<string, unknown>]> = [
     ['body', { age: 31, sex: 'female', heightCm: 162, weightKg: 61 }],

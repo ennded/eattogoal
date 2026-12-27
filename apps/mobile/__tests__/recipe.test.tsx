@@ -68,6 +68,8 @@ const rajma: RecipeDetailResponse = {
     { foodId: ONION, name: 'Onion', rawGrams: 20 },
     { foodId: SALT, name: 'Salt', rawGrams: 1.5 },
   ],
+  allergens: ['milk'],
+  mayContain: ['gluten', 'mustard'],
   nutrition: { kcal: 407, protein: 16, carbs: 61, fat: 8, fibre: 9 },
 };
 
@@ -129,13 +131,63 @@ describe('Recipe: opened from Plan', () => {
   it('ingredient amounts are raw grams for 1.5 servings, with the Grocery kg rule', async () => {
     setApi();
     await openLunchRecipe();
-    expect(await screen.findByText('Raw weight, before cooking or peeling.')).toBeTruthy();
+    expect(await screen.findByText('Raw weight, before cooking or peeling. Masala and salt are not listed.')).toBeTruthy();
     const amounts = [0, 1, 2, 3].map((n) => within(screen.getByTestId(`ingredient-${n}`)));
     expect(amounts[0]!.getByText('Rajma')).toBeTruthy();
     expect(amounts[0]!.getByText('80 g raw')).toBeTruthy(); // 53 g x 1.5 = 79.5
     expect(amounts[1]!.getByText('1.2 kg raw')).toBeTruthy(); // 800 g x 1.5 = 1,200 g
     expect(amounts[2]!.getByText('30 g raw')).toBeTruthy();
     expect(amounts[3]!.getByText('2.3 g raw')).toBeTruthy(); // a pinch is not "0 g"
+  });
+
+  it('2 people doubles only the ingredients: the numbers stay per person', async () => {
+    setApi();
+    await openLunchRecipe();
+    expect(await screen.findByText('Ingredients for 1 person')).toBeTruthy();
+    expect(screen.getByText('Per person')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('people-2'));
+    expect(screen.getByText('Ingredients for 2 people')).toBeTruthy();
+    expect(within(screen.getByTestId('ingredient-0')).getByText('159 g raw')).toBeTruthy(); // 53 g x 1.5 x 2
+    expect(within(screen.getByTestId('ingredient-1')).getByText('2.4 kg raw')).toBeTruthy();
+    expect(screen.getByTestId('recipe-kcal')).toHaveTextContent('610kcal');
+    await fireEvent.press(screen.getByTestId('people-1'));
+    expect(within(screen.getByTestId('ingredient-0')).getByText('80 g raw')).toBeTruthy();
+  });
+
+  it('shows the allergens, also those from masala, and nothing when there are none', async () => {
+    const api = setApi();
+    await openLunchRecipe();
+    expect(await screen.findByText('Contains: Milk')).toBeTruthy();
+    expect(screen.getByText('May contain, from masala: Gluten, Mustard')).toBeTruthy();
+    api.answers.recipe = ok({ ...rajma, id: RICE, allergens: [], mayContain: [] });
+    await renderRouter(routes, { initialUrl: `/recipe/${RICE}` });
+    expect(await screen.findByText('Per person')).toBeTruthy();
+    expect(screen.queryByTestId('recipe-allergens')).toBeNull();
+  });
+
+  it('an allergy: says what to leave out at the top and at the steps', async () => {
+    setApi({ recipe: ok({ ...rajma, leaveOut: ['hing'], mayContain: [], steps: ['Heat oil, add cumin.'] }) });
+    await openLunchRecipe();
+    expect(await screen.findByText('Make this without hing')).toBeTruthy();
+    expect(screen.getByText('We changed the steps for your allergy. Make this without hing.')).toBeTruthy();
+    expect(screen.getByTestId('step-1')).toHaveTextContent('1Heat oil, add cumin.');
+  });
+
+  it('a dish that does not fit the diet says so', async () => {
+    setApi({ recipe: ok({ ...rajma, dietAlert: 'jain' }) });
+    await openLunchRecipe();
+    expect(await screen.findByText('Does not fit your Jain diet. Swap it or make a new plan.')).toBeTruthy();
+  });
+
+  it('an unsafe dish has a clear warning, and a normal dish has no note', async () => {
+    const api = setApi({ recipe: ok({ ...rajma, allergyAlert: ['gluten'] }) });
+    await openLunchRecipe();
+    expect(await screen.findByText(/Not safe for your allergy \(gluten\)/)).toBeTruthy();
+    api.answers.recipe = ok({ ...rajma, id: RICE });
+    await renderRouter(routes, { initialUrl: `/recipe/${RICE}` });
+    expect(await screen.findByText('Per person')).toBeTruthy();
+    expect(screen.queryByTestId('recipe-leave-out')).toBeNull();
+    expect(screen.queryByTestId('steps-changed')).toBeNull();
   });
 
   it('Back returns to the plan', async () => {

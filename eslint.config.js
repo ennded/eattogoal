@@ -9,6 +9,7 @@ export default [
     ignores: [
       '**/dist/**',
       '**/coverage/**',
+      'backups/**',
       '**/node_modules/**',
       '**/*.config.js',
       '**/Eat2Goal Mockups Complete/**',

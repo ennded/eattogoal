@@ -1,6 +1,7 @@
 [
   {
     "name": "Rice",
+    "displayName": "Chawal (Rice)",
     "category": "grain",
     "per100g": { "kcal": 365, "protein": 7.1, "carbs": 80, "fat": 0.7, "fibre": 1.3 },
     "yieldFactor": 2.8,
@@ -11,6 +12,7 @@
   },
   {
     "name": "Wheat Flour (Atta)",
+    "displayName": "Atta (Wheat Flour)",
     "category": "grain",
     "per100g": { "kcal": 341, "protein": 12, "carbs": 69, "fat": 1.7, "fibre": 11 },
     "dietType": "vegan",
@@ -19,6 +21,7 @@
   },
   {
     "name": "Toor Dal",
+    "displayName": "Toor Dal (Pigeon Peas)",
     "category": "pulse",
     "per100g": { "kcal": 343, "protein": 21.7, "carbs": 62.8, "fat": 1.5, "fibre": 15 },
     "yieldFactor": 2.85,
@@ -29,6 +32,7 @@
   },
   {
     "name": "Moong Dal",
+    "displayName": "Moong Dal (Split Green Gram)",
     "category": "pulse",
     "per100g": { "kcal": 347, "protein": 23.9, "carbs": 62.6, "fat": 1.2, "fibre": 16.3 },
     "yieldFactor": 3.3,
@@ -39,6 +43,7 @@
   },
   {
     "name": "Chickpeas (Chana)",
+    "displayName": "Chana (Chickpeas)",
     "category": "pulse",
     "per100g": { "kcal": 378, "protein": 20.5, "carbs": 63, "fat": 6, "fibre": 12.2 },
     "yieldFactor": 2.3,
@@ -49,6 +54,7 @@
   },
   {
     "name": "Paneer",
+    "displayName": "Paneer (Cottage Cheese)",
     "category": "dairy",
     "per100g": { "kcal": 265, "protein": 18, "carbs": 1.2, "fat": 20.8, "fibre": 0 },
     "dietType": "veg",
@@ -57,6 +63,7 @@
   },
   {
     "name": "Milk",
+    "displayName": "Doodh (Milk)",
     "category": "dairy",
     "per100g": { "kcal": 61, "protein": 3.2, "carbs": 4.8, "fat": 3.3, "fibre": 0 },
     "densityGPerMl": 1.03,
@@ -66,6 +73,7 @@
   },
   {
     "name": "Curd",
+    "displayName": "Dahi (Curd)",
     "localNames": ["Dahi"],
     "category": "dairy",
     "per100g": { "kcal": 60, "protein": 3.5, "carbs": 4.7, "fat": 3.3, "fibre": 0 },
@@ -76,6 +84,7 @@
   },
   {
     "name": "Ghee",
+    "displayName": "Ghee (Clarified Butter)",
     "category": "fat_oil",
     "per100g": { "kcal": 900, "protein": 0, "carbs": 0, "fat": 100, "fibre": 0 },
     "dietType": "veg",
@@ -84,16 +93,18 @@
   },
   {
     "name": "Mustard Oil",
+    "displayName": "Sarson Tel (Mustard Oil)",
     "localNames": ["Sarson Oil"],
     "category": "fat_oil",
     "per100g": { "kcal": 884, "protein": 0, "carbs": 0, "fat": 100, "fibre": 0 },
     "densityGPerMl": 0.91,
     "dietType": "vegan",
     "jainSafe": true,
-    "allergens": []
+    "allergens": ["mustard"]
   },
   {
     "name": "Potato",
+    "displayName": "Aloo (Potato)",
     "category": "vegetable",
     "per100g": { "kcal": 77, "protein": 2, "carbs": 17, "fat": 0.1, "fibre": 2.2 },
     "gramsPerPiece": 100,
@@ -103,6 +114,7 @@
   },
   {
     "name": "Onion",
+    "displayName": "Pyaz (Onion)",
     "category": "vegetable",
     "per100g": { "kcal": 40, "protein": 1.1, "carbs": 9.3, "fat": 0.1, "fibre": 1.7 },
     "gramsPerPiece": 100,
@@ -112,6 +124,7 @@
   },
   {
     "name": "Tomato",
+    "displayName": "Tamatar (Tomato)",
     "category": "vegetable",
     "per100g": { "kcal": 18, "protein": 0.9, "carbs": 3.9, "fat": 0.2, "fibre": 1.2 },
     "gramsPerPiece": 80,
@@ -121,6 +134,7 @@
   },
   {
     "name": "Spinach",
+    "displayName": "Palak (Spinach)",
     "category": "vegetable",
     "per100g": { "kcal": 23, "protein": 2.9, "carbs": 3.6, "fat": 0.4, "fibre": 2.2 },
     "gramsPerBunch": 250,
@@ -130,6 +144,7 @@
   },
   {
     "name": "Cauliflower",
+    "displayName": "Phool Gobi (Cauliflower)",
     "category": "vegetable",
     "per100g": { "kcal": 25, "protein": 1.9, "carbs": 5, "fat": 0.3, "fibre": 2 },
     "gramsPerPiece": 500,
@@ -139,6 +154,7 @@
   },
   {
     "name": "Banana",
+    "displayName": "Kela (Banana)",
     "category": "fruit",
     "per100g": { "kcal": 89, "protein": 1.1, "carbs": 23, "fat": 0.3, "fibre": 2.6 },
     "gramsPerPiece": 100,
@@ -148,6 +164,7 @@
   },
   {
     "name": "Egg",
+    "displayName": "Anda (Egg)",
     "localNames": ["Eggs"],
     "category": "egg",
     "per100g": { "kcal": 143, "protein": 13, "carbs": 1.1, "fat": 9.5, "fibre": 0 },
@@ -157,6 +174,7 @@
   },
   {
     "name": "Chicken Breast",
+    "displayName": "Chicken Breast",
     "category": "meat",
     "per100g": { "kcal": 120, "protein": 22.5, "carbs": 0, "fat": 2.6, "fibre": 0 },
     "yieldFactor": 0.73,
@@ -167,6 +185,7 @@
   },
   {
     "name": "Peanuts",
+    "displayName": "Moongphali (Peanuts)",
     "category": "nuts_seeds",
     "per100g": { "kcal": 567, "protein": 25.8, "carbs": 16.1, "fat": 49.2, "fibre": 8.5 },
     "dietType": "vegan",
@@ -175,10 +194,224 @@
   },
   {
     "name": "Sugar",
+    "displayName": "Cheeni (Sugar)",
     "category": "sweetener",
     "per100g": { "kcal": 387, "protein": 0, "carbs": 100, "fat": 0, "fibre": 0 },
     "dietType": "vegan",
     "jainSafe": true,
     "allergens": []
+  },
+  {
+    "name": "Soya Chunks",
+    "displayName": "Soya Chunks (Textured Soya)",
+    "localNames": ["Soya Badi"],
+    "category": "pulse",
+    "per100g": { "kcal": 327, "protein": 51.5, "carbs": 33.9, "fat": 1.22, "fibre": 17.5 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": ["soy"],
+    "source": "USDA FoodData Central, SR Legacy, FDC 174275: Soy flour, defatted (closest match)"
+  },
+  {
+    "name": "Tofu",
+    "displayName": "Tofu (Soya Paneer)",
+    "localNames": ["Soya Paneer"],
+    "category": "other",
+    "per100g": { "kcal": 144, "protein": 17.3, "carbs": 2.78, "fat": 8.72, "fibre": 2.3 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": ["soy"],
+    "source": "USDA FoodData Central, SR Legacy, FDC 172475: Tofu, raw, firm, prepared with calcium sulfate"
+  },
+  {
+    "name": "Low-Fat Curd",
+    "displayName": "Low-Fat Dahi (Low-Fat Curd)",
+    "localNames": ["Low Fat Dahi"],
+    "category": "dairy",
+    "per100g": { "kcal": 63, "protein": 5.25, "carbs": 7.04, "fat": 1.55, "fibre": 0 },
+    "verified": false,
+    "dietType": "veg",
+    "jainSafe": true,
+    "allergens": ["milk"],
+    "source": "USDA FoodData Central, SR Legacy, FDC 170886: Yogurt, plain, low fat (closest match)"
+  },
+  {
+    "name": "Besan (Gram Flour)",
+    "displayName": "Besan (Gram Flour)",
+    "localNames": ["Besan"],
+    "category": "pulse",
+    "per100g": { "kcal": 387, "protein": 22.4, "carbs": 57.8, "fat": 6.69, "fibre": 10.8 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 174288: Chickpea flour (besan)"
+  },
+  {
+    "name": "Oats",
+    "displayName": "Oats",
+    "category": "grain",
+    "per100g": { "kcal": 371, "protein": 13.7, "carbs": 68.2, "fat": 6.87, "fibre": 9.4 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": ["gluten"],
+    "source": "USDA FoodData Central, SR Legacy, FDC 172989: Cereals, QUAKER, Quick Oats, Dry"
+  },
+  {
+    "name": "Urad Dal",
+    "displayName": "Urad Dal (Black Gram)",
+    "category": "pulse",
+    "per100g": { "kcal": 341, "protein": 25.2, "carbs": 59, "fat": 1.64, "fibre": 18.3 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 174259: Mungo beans, mature seeds, raw (closest match: whole urad)"
+  },
+  {
+    "name": "Masoor Dal",
+    "displayName": "Masoor Dal (Red Lentils)",
+    "localNames": ["Red Lentils"],
+    "category": "pulse",
+    "per100g": { "kcal": 358, "protein": 23.9, "carbs": 63.1, "fat": 2.17, "fibre": 10.8 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 174284: Lentils, pink or red, raw"
+  },
+  {
+    "name": "Rajma",
+    "displayName": "Rajma (Kidney Beans)",
+    "localNames": ["Kidney Beans"],
+    "category": "pulse",
+    "per100g": { "kcal": 337, "protein": 22.5, "carbs": 61.3, "fat": 1.06, "fibre": 15.2 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 173744: Beans, kidney, red, mature seeds, raw"
+  },
+  {
+    "name": "Chawli",
+    "displayName": "Chawli (Black-Eyed Beans)",
+    "localNames": ["Lobia", "Black Eyed Beans"],
+    "category": "pulse",
+    "per100g": { "kcal": 336, "protein": 23.5, "carbs": 60, "fat": 1.26, "fibre": 10.6 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 173758: Cowpeas, common (blackeyes, crowder, southern), mature seeds, raw"
+  },
+  {
+    "name": "Rava",
+    "displayName": "Rava (Semolina)",
+    "localNames": ["Suji", "Sooji", "Semolina"],
+    "category": "grain",
+    "per100g": { "kcal": 360, "protein": 12.7, "carbs": 72.8, "fat": 1.05, "fibre": 3.9 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": ["gluten"],
+    "source": "USDA FoodData Central, SR Legacy, FDC 168933: Semolina, unenriched"
+  },
+  {
+    "name": "Capsicum",
+    "displayName": "Shimla Mirch (Capsicum)",
+    "localNames": ["Shimla Mirch"],
+    "category": "vegetable",
+    "per100g": { "kcal": 20, "protein": 0.86, "carbs": 4.64, "fat": 0.17, "fibre": 1.7 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 170427: Peppers, sweet, green, raw"
+  },
+  {
+    "name": "Cucumber",
+    "displayName": "Kakdi (Cucumber)",
+    "localNames": ["Kakdi", "Kheera"],
+    "category": "vegetable",
+    "per100g": { "kcal": 15, "protein": 0.65, "carbs": 3.63, "fat": 0.11, "fibre": 0.5 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 168409: Cucumber, with peel, raw"
+  },
+  {
+    "name": "Cabbage",
+    "displayName": "Patta Gobi (Cabbage)",
+    "localNames": ["Patta Gobi"],
+    "category": "vegetable",
+    "per100g": { "kcal": 25, "protein": 1.28, "carbs": 5.8, "fat": 0.1, "fibre": 2.5 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 169975: Cabbage, raw"
+  },
+  {
+    "name": "Green Beans",
+    "displayName": "Farasbi (Green Beans)",
+    "localNames": ["French Beans"],
+    "category": "vegetable",
+    "per100g": { "kcal": 31, "protein": 1.83, "carbs": 6.97, "fat": 0.22, "fibre": 2.7 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 169961: Beans, snap, green, raw"
+  },
+  {
+    "name": "Green Peas",
+    "displayName": "Matar (Green Peas)",
+    "localNames": ["Matar"],
+    "category": "vegetable",
+    "per100g": { "kcal": 81, "protein": 5.42, "carbs": 14.4, "fat": 0.4, "fibre": 5.7 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 170419: Peas, green, raw"
+  },
+  {
+    "name": "Jowar Flour",
+    "displayName": "Jowar Atta (Sorghum Flour)",
+    "localNames": ["Jowar Atta"],
+    "category": "grain",
+    "per100g": { "kcal": 359, "protein": 8.43, "carbs": 76.6, "fat": 3.34, "fibre": 6.6 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 168943: Sorghum flour, whole-grain"
+  },
+  {
+    "name": "Sunflower Oil",
+    "displayName": "Sunflower Oil",
+    "category": "fat_oil",
+    "per100g": { "kcal": 884, "protein": 0, "carbs": 0, "fat": 100, "fibre": 0 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 172338: Oil, sunflower, high oleic (70% and over)"
+  },
+  {
+    "name": "Coconut",
+    "displayName": "Nariyal (Fresh Coconut)",
+    "localNames": ["Nariyal"],
+    "category": "nuts_seeds",
+    "per100g": { "kcal": 354, "protein": 3.33, "carbs": 15.2, "fat": 33.5, "fibre": 9 },
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 170169: Nuts, coconut meat, raw"
   }
 ]
