@@ -3,8 +3,8 @@ import { rateLimit } from 'express-rate-limit';
 import { RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_MAX_REQUESTS_PER_USER, RATE_LIMIT_WINDOW_MS } from '../config/constants.js';
 import { REFRESH_COOKIE_NAME, verifyAccessToken, verifyRefreshToken } from '../routes/auth/jwtUtils.js';
 
-/** Logging in is always counted by IP address, also when the request carries a valid login. */
-const LOGIN_PATH = /^\/v1\/auth\/(otp|google)/i;
+/** Logging in, and the codes of delete account, are always counted by IP address, also when the request carries a valid login. */
+const LOGIN_PATH = /^\/v1\/(auth\/(otp|google)|account\/deletion\/.)/i;
 const REFRESH_PATH = /^\/v1\/auth\/refresh\/?$/i;
 
 function subjectOf(read: () => { sub?: unknown }): string | null {

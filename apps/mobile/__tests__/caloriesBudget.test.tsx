@@ -350,7 +350,12 @@ describe('Old plans', () => {
     const same = targetsBody.targets;
     expect(numbersChanged(plan, same, 3000)).toBe(false);
     expect(numbersChanged(plan, { ...same, calories: 2100 }, 3000)).toBe(true);
-    expect(numbersChanged(plan, { ...same, protein: 95 }, 3000)).toBe(true);
+    // A small change, as after a weigh-in, is no reason to ask for a new plan.
+    expect(numbersChanged(plan, { ...same, calories: 2099 }, 3000)).toBe(false);
+    expect(numbersChanged(plan, { ...same, calories: 2001 }, 3000)).toBe(false);
+    expect(numbersChanged(plan, { ...same, calories: 2000 }, 3000)).toBe(true);
+    expect(numbersChanged(plan, { ...same, protein: 95 }, 3000)).toBe(false);
+    expect(numbersChanged(plan, { ...same, protein: 100 }, 3000)).toBe(true);
     expect(numbersChanged(plan, same, 2900)).toBe(true);
     expect(numbersChanged(plan, undefined, undefined)).toBe(false);
     expect(numbersChanged(planBody(), { ...same, calories: 2100 }, 2900)).toBe(false);

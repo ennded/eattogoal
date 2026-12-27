@@ -2,12 +2,12 @@ import { Router, type Response } from 'express';
 import type { Request } from 'express';
 import type { Logger } from 'pino';
 import { otpSendRequestSchema, otpVerifyRequestSchema, googleAuthRequestSchema } from '@eat2goal/shared';
-import { OtpModel, OtpSendModel } from '../../models/Otp.js';
 import { UserModel } from '../../models/User.js';
 import { RefreshSessionModel } from '../../models/RefreshSession.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
-import type { SmsProvider } from '../../services/sms/SmsProvider.js';
+import { isAccountBlocked, type AccountDeletion } from '../../services/account/deleteAccount.js';
+import type { OtpService } from '../../services/otp/otpService.js';
 import type { GoogleVerifier } from '../../services/google/GoogleVerifier.js';
 import { parseBody } from '../admin/validateBody.js';
 import {
@@ -18,24 +18,16 @@ import {
   verifyRefreshToken,
   type RefreshPayload,
 } from './jwtUtils.js';
-import {
-  OTP_TTL_MS,
-  OTP_MAX_ATTEMPTS,
-  OTP_RESEND_COOLDOWN_MS,
-  generateOtp,
-  hashOtp,
-} from './otpUtils.js';
 import { isMobileClient, issueMobileRefreshToken, mobileRefreshBodySchema } from './mobileSession.js';
 
 export interface AuthRouterOptions {
   jwtSecret: string;
   jwtRefreshSecret: string;
-  otpSecret: string;
-  smsProvider: SmsProvider;
+  otp: OtpService;
+  deletion: AccountDeletion;
   googleVerifier: GoogleVerifier;
   isProduction: boolean;
   logger?: Logger;
-  nodeEnv?: 'development' | 'test' | 'production';
 }
 
 function cookieOptions(isProduction: boolean) {
@@ -58,36 +50,9 @@ function toUserDto(user: { _id: { toString(): string }; phone?: string; googleId
   };
 }
 
-/**
- * Takes the one send allowed per phone in 60 seconds. Returns 0 when it was free, or how long to wait (ms).
- * One database step, so two requests at once cannot both send. It does not depend on the code itself, which is
- * deleted after too many wrong tries.
- */
-async function reserveOtpSend(phone: string): Promise<number> {
-  const now = Date.now();
-  const nextAllowedAt = new Date(now + OTP_RESEND_COOLDOWN_MS);
-  try {
-    await OtpSendModel.updateOne(
-      { _id: phone, nextAllowedAt: { $lte: new Date(now) } },
-      { $set: { nextAllowedAt } },
-      { upsert: true },
-    );
-    return 0;
-  } catch (err) {
-    // Duplicate _id: a row for this phone exists and its time is not over.
-    if ((err as { code?: number }).code !== 11000) throw err;
-    const row = await OtpSendModel.findById(phone).lean();
-    return Math.max(1, (row?.nextAllowedAt.getTime() ?? now) - now);
-  }
-}
-
-async function releaseOtpSend(phone: string): Promise<void> {
-  await OtpSendModel.deleteOne({ _id: phone });
-}
-
 export function createAuthRouter(opts: AuthRouterOptions): Router {
   const router = Router();
-  const { jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction, logger, nodeEnv } = opts;
+  const { jwtSecret, jwtRefreshSecret, otp, deletion, googleVerifier, isProduction, logger } = opts;
 
   type SessionUser = Parameters<typeof toUserDto>[0] & { role: string; tokenVersion: number };
 
@@ -125,36 +90,7 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
     try {
       const { phone } = parseBody(otpSendRequestSchema, req.body);
 
-      const waitMs = await reserveOtpSend(phone);
-      if (waitMs > 0) {
-        const retryAfterSeconds = Math.ceil(waitMs / 1000);
-        throw new ApiError(
-          429,
-          'TOO_MANY_REQUESTS',
-          `Please wait ${retryAfterSeconds} seconds before asking for a new code`,
-          { retryAfterSeconds },
-        );
-      }
-      await OtpModel.deleteMany({ phone });
-
-      const otp = generateOtp();
-      const codeHash = hashOtp(otp, otpSecret);
-      const expiresAt = new Date(Date.now() + OTP_TTL_MS);
-
-      try {
-        await OtpModel.create({ phone, codeHash, attempts: 0, expiresAt, createdAt: new Date() });
-        await smsProvider.send(phone, `Your Eat2Goal OTP is ${otp}. Valid for 5 minutes.`);
-      } catch (err) {
-        // Nothing reached the user, so they may try again at once.
-        await releaseOtpSend(phone);
-        throw err;
-      }
-
-      // DEV ONLY: a provider that only prints the code (no real SMS) may also hand it back,
-      // and only when NODE_ENV is "development". Any other case: the code is never in the response.
-      const revealOtp = nodeEnv === 'development' && smsProvider.exposesOtpInDev === true;
-      const sent = { message: 'OTP sent', resendInSeconds: OTP_RESEND_COOLDOWN_MS / 1000 };
-      res.json(revealOtp ? { ...sent, devOtp: otp } : sent);
+      res.json(await otp.send(phone, 'login', (code) => `Your Eat2Goal OTP is ${code}. Valid for 5 minutes.`));
     } catch (err) {
       next(err);
     }
@@ -165,30 +101,11 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
     try {
       const { phone, code } = parseBody(otpVerifyRequestSchema, req.body);
 
-      const otpDoc = await OtpModel.findOne({ phone });
-      if (!otpDoc || otpDoc.expiresAt < new Date()) {
-        await OtpModel.deleteOne({ phone });
-        throw new ApiError(400, 'OTP_EXPIRED', 'OTP not found or expired. Please request a new one.');
-      }
-
-      if (otpDoc.attempts >= OTP_MAX_ATTEMPTS) {
-        await OtpModel.deleteOne({ phone });
-        throw new ApiError(400, 'OTP_MAX_ATTEMPTS', 'Too many wrong attempts. Please request a new OTP.');
-      }
-
-      const submitted = hashOtp(code, otpSecret);
-      if (submitted !== otpDoc.codeHash) {
-        otpDoc.attempts += 1;
-        await otpDoc.save();
-        const remaining = OTP_MAX_ATTEMPTS - otpDoc.attempts;
-        throw new ApiError(400, 'OTP_WRONG', `Wrong OTP. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`);
-      }
-
-      await OtpModel.deleteOne({ phone });
-      // The right code was typed, so the next login (for example after Log out) need not wait.
-      await releaseOtpSend(phone);
+      await otp.verify(phone, 'login', code);
 
       let user = await UserModel.findOne({ phone });
+      // An account that is being deleted: finish that first. Then this is a new account.
+      if (user && (await deletion.finishIfBlocked(user._id.toString()))) user = null;
       if (!user) {
         user = await UserModel.create({ phone, role: 'user', tokenVersion: 0 });
       }
@@ -213,6 +130,7 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
       }
 
       let user = await UserModel.findOne({ googleId: payload.sub });
+      if (user && (await deletion.finishIfBlocked(user._id.toString()))) user = null;
       if (!user) {
         user = await UserModel.create({ googleId: payload.sub, role: 'user', tokenVersion: 0 });
       }
@@ -237,7 +155,7 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
         }
 
         const user = await UserModel.findById(payload.sub);
-        if (!user || user.tokenVersion !== payload.ver) {
+        if (!user || user.tokenVersion !== payload.ver || (await isAccountBlocked(payload.sub))) {
           throw new ApiError(401, 'UNAUTHORIZED', 'Session revoked');
         }
 
@@ -271,7 +189,7 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
       }
 
       const user = await UserModel.findById(payload.sub);
-      if (!user || user.tokenVersion !== payload.ver) {
+      if (!user || user.tokenVersion !== payload.ver || (await isAccountBlocked(payload.sub))) {
         throw new ApiError(401, 'UNAUTHORIZED', 'Session revoked');
       }
 

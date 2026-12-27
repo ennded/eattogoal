@@ -1,5 +1,5 @@
 import { Schema, model, type Document, type Types } from 'mongoose';
-import { MAX_AVOID_FOODS, MAX_PINNED_MEALS, type MealType } from '@eat2goal/shared';
+import { MAX_AVOID_FOODS, MAX_NAME_LENGTH, MAX_PINNED_MEALS, type MealType } from '@eat2goal/shared';
 
 export interface IWeighIn {
   date: Date;
@@ -35,6 +35,8 @@ export interface IProfile extends Document {
   addOns: string[];
   targetWeightKg?: number;
   targetDate?: Date;
+  /** What the app calls the user. Optional. Never sent to the AI. */
+  name?: string;
   // Body (step 1)
   age?: number;
   sex?: string;
@@ -67,7 +69,7 @@ export interface IProfile extends Document {
   aboutYouComplete?: boolean;
   // Computed targets
   targets?: ITargets;
-  // Weights history
+  /** The weight log: one entry for each day in India. */
   weightsHistory: IWeighIn[];
 }
 
@@ -110,6 +112,7 @@ const profileSchema = new Schema<IProfile>({
   addOns: [{ type: String }],
   targetWeightKg: { type: Number },
   targetDate: { type: Date },
+  name: { type: String, trim: true, maxlength: MAX_NAME_LENGTH },
   // Body
   age: { type: Number },
   sex: { type: String },

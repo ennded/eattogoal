@@ -24,6 +24,7 @@ import { DishSheet } from '../../../src/components/plan/DishSheet';
 import { GroceryCompareCard } from '../../../src/components/plan/GroceryCompareCard';
 import { DayPicker } from '../../../src/components/plan/DayPicker';
 import { DayTotals } from '../../../src/components/plan/DayTotals';
+import { LowWeightCard } from '../../../src/components/profile/LowWeightCard';
 import { InfoCard } from '../../../src/components/plan/InfoCard';
 import { MealCard } from '../../../src/components/plan/MealCard';
 import { OrderAskSheet } from '../../../src/components/plan/OrderAskSheet';
@@ -50,7 +51,8 @@ import {
   withPlan,
   type DayRights,
 } from '../../../src/lib/planService';
-import { fetchProfile } from '../../../src/lib/profileService';
+import { ApiError } from '../../../src/lib/api';
+import { fetchProfile, type Profile } from '../../../src/lib/profileService';
 import { useAndroidBack } from '../../../src/lib/useAndroidBack';
 import { usePlanChanges } from '../../../src/lib/usePlanChanges';
 import { useAuthStore } from '../../../src/stores/authStore';
@@ -170,12 +172,29 @@ export default function PlanScreen() {
     );
   }
 
+  // The goal is "Lose weight" and the weight is low. Without a plan the profile is not loaded, so the refusal tells it.
+  const refused = build.error instanceof ApiError && build.error.code === 'WEIGHT_LOSS_PAUSED';
+  const lowWeight =
+    profile.data?.weightLossPaused || refused ? (
+      <LowWeightCard
+        addOns={profile.data?.addOns ?? []}
+        onSwitched={(saved: Profile) => {
+          queryClient.setQueryData(['profile', userId], saved);
+          void queryClient.invalidateQueries({ queryKey: ['targets', userId] });
+          build.reset();
+          setToast('Your goal is now Eat healthy');
+          if (plan) askRemake('new');
+        }}
+        onDoctor={() => router.push('/low-weight')}
+      />
+    ) : null;
+
   if (plan === null) {
     const reloadHelps = actionProblem ? actionProblem.fix === 'reload' : loadProblem !== null;
     return (
       <Screen edges={EDGES} footer={reloadHelps ? reloadButton('Reload') : buildButton(actionProblem ? 'Try again' : 'Build my week')}>
         <TabTitle>Your plan</TabTitle>
-        {problem ? <PlanNotice problem={problem} /> : null}
+        {lowWeight ?? (problem ? <PlanNotice problem={problem} /> : null)}
         <CenterMessage
           icon={<CalendarDays {...ICON} />}
           title={build.isPending ? 'Building your week' : 'No plan yet'}
@@ -225,7 +244,7 @@ export default function PlanScreen() {
           </View>
         </View>
 
-        {problem ? <PlanNotice problem={problem}>{actionProblem ? null : reloadButton('Try again', 'secondary')}</PlanNotice> : null}
+        {problem && !refused ? <PlanNotice problem={problem}>{actionProblem ? null : reloadButton('Try again', 'secondary')}</PlanNotice> : null}
 
         {changes.alsoBuy.length > 0 ? (
           <InfoCard title="Also buy" lines={['For the meals you changed. It is on your grocery list too.', ...changes.alsoBuy.map((i) => `${i.name}: ${formatGrams(i.grams)}`)]} testID="plan-also-buy">
@@ -248,7 +267,8 @@ export default function PlanScreen() {
             />
           </GroceryCompareCard>
         ) : null}
-        {changed ? (
+        {lowWeight}
+        {changed && !lowWeight ? (
           <InfoCard title="Your numbers changed" lines={['This plan was made with your old calories, protein or budget.']} testID="plan-changed">
             <Button title="Make a new plan" variant="secondary" onPress={() => askRemake('new')} disabled={busy} testID="plan-remake" />
           </InfoCard>

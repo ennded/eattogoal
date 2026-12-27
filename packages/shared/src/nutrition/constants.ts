@@ -63,6 +63,9 @@ export const PROTEIN_G_PER_KG_FLOOR = 0.83;
 /** Above this BMI, protein is calculated off the weight that would give this BMI instead of actual weight. */
 export const PROTEIN_BMI_CAP = 24.9;
 
+/** Below this BMI we make no weight-loss plans. */
+export const LOW_WEIGHT_BMI = 18.5;
+
 export const FAT_PERCENT_OF_CALORIES = 0.25;
 
 export const KCAL_PER_GRAM = {

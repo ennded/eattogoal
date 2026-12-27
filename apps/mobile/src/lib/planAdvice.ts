@@ -1,6 +1,7 @@
 import {
   BUDGET_WARNING,
   CALORIE_CHANGE_STEP,
+  caloriesNeedNewPlan,
   isNumberWarning,
   type MacroTargets,
   type PlanDayMiss,
@@ -17,11 +18,18 @@ import { WEEKDAY_LONG } from './planDates';
 /** The most extra calories we suggest at once. */
 const SUGGESTED_KCAL = 100;
 
-/** The plan was built with other calories, protein or budget than the user has now. Never for old plans, which did not save them. */
+/** Protein moves with the weight. Less than this much (in grams) is no reason for a new plan. */
+const NEW_PLAN_PROTEIN_CHANGE = 10;
+
+/**
+ * The plan was built with other calories, protein or budget than the user has now. Small changes, as after a weigh-in, do
+ * not count: the plan still fits. Many small ones do, because this compares with the plan. Never for old plans, which did
+ * not save their numbers.
+ */
 export function numbersChanged(plan: PlanResponse, targets: MacroTargets | undefined, budgetInr: number | null | undefined): boolean {
   const { builtWith } = plan;
   if (!builtWith) return false;
-  const targetsChanged = targets !== undefined && (targets.calories !== builtWith.calories || targets.protein !== builtWith.protein);
+  const targetsChanged = targets !== undefined && (caloriesNeedNewPlan(builtWith.calories, targets.calories) || Math.abs(targets.protein - builtWith.protein) >= NEW_PLAN_PROTEIN_CHANGE);
   return targetsChanged || (budgetInr != null && budgetInr !== builtWith.weeklyBudgetInr);
 }
 

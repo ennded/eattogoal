@@ -2,9 +2,13 @@
 import type { Request, Response } from 'express';
 import {
   goalSelectionSchema,
-  bodySchema,
+  saveBodyRequestSchema,
   activitySchema,
-  foodHabitsSchema,
+  saveFoodHabitsRequestSchema,
+  isTooLightToLose,
+  logWeightRequestSchema,
+  type CalorieChange,
+  type WeightLogResponse,
   budgetSchema,
   consentsSchema,
   healthCheckSchema,
@@ -24,7 +28,8 @@ import { RecipeModel } from '../../models/Recipe.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import type { GoalParser } from '../../services/goal/GoalParser.js';
-import { loadEligibleProfile } from '../../services/planner/plannerContext.js';
+import { isWeightLossPaused, loadEligibleProfile } from '../../services/planner/plannerContext.js';
+import { logWeight, toWeightEntries } from '../../services/profile/weightLog.js';
 import { recalculateTargets, toTargetsDto, withCalories } from '../../services/profile/targets.js';
 import { parseBody } from '../admin/validateBody.js';
 import { z } from 'zod';
@@ -32,6 +37,8 @@ import { z } from 'zod';
 export interface ProfileRouterOptions {
   jwtSecret: string;
   goalParser: GoalParser;
+  /** The clock. Tests pass a fixed one. */
+  now?: () => Date;
 }
 
 const customGoalRequestSchema = z.object({
@@ -39,19 +46,26 @@ const customGoalRequestSchema = z.object({
   currentWeightKg: z.number().positive().optional(),
 });
 
-const weighInRequestSchema = z.object({
-  date: z.string().datetime(),
-  weightKg: z.number().positive(),
-});
-
-/** After new goals, body or activity answers: targets that were calculated before are calculated again. */
-async function refreshTargets(profile: IProfile): Promise<IProfile> {
+/**
+ * After new goals, body, weight or activity answers: targets that were calculated before are calculated again. Answers
+ * with the profile, and with the calories before and after when there were any.
+ */
+async function refreshedProfile(profile: IProfile) {
   const targets = profile.targets && recalculateTargets(profile);
-  if (!targets) return profile;
-  return (await ProfileModel.findOneAndUpdate({ _id: profile._id }, { $set: { targets } }, { returnDocument: 'after' })) ?? profile;
+  if (!targets) return toProfileDto(profile);
+  const saved = (await ProfileModel.findOneAndUpdate({ _id: profile._id }, { $set: { targets } }, { returnDocument: 'after' })) ?? profile;
+  const calorieChange: CalorieChange = { before: profile.targets!.calories, after: targets.calories };
+  return { ...toProfileDto(saved), calorieChange };
 }
 
-export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOptions): Router {
+/** The foods of an "I avoid" list must exist. */
+async function assertFoodsExist(ids: string[]): Promise<void> {
+  if ((await FoodModel.countDocuments({ _id: { $in: ids } })) !== ids.length) {
+    throw new ApiError(400, 'UNKNOWN_FOOD', 'The list has a food that does not exist');
+  }
+}
+
+export function createProfileRouter({ jwtSecret, goalParser, now = () => new Date() }: ProfileRouterOptions): Router {
   const router = Router();
   const auth = requireAuth(jwtSecret);
 
@@ -72,6 +86,12 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
       const userId = req.user!.sub;
       const goals = parseBody(goalSelectionSchema, req.body);
 
+      // A goal that is already "lose weight" is not changed here: only new weight-loss plans are paused.
+      const old = await ProfileModel.findOne({ userId }, { mainGoal: 1, weightKg: 1, heightCm: 1 }).lean();
+      if (old && old.mainGoal !== 'lose' && isTooLightToLose(goals.mainGoal, old.weightKg, old.heightCm)) {
+        throw new ApiError(409, 'GOAL_NOT_SAFE', 'At your weight, losing more may not be good for you. Choose "Eat healthy", or talk to a doctor first.');
+      }
+
       const profile = await ProfileModel.findOneAndUpdate(
         { userId },
         {
@@ -82,17 +102,17 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
       );
 
-      res.json(toProfileDto(await refreshTargets(profile)));
+      res.json(await refreshedProfile(profile));
     } catch (err) {
       next(err);
     }
   });
 
-  // PUT /profile/body — step 1
+  // PUT /profile/body — step 1, and "About me" in Profile
   router.put('/body', auth, async (req: Request, res: Response, next) => {
     try {
       const userId = req.user!.sub;
-      const data = parseBody(bodySchema, req.body);
+      const data = parseBody(saveBodyRequestSchema, req.body);
 
       // The health check lists different conditions for each gender, so a new gender means asking again.
       // Only a passed check is cleared: "not eligible" stays until the user answers again.
@@ -101,13 +121,21 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         { $unset: { healthEligible: 1 } },
       );
 
+      // After About you a new weight is also an entry in the weight log. First, so a retry never loses the entry.
+      if (await ProfileModel.exists({ userId, aboutYouComplete: true, weightKg: { $ne: data.weightKg } })) {
+        await logWeight(userId, data.weightKg, now());
+      }
+
       const profile = await ProfileModel.findOneAndUpdate(
         { userId },
-        { $set: { age: data.age, sex: data.sex, heightCm: data.heightCm, weightKg: data.weightKg } },
+        {
+          $set: { age: data.age, sex: data.sex, heightCm: data.heightCm, weightKg: data.weightKg, ...(data.name ? { name: data.name } : {}) },
+          ...(data.name === '' ? { $unset: { name: 1 } } : {}),
+        },
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
       );
 
-      res.json(toProfileDto(await refreshTargets(profile)));
+      res.json(await refreshedProfile(profile));
     } catch (err) {
       next(err);
     }
@@ -125,17 +153,18 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
       );
 
-      res.json(toProfileDto(await refreshTargets(profile)));
+      res.json(await refreshedProfile(profile));
     } catch (err) {
       next(err);
     }
   });
 
-  // PUT /profile/food-habits — step 3
+  // PUT /profile/food-habits — step 3, and "Food" in Profile
   router.put('/food-habits', auth, async (req: Request, res: Response, next) => {
     try {
       const userId = req.user!.sub;
-      const data = parseBody(foodHabitsSchema, req.body);
+      const data = parseBody(saveFoodHabitsRequestSchema, req.body);
+      if (data.avoidFoodIds) await assertFoodsExist(data.avoidFoodIds);
 
       const profile = await ProfileModel.findOneAndUpdate(
         { userId },
@@ -146,6 +175,7 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
             dislikes: data.dislikes,
             foodStyle: data.foodStyle,
             region: data.region,
+            ...(data.avoidFoodIds ? { avoidFoodIds: data.avoidFoodIds } : {}),
           },
         },
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
@@ -247,6 +277,8 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         dataProcessingConsent: true,
         consentedAt: new Date(),
         aboutYouComplete: true,
+        // The weight log starts with the weight from About you.
+        ...(profile.weightKg != null && profile.weightsHistory.length === 0 ? { weightsHistory: [{ date: now(), weightKg: profile.weightKg }] } : {}),
       };
 
       // Undefined when a field is still missing
@@ -317,19 +349,27 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
     }
   });
 
-  // POST /profile/weights
+  // GET /profile/weights: the user's own weight log
+  router.get('/weights', auth, async (req: Request, res: Response, next) => {
+    try {
+      const profile = await loadEligibleProfile(req.user!.sub);
+      const body: WeightLogResponse = { weights: toWeightEntries(profile.weightsHistory) };
+      res.json(body);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // POST /profile/weights: today's weight. A second one on the same day replaces the first.
   router.post('/weights', auth, async (req: Request, res: Response, next) => {
     try {
       const userId = req.user!.sub;
-      const data = parseBody(weighInRequestSchema, req.body);
+      const { weightKg } = parseBody(logWeightRequestSchema, req.body);
+      await loadEligibleProfile(userId);
 
-      const profile = await ProfileModel.findOneAndUpdate(
-        { userId },
-        { $push: { weightsHistory: { date: new Date(data.date), weightKg: data.weightKg } } },
-        { new: true, upsert: true, setDefaultsOnInsert: true },
-      );
-
-      res.json({ weightsHistory: profile.weightsHistory });
+      const profile = await logWeight(userId, weightKg, now());
+      if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
+      res.json({ ...(await refreshedProfile(profile)), weights: toWeightEntries(profile.weightsHistory) });
     } catch (err) {
       next(err);
     }
@@ -366,10 +406,7 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
   router.put('/avoid-foods', auth, async (req: Request, res: Response, next) => {
     try {
       const { avoidFoodIds } = parseBody(saveAvoidFoodsRequestSchema, req.body);
-
-      if ((await FoodModel.countDocuments({ _id: { $in: avoidFoodIds } })) !== avoidFoodIds.length) {
-        throw new ApiError(400, 'UNKNOWN_FOOD', 'The list has a food that does not exist');
-      }
+      await assertFoodsExist(avoidFoodIds);
 
       const profile = await ProfileModel.findOneAndUpdate(
         { userId: req.user!.sub },
@@ -402,6 +439,7 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
 
 function toProfileDto(p: {
   userId: { toString(): string };
+  name?: string;
   mainGoal: string;
   addOns: string[];
   targetWeightKg?: number;
@@ -437,6 +475,7 @@ function toProfileDto(p: {
 }) {
   return {
     userId: p.userId.toString(),
+    name: p.name,
     mainGoal: p.mainGoal,
     addOns: p.addOns,
     targetWeightKg: p.targetWeightKg,
@@ -461,5 +500,7 @@ function toProfileDto(p: {
     pinnedMeals: (p.pinnedMeals ?? []).map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
     avoidFoodIds: (p.avoidFoodIds ?? []).map((id) => id.toString()),
     targets: p.targets,
+    /** The goal is "lose weight" and the weight is already low: no new weight-loss plans. */
+    weightLossPaused: isWeightLossPaused(p),
   };
 }

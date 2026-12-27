@@ -4,23 +4,15 @@ import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { Activity as ActivityIcon, Armchair, Dumbbell, Footprints } from 'lucide-react-native';
 import { activitySchema, type Activity } from '@eat2goal/shared';
 import { Button } from '../../../src/components/Button';
-import { ChoiceRow } from '../../../src/components/Choice';
 import { DayChips } from '../../../src/components/DayChips';
 import { FlowHeader } from '../../../src/components/FlowHeader';
 import { Screen } from '../../../src/components/Screen';
+import { ActivityInput } from '../../../src/components/profile/ActivityInput';
 import { saveActivity } from '../../../src/lib/profileService';
 import { useProfileDraftStore } from '../../../src/stores/profileDraftStore';
-import { colors, text } from '../../../src/theme/tokens';
-
-const LEVELS: Array<{ value: Activity['activityLevel']; label: string; description: string; Icon: typeof Armchair }> = [
-  { value: 'sitting', label: 'Mostly sitting', description: 'Desk job, little walking', Icon: Armchair },
-  { value: 'light', label: 'Lightly active', description: 'Daily walks, housework', Icon: Footprints },
-  { value: 'active', label: 'Active', description: 'Gym or sport 3 to 5 days a week', Icon: Dumbbell },
-  { value: 'very_active', label: 'Very active', description: 'Daily training or physical work', Icon: ActivityIcon },
-];
+import { text } from '../../../src/theme/tokens';
 
 export default function ActivityScreen() {
   const router = useRouter();
@@ -72,24 +64,7 @@ export default function ActivityScreen() {
       <Controller
         control={control}
         name="activityLevel"
-        render={({ field: { value, onChange } }) => (
-          <View style={{ gap: 8 }}>
-            {LEVELS.map(({ value: level, label, description, Icon }) => {
-              const selected = value === level;
-              return (
-                <ChoiceRow
-                  key={level}
-                  testID={`level-${level}`}
-                  label={label}
-                  description={description}
-                  icon={<Icon size={22} color={selected ? colors.primary : colors.inkSoft} strokeWidth={2} />}
-                  selected={selected}
-                  onPress={() => onChange(level)}
-                />
-              );
-            })}
-          </View>
-        )}
+        render={({ field: { value, onChange } }) => <ActivityInput value={value} onChange={onChange} />}
       />
       {errors.activityLevel ? <Text style={text.error}>Pick how active you are</Text> : null}
 

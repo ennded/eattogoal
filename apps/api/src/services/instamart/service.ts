@@ -275,11 +275,25 @@ export class InstamartService {
     };
   }
 
+  /** Ends the user's Swiggy sessions, also one of a login that was not finished. Best effort: Swiggy may be down. */
+  async endSessions(userId: string): Promise<void> {
+    const [connection, pending] = await Promise.all([
+      InstamartConnectionModel.findOne({ userId }).lean(),
+      InstamartPendingLinkModel.find({ userId }).lean(),
+    ]);
+    for (const saved of [connection, ...pending]) {
+      if (!saved) continue;
+      try {
+        await this.client.logout(this.open(saved.accessTokenEnc));
+      } catch {
+        // The saved login is deleted next anyway.
+      }
+    }
+  }
+
   /** Ends the Swiggy session (best effort) and removes the user's connection and previews. */
   async disconnect(userId: string): Promise<void> {
-    const connection = await InstamartConnectionModel.findOne({ userId }).lean();
-    if (connection)
-      await this.client.logout(this.open(connection.accessTokenEnc)).catch(() => undefined);
+    await this.endSessions(userId);
     await deleteInstamartUserData(userId, { keepOpenOrder: true });
   }
 

@@ -2,6 +2,7 @@ import {
   CALORIE_FLOOR,
   DISLIKE_COOLDOWN_DAYS,
   shownFoodName,
+  isTooLightToLose,
   type AddOnCard,
   type Allergen,
   type FoodLookup,
@@ -44,6 +45,17 @@ export async function loadEligibleProfile(userId: string): Promise<IProfile> {
   }
   if (!profile.targets) throw new ApiError(400, 'TARGETS_NOT_COMPUTED', 'Targets not yet computed. Complete all steps.');
   return profile;
+}
+
+/** Goal "lose weight" below BMI 18.5. */
+export const isWeightLossPaused = (profile: Pick<IProfile, 'mainGoal' | 'weightKg' | 'heightCm'>): boolean =>
+  isTooLightToLose(profile.mainGoal as MainGoalCard, profile.weightKg, profile.heightCm);
+
+/** No new weight-loss plan is made or approved while the weight is low. The goal stays until the user changes it. */
+export function assertWeightLossIsSafe(profile: IProfile): void {
+  if (isWeightLossPaused(profile)) {
+    throw new ApiError(409, 'WEIGHT_LOSS_PAUSED', 'Your weight is already on the low side, so we paused weight-loss plans. Choose "Eat healthy", or talk to a doctor.');
+  }
 }
 
 /** Reads the newest feedback of each recipe: an older one no longer counts. */

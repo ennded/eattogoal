@@ -1,7 +1,11 @@
 import { Schema, model, type Document } from 'mongoose';
 
+/** A login code cannot delete an account, and a delete code cannot log in. */
+export type OtpPurpose = 'login' | 'delete_account';
+
 export interface IOtp extends Document {
   phone: string;
+  purpose: OtpPurpose;
   codeHash: string;
   attempts: number;
   expiresAt: Date;
@@ -10,6 +14,7 @@ export interface IOtp extends Document {
 
 const otpSchema = new Schema<IOtp>({
   phone: { type: String, required: true, index: true },
+  purpose: { type: String, enum: ['login', 'delete_account'], default: 'login', required: true },
   codeHash: { type: String, required: true },
   attempts: { type: Number, default: 0, required: true },
   expiresAt: { type: Date, required: true },
@@ -34,3 +39,18 @@ const otpSendSchema = new Schema<IOtpSend>({
 });
 
 export const OtpSendModel = model<IOtpSend>('OtpSend', otpSendSchema);
+
+/** How many codes a phone got in the last hour. Holds a keyed hash, never the number: it outlives a deleted account. */
+export interface IOtpQuota {
+  _id: string;
+  count: number;
+  expiresAt: Date;
+}
+
+const otpQuotaSchema = new Schema<IOtpQuota>({
+  _id: { type: String, required: true },
+  count: { type: Number, required: true },
+  expiresAt: { type: Date, required: true, expires: 0 },
+});
+
+export const OtpQuotaModel = model<IOtpQuota>('OtpQuota', otpQuotaSchema);

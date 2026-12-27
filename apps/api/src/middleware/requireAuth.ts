@@ -1,4 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import { isAccountBlocked } from '../services/account/blocked.js';
 import { ApiError } from './errorHandler.js';
 import { verifyAccessToken } from '../routes/auth/jwtUtils.js';
 
@@ -17,7 +18,7 @@ declare global {
 }
 
 export function requireAuth(jwtSecret: string): RequestHandler {
-  return function requireAuthMiddleware(req: Request, _res: Response, next: NextFunction): void {
+  return async function requireAuthMiddleware(req: Request, _res: Response, next: NextFunction): Promise<void> {
     const header = req.headers.authorization;
     if (!header?.startsWith('Bearer ')) {
       next(new ApiError(401, 'UNAUTHORIZED', 'Bearer token required'));
@@ -25,9 +26,20 @@ export function requireAuth(jwtSecret: string): RequestHandler {
     }
     try {
       req.user = verifyAccessToken(header.slice(7), jwtSecret);
-      next();
     } catch {
       next(new ApiError(401, 'UNAUTHORIZED', 'Invalid or expired token'));
+      return;
     }
+    try {
+      // A login token works for 15 minutes. Without this, it could bring back data of a deleted account.
+      if (await isAccountBlocked(req.user.sub)) {
+        next(new ApiError(401, 'UNAUTHORIZED', 'This account was deleted'));
+        return;
+      }
+    } catch (err) {
+      next(err);
+      return;
+    }
+    next();
   };
 }

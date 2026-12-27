@@ -41,7 +41,7 @@ jest.mock('lucide-react-native', () => {
     Icon.displayName = name;
     return Icon;
   };
-  const names = ['Armchair', 'Footprints', 'Activity', 'ArrowLeft', 'Lock', 'CheckCircle2', 'Ban', 'Check', 'Clock', 'Dumbbell', 'Egg', 'IndianRupee', 'Info', 'Salad', 'TrendingDown', 'TrendingUp', 'UtensilsCrossed', 'Leaf', 'Sprout', 'Stethoscope', 'RefreshCw', 'Minus', 'Plus', 'CalendarDays', 'ShoppingBasket', 'User', 'Coffee', 'Soup', 'Cookie', 'Moon', 'WifiOff', 'CircleAlert', 'ArrowLeftRight', 'X', 'House', 'Search', 'ExternalLink', 'CircleCheck', 'SearchX', 'Target', 'ChevronRight', 'ShoppingCart', 'MapPin', 'Unlink', 'TriangleAlert', 'PackageX', 'Receipt', 'Plug', 'BadgeCheck', 'Banknote', 'Smartphone'];
+  const names = ['Armchair', 'Footprints', 'Activity', 'ArrowLeft', 'Lock', 'CheckCircle2', 'Ban', 'Check', 'Clock', 'Dumbbell', 'Egg', 'IndianRupee', 'Info', 'Salad', 'TrendingDown', 'TrendingUp', 'UtensilsCrossed', 'Leaf', 'Sprout', 'Stethoscope', 'RefreshCw', 'Minus', 'Plus', 'CalendarDays', 'ShoppingBasket', 'User', 'Coffee', 'Soup', 'Cookie', 'Moon', 'WifiOff', 'CircleAlert', 'ArrowLeftRight', 'X', 'House', 'Search', 'ExternalLink', 'CircleCheck', 'SearchX', 'Target', 'ChevronRight', 'ShoppingCart', 'MapPin', 'Unlink', 'TriangleAlert', 'PackageX', 'Receipt', 'Plug', 'BadgeCheck', 'Banknote', 'Smartphone', 'Scale', 'HeartPulse', 'Users', 'Trash2'];
   return Object.fromEntries(names.map((name) => [name, icon(name)]));
 });
 

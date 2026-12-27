@@ -14,6 +14,11 @@ export function indiaToday(now: Date): Date {
   return parseDay(dayText(toIndiaClock(now)));
 }
 
+/** The moment the day starts in India. */
+export function indiaDayStart(now: Date): Date {
+  return new Date(indiaToday(now).getTime() - IST_OFFSET_MS);
+}
+
 /** The hour in India when each meal of the day is over. */
 const MEAL_OVER_HOUR: Record<MealType, number> = { breakfast: 11, lunch: 16, snack: 19, dinner: 24 };
 
