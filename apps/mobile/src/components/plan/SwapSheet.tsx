@@ -63,7 +63,7 @@ export function SwapSheet({ slot, meal, pending, problem, errorKind, onSwap, onR
             <View style={styles.mealBody}>
               <Text style={styles.mealName}>{meal.name}</Text>
               <Text style={text.small}>{meal.homeMeasure}</Text>
-              <AllergyNote leaveOut={meal.leaveOut} allergyAlert={meal.allergyAlert} testID="swap-allergy" />
+              <AllergyNote leaveOut={meal.leaveOut} allergyAlert={meal.allergyAlert} dietAlert={meal.dietAlert} testID="swap-allergy" />
               <Text style={styles.numbers}>
                 {`${formatNumber(meal.kcal)} kcal  `}
                 <Text style={styles.protein}>{`${formatNumber(meal.protein)} g protein`}</Text>

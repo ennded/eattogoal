@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { foodAllergens, recipeFeedbackRequestSchema, seasoningAllergens, shownFoodName, type Allergen, type RecipeDetailResponse } from '@eat2goal/shared';
+import { dietFits, foodAllergens, recipeFeedbackRequestSchema, seasoningAllergens, shownFoodName, type Allergen, type RecipeDetailResponse, type UserDietType } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
 import { ProfileModel } from '../../models/Profile.js';
@@ -26,7 +26,7 @@ export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Route
   router.get('/:id', async (req, res, next) => {
     try {
       const userId = req.user!.sub;
-      const profile = await ProfileModel.findOne({ userId }, { healthEligible: 1, allergens: 1 }).lean();
+      const profile = await ProfileModel.findOne({ userId }, { healthEligible: 1, allergens: 1, dietType: 1 }).lean();
       if (profile?.healthEligible === false) throw notEligibleError();
       const recipe = await RecipeModel.findById(req.params.id).lean();
       const visible =
@@ -53,6 +53,8 @@ export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Route
       );
       const leaveOut = safe.leaveOut ?? [];
       const allergyAlert = allergies.filter((a) => safe.allergens.includes(a));
+      const dietType = profile?.dietType as UserDietType | undefined;
+      const dietOk = !dietType || dietFits({ dietType: recipe.computed.dietType, jainSafe: safe.jainSafe }, { dietType });
       const hidden = seasoningAllergens(seasonings?.filter((s) => !leaveOut.some((id) => id === s.id)) ?? null);
       const certain = new Set<Allergen>([...foods.flatMap(foodAllergens), ...hidden.contains]);
       const mayContain = hidden.mayContain.filter((a) => !certain.has(a));
@@ -72,6 +74,7 @@ export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Route
         mayContain,
         ...(leaveOut.length > 0 ? { leaveOut } : {}),
         ...(allergyAlert.length > 0 ? { allergyAlert } : {}),
+        ...(dietOk ? {} : { dietAlert: dietType }),
         nutrition: { kcal, protein, carbs, fat, fibre },
       };
       res.json(body);

@@ -173,6 +173,12 @@ describe('Recipe: opened from Plan', () => {
     expect(screen.getByTestId('step-1')).toHaveTextContent('1Heat oil, add cumin.');
   });
 
+  it('a dish that does not fit the diet says so', async () => {
+    setApi({ recipe: ok({ ...rajma, dietAlert: 'jain' }) });
+    await openLunchRecipe();
+    expect(await screen.findByText('Does not fit your Jain diet. Swap it or make a new plan.')).toBeTruthy();
+  });
+
   it('an unsafe dish has a clear warning, and a normal dish has no note', async () => {
     const api = setApi({ recipe: ok({ ...rajma, allergyAlert: ['gluten'] }) });
     await openLunchRecipe();

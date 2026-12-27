@@ -595,6 +595,70 @@ describe('gluten and mustard allergies', () => {
   }, 30_000);
 });
 
+describe('a dish that does not fit the diet type any more', () => {
+  const rank = ['vegan', 'veg', 'egg', 'nonveg'];
+  /** Worked out here from the saved flags, not with the code under test. */
+  async function fits(meal: Json, diet: 'jain' | 'veg' | 'vegan') {
+    const food = meal.kind === 'side' ? (await FoodModel.findById(meal.foodId).lean())! : (await RecipeModel.findById(meal.recipeId).lean())!.computed;
+    return rank.indexOf(food.dietType) <= rank.indexOf(diet === 'vegan' ? 'vegan' : 'veg') && (diet !== 'jain' || food.jainSafe);
+  }
+
+  it.each(['jain', 'veg', 'vegan'] as const)('%s: only the dishes that do not fit have the note, and the saved plan stays the same', async (diet) => {
+    const user = await newUser({ dietType: 'nonveg', targets: { ...TARGETS, protein: 90 } });
+    const plan = await user.plan();
+    await user.call('post', `/plans/${plan.id}/approve`);
+    const saved = JSON.stringify(await MealPlanModel.findById(plan.id).lean());
+    for (const meal of mealsOf((await user.call('get', '/plans/current')).body)) expect(meal.dietAlert).toBeUndefined();
+
+    await ProfileModel.updateOne({ userId: user.id }, { dietType: diet });
+    let alerts = 0;
+    for (const meal of mealsOf((await user.call('get', '/plans/current')).body)) {
+      const ok = await fits(meal, diet);
+      expect(meal.dietAlert, meal.name).toBe(ok ? undefined : diet);
+      if (ok) continue;
+      alerts += 1;
+      if (meal.kind === 'recipe') expect((await user.call('get', `/recipes/${meal.recipeId}`)).body.dietAlert).toBe(diet);
+    }
+    expect(alerts).toBeGreaterThan(0);
+    expect(JSON.stringify(await MealPlanModel.findById(plan.id).lean())).toBe(saved);
+  });
+
+  it('a dish that is no longer Jain-safe: a note for a Jain user, not for a veg user, and a swap removes it', async () => {
+    const [jain, veg] = [await newUser({ dietType: 'jain' }), await newUser()];
+    const plan = await jain.plan();
+    for (const meal of mealsOf(plan)) expect(meal.dietAlert, meal.name).toBeUndefined();
+    const meal = mealsOf(plan).find((m) => m.kind === 'recipe' && recipeIdsOf(plan).filter((id) => id === m.recipeId).length === 1);
+    const date = plan.days.find((d: Json) => d.meals.includes(meal)).date;
+    await RecipeModel.updateOne({ _id: meal.recipeId }, { 'computed.jainSafe': false });
+    try {
+      const now = mealsOf((await jain.call('get', '/plans/current')).body);
+      expect(now.filter((m) => m.dietAlert).map((m) => [m.recipeId, m.dietAlert])).toEqual([[meal.recipeId, 'jain']]);
+      expect((await veg.call('get', `/recipes/${meal.recipeId}`)).body.dietAlert).toBeUndefined();
+
+      const swapped = await jain.call('post', `/plans/${plan.id}/swap`, { date, slot: meal.slot });
+      expect(swapped.status, JSON.stringify(swapped.body)).toBe(200);
+      expect(mealsOf(swapped.body).filter((m) => m.dietAlert)).toEqual([]);
+    } finally {
+      await RecipeModel.updateOne({ _id: meal.recipeId }, { 'computed.jainSafe': true });
+    }
+  });
+
+  it('a side that does not fit has the note too, also when its Food row is wrong', async () => {
+    const user = await newUser({ targets: { ...TARGETS, protein: 90 } });
+    await user.plan();
+    await ProfileModel.updateOne({ userId: user.id }, { dietType: 'vegan' });
+    const before = await FoodModel.find({ name: { $in: ['Curd', 'Milk'] } }).lean();
+    await FoodModel.updateMany({ name: { $in: ['Curd', 'Milk'] } }, { dietType: 'vegan' });
+    try {
+      const sides = mealsOf((await user.call('get', '/plans/current')).body).filter((m) => m.kind === 'side');
+      expect(sides.length).toBeGreaterThan(0);
+      for (const side of sides) expect(side.dietAlert, side.name).toBe('vegan');
+    } finally {
+      for (const { _id, dietType } of before) await FoodModel.updateOne({ _id }, { dietType });
+    }
+  });
+});
+
 describe('what the planner learns', () => {
   const contextOf = async (userId: string, weekStart: string) =>
     loadPlannerContext(await loadEligibleProfile(userId), clock, new Date(`${weekStart}T00:00:00Z`));

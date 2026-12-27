@@ -107,7 +107,7 @@ export default function RecipeScreen() {
         </Text>
       </Animated.View>
 
-      <AllergyNote leaveOut={data.leaveOut} allergyAlert={data.allergyAlert} testID="recipe-leave-out" />
+      <AllergyNote leaveOut={data.leaveOut} allergyAlert={data.allergyAlert} dietAlert={data.dietAlert} testID="recipe-leave-out" />
 
       <View style={styles.block}>
         <Text style={styles.section}>Per person</Text>

@@ -105,7 +105,7 @@ export default function PlanScreen() {
     },
   });
   const [budgetOpen, setBudgetOpen] = useState(false);
-  const [remake, setRemake] = useState<null | 'new' | 'cheaper'>(null);
+  const [remake, setRemake] = useState<null | 'new' | 'cheaper' | 'diet'>(null);
   const approve = useMutation({
     mutationFn: approvePlan,
     onSuccess: (next) => {
@@ -204,7 +204,7 @@ export default function PlanScreen() {
     discard.reset();
     setSwapNotice(null);
   };
-  const askRemake = (kind: 'new' | 'cheaper') => {
+  const askRemake = (kind: 'new' | 'cheaper' | 'diet') => {
     build.reset();
     approve.reset();
     discard.reset();
@@ -354,6 +354,7 @@ export default function PlanScreen() {
           swapping={swap.isPending && swapTarget ? `${swapTarget.date}:${swapTarget.slot}` : null}
           swapDisabled={busy}
           onOpen={(date, slot, meal) => router.push({ pathname: '/recipe/[id]', params: { id: meal.recipeId!, date, slot } })}
+          onNewPlan={() => askRemake('diet')}
         />
 
         {advice ? (
@@ -406,6 +407,7 @@ export default function PlanScreen() {
         <RemakeSheet
           current={current.data}
           cheaper={remake === 'cheaper'}
+          forDiet={remake === 'diet'}
           onDone={(next) => {
             const saved = plan.summary.estimatedGroceryCostInr - next.summary.estimatedGroceryCostInr;
             // Next to an approved plan the card compares the grocery totals: a lower food cost does not make those lower.
@@ -444,14 +446,20 @@ interface PlanWeekProps {
   swapDisabled: boolean;
   /** Opens the recipe of a meal. */
   onOpen: (date: string, slot: MealType, meal: PlanMealResponse) => void;
+  /** Asks to make a new plan, for a dish that does not fit the diet. */
+  onNewPlan: () => void;
 }
 
 /** Day picker, day totals and the 4 meals of the chosen day. Opens on today, else on the first day. */
-function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled, onOpen }: PlanWeekProps) {
+function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled, onOpen, onNewPlan }: PlanWeekProps) {
   const [picked, setPicked] = useState<{ date: string; forward: boolean } | null>(null);
   const today = indiaToday();
   const day = plan.days.find((d) => d.date === picked?.date) ?? plan.days.find((d) => d.date === today) ?? plan.days[0];
   if (!day) return null;
+
+  // The API refuses a swap while another dish does not fit either, and it never swaps a side.
+  const unfit = plan.days.flatMap((d) => d.meals).filter((meal) => meal.dietAlert || meal.allergyAlert?.length);
+  const swapFixes = unfit.length === 1 && unfit[0]!.kind === 'recipe';
 
   // A later day slides in from the right, an earlier one from the left. No animation on the first view.
   const entering = picked ? (picked.forward ? FadeInRight : FadeInLeft).duration(220) : undefined;
@@ -469,6 +477,8 @@ function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled, onOpen }: Pla
             swapping={swapping === `${day.date}:${slot}`}
             swapDisabled={swapDisabled}
             onOpen={(meal) => onOpen(day.date, slot, meal)}
+            onNewPlan={onNewPlan}
+            swapFixes={swapFixes}
           />
         ))}
       </Animated.View>

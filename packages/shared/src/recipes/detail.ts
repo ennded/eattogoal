@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { leaveOutIdSchema } from '../nutrition/leaveOut.js';
-import { allergenSchema } from '../schemas/enums.js';
+import { allergenSchema, userDietTypeSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
 import { cookMinutesSchema, nutritionPerServingSchema, recipeStepsSchema } from '../schemas/recipe.js';
 
@@ -28,6 +28,8 @@ export const recipeDetailResponseSchema = z.object({
   leaveOut: z.array(leaveOutIdSchema).optional(),
   /** This user's allergens that are, or may be, in the dish and cannot be left out. */
   allergyAlert: z.array(allergenSchema).optional(),
+  /** This user's diet type, when the dish does not fit it. */
+  dietAlert: userDietTypeSchema.optional(),
   nutrition: nutritionPerServingSchema,
 });
 export type RecipeDetailResponse = z.infer<typeof recipeDetailResponseSchema>;
