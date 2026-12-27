@@ -32,6 +32,10 @@ export default function DoctorScreen() {
           >
             <Text style={styles.linkText}>Log out</Text>
           </Pressable>
+          {/* These users have no Profile tab, so this is their way to delete everything. */}
+          <Pressable testID="doctor-delete" accessibilityRole="link" accessibilityLabel="Delete my account" onPress={() => router.push('/delete-account')} style={styles.link}>
+            <Text style={styles.linkText}>Delete my account</Text>
+          </Pressable>
         </>
       }
     />

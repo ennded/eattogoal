@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ChevronRight, Dumbbell, HeartPulse, Scale, Target, TrendingUp, User, Users, UtensilsCrossed, type LucideProps } from 'lucide-react-native';
@@ -93,6 +93,15 @@ export default function ProfileScreen() {
       ))}
       <RegionCard afterSave={profile.data?.weightLossPaused ? null : <RegionPlanOffer />} />
       <SwiggyProfileRow />
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Delete my account"
+        onPress={() => router.push('/delete-account')}
+        style={styles.deleteLink}
+        testID="open-delete-account"
+      >
+        <Text style={styles.deleteText}>Delete my account</Text>
+      </Pressable>
     </Screen>
   );
 }
@@ -118,6 +127,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
   },
+  deleteLink: { minHeight: sizes.touch, alignItems: 'center', justifyContent: 'center' },
+  deleteText: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.danger, textDecorationLine: 'underline' },
   name: { fontFamily: fontFamily.extrabold, fontSize: 20, color: colors.ink },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.body, color: colors.ink },

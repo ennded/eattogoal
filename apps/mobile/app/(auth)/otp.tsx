@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AppState, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '../../src/components/Button';
@@ -10,19 +10,12 @@ import { Screen } from '../../src/components/Screen';
 import { RESEND_SECONDS, retryAfterSeconds, sendOtp, verifyOtp } from '../../src/lib/authService';
 import { formatE164 } from '../../src/lib/phone';
 import { getOtpRequest } from '../../src/lib/secureStore';
+import { useCountdown } from '../../src/lib/useCountdown';
 import { colors, fontFamily, spacing, text } from '../../src/theme/tokens';
 
-/**
- * Seconds until a new code may be asked for. It is worked out from the clock, not by counting ticks, so it stays right
- * while the app is in the background or closed. null: the saved time is still being read.
- */
+/** Seconds until a new code may be asked for, also after the app was closed. null: the saved time is still being read. */
 function useResendCountdown(phone: string) {
-  const [resendAt, setResendAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const restart = (at: number) => {
-    setResendAt(at);
-    setNow(Date.now());
-  };
+  const { seconds, restart } = useCountdown(RESEND_SECONDS);
 
   useEffect(() => {
     let open = true;
@@ -32,23 +25,7 @@ function useResendCountdown(phone: string) {
     return () => {
       open = false;
     };
-  }, [phone]);
-
-  // Never more than 60, even if the phone's clock was changed.
-  const seconds = resendAt === null ? null : Math.min(RESEND_SECONDS, Math.max(0, Math.ceil((resendAt - now) / 1000)));
-  const running = seconds !== null && seconds > 0;
-  useEffect(() => {
-    if (!running) return undefined;
-    const update = () => setNow(Date.now());
-    const timer = setInterval(update, 1000);
-    const back = AppState.addEventListener('change', (state) => {
-      if (state === 'active') update();
-    });
-    return () => {
-      clearInterval(timer);
-      back.remove();
-    };
-  }, [running]);
+  }, [phone, restart]);
 
   return { seconds, restart };
 }

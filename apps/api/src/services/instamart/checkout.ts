@@ -8,6 +8,7 @@ import {
   type InstamartOrderStatus,
   type InstamartPreviewDocument,
 } from '../../models/Instamart.js';
+import { isAccountBlocked } from '../account/blocked.js';
 import { assertCurrentList } from '../planner/activePlans.js';
 import { InstamartError } from './errors.js';
 import type { CheckoutResult, InstamartClient, PaymentOption } from './types.js';
@@ -218,6 +219,8 @@ export class InstamartCheckout {
 
     let option: PaymentOption;
     try {
+      // Delete account blocks first and looks for open orders second. So either it sees this order, or this sees the block.
+      if (await isAccountBlocked(userId)) throw new ApiError(401, 'UNAUTHORIZED', 'This account was deleted');
       await this.refuseSecondOrder(preview._id);
       // Again, now that this order stops new changes to the plan.
       await assertCurrentList(preview);

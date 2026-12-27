@@ -31,9 +31,11 @@ export default function HomeScreen() {
     gcTime: 0,
   });
 
+  // Only an answer from now: an older one would send someone who just corrected the health check back to the doctor screen.
+  const destination = check.isFetchedAfterMount ? check.data : undefined;
   useEffect(() => {
-    if (check.data) router.replace(check.data);
-  }, [check.data, router]);
+    if (destination) router.replace(destination);
+  }, [destination, router]);
 
   if (check.isError) {
     return (

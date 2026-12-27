@@ -12,6 +12,7 @@ import * as ConsentsRoute from '../app/(app)/about-you/consents';
 import * as DoctorRoute from '../app/(app)/about-you/doctor';
 import * as FoodRoute from '../app/(app)/about-you/food';
 import * as HealthRoute from '../app/(app)/about-you/health-check';
+import * as EditHealthRoute from '../app/(app)/edit/health';
 import * as HomeRoute from '../app/(app)/home';
 import { queryClient } from '../src/lib/queryClient';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -33,6 +34,9 @@ const routes = {
   _layout: { default: Root },
   goals: GoalsRoute,
   '(app)/home': HomeRoute,
+  '(app)/plan': { default: () => null },
+  '(app)/profile': { default: () => null },
+  '(app)/edit/health': EditHealthRoute,
   '(app)/about-you/_layout': AboutLayout,
   '(app)/about-you/body': BodyRoute,
   '(app)/about-you/body-size': SizeRoute,
@@ -120,6 +124,31 @@ describe('back in About you', () => {
     await androidBack();
     await waitFor(() => expect(screen).toHavePathname('/about-you/health-check'));
     expect(screen.getByTestId('health-answer')).toHaveTextContent('Your last answer: Yes, one or more');
+  });
+});
+
+describe('"Yes" by mistake in the health check of Profile', () => {
+  it.each(['at once', 'after the app was closed'])('can be corrected %s, and the plan comes back', async (when) => {
+    eligible = false;
+    profile = profileBody({ healthEligible: false });
+    if (when === 'at once') {
+      await renderRouter(routes, { initialUrl: '/edit/health' });
+      await screen.findByTestId('condition-eating_disorder');
+      await press('health-yes');
+    } else {
+      await renderRouter(routes, { initialUrl: '/home' });
+    }
+    await waitFor(() => expect(screen).toHavePathname('/about-you/doctor'));
+    await press('doctor-change');
+    await waitFor(() => expect(screen).toHavePathname('/about-you/health-check'));
+    eligible = true;
+    profile = profileBody();
+    await screen.findByTestId('condition-eating_disorder');
+    await press('health-no');
+    await waitFor(() => expect(screen).toHavePathname('/about-you/consents'));
+    await press('consent-data');
+    await press('consents-finish');
+    await waitFor(() => expect(screen).toHavePathname('/plan'));
   });
 });
 

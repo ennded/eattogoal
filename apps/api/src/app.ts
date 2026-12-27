@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import type { Logger } from 'pino';
 import { healthRouter } from './routes/health.js';
 import { adminRouter } from './routes/admin/index.js';
+import { createAccountRouter } from './routes/account/index.js';
 import { createAuthRouter } from './routes/auth/index.js';
 import { createProfileRouter } from './routes/profile/index.js';
 import { createPantryRouter } from './routes/pantry/index.js';
@@ -13,6 +14,7 @@ import { createPlansRouter } from './routes/plans/index.js';
 import { createFoodsRouter } from './routes/foods/index.js';
 import { createRecipesRouter } from './routes/recipes/index.js';
 import { createInstamartDisabledRouter, createInstamartRouter } from './routes/instamart/index.js';
+import { AccountDeletion } from './services/account/deleteAccount.js';
 import { InstamartService } from './services/instamart/service.js';
 import { MockInstamartClient } from './services/instamart/mockClient.js';
 import type { InstamartClient } from './services/instamart/types.js';
@@ -27,6 +29,7 @@ import {
   LOG_REDACT_PATHS,
   LOG_REDACT_QUERY_KEYS,
 } from './config/constants.js';
+import { OtpService } from './services/otp/otpService.js';
 import type { SmsProvider } from './services/sms/SmsProvider.js';
 import type { GoalParser } from './services/goal/GoalParser.js';
 import type { GoogleVerifier } from './services/google/GoogleVerifier.js';
@@ -66,6 +69,11 @@ export function createApp(opts: AppOptions): Express {
     throw new Error('The mock Instamart client cannot be used in production.');
   }
   const app = express();
+  const instamartService = instamart && new InstamartService(instamart);
+  const otp = new OtpService({ secret: otpSecret, smsProvider, nodeEnv });
+  const deletion = new AccountDeletion({ instamart: instamartService, logger, now });
+  // server.ts finishes deletions that were cut off.
+  app.locals.accountDeletion = deletion;
 
   app.use(helmet());
   app.use(cors({ origin: webOrigin, credentials: true }));
@@ -103,8 +111,9 @@ export function createApp(opts: AppOptions): Express {
   );
   app.use(
     '/api/v1/auth',
-    createAuthRouter({ jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, googleVerifier, isProduction, logger, nodeEnv }),
+    createAuthRouter({ jwtSecret, jwtRefreshSecret, otp, deletion, googleVerifier, isProduction, logger }),
   );
+  app.use('/api/v1/account', createAccountRouter({ jwtSecret, otp, deletion }));
   app.use(
     '/api/v1/profile',
     createProfileRouter({ jwtSecret, goalParser, now }),
@@ -115,7 +124,7 @@ export function createApp(opts: AppOptions): Express {
   app.use('/api/v1/recipes', createRecipesRouter({ jwtSecret }));
   app.use(
     '/api/v1/instamart',
-    instamart ? createInstamartRouter({ jwtSecret, service: new InstamartService(instamart) }) : createInstamartDisabledRouter(),
+    instamartService ? createInstamartRouter({ jwtSecret, service: instamartService }) : createInstamartDisabledRouter(),
   );
 
   app.use(notFoundHandler);

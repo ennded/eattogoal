@@ -9,6 +9,7 @@ import { Progress } from './pages/Progress';
 import { Profile } from './pages/Profile';
 import { NotFound } from './pages/NotFound';
 import { GoalsPage } from './pages/GoalsPage';
+import { DeleteAccountPage } from './pages/DeleteAccountPage';
 import { LoginPage } from './pages/LoginPage';
 import { OtpVerifyPage } from './pages/OtpVerifyPage';
 import { AdminLayout } from './admin/AdminLayout';
@@ -39,6 +40,9 @@ export default function App() {
       <Route path="/goals" element={<GoalsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/login/otp" element={<OtpVerifyPage />} />
+
+      {/* Public, without login: the link for Google Play */}
+      <Route path="/delete-account" element={<DeleteAccountPage />} />
 
       {/* About You flow — no bottom tab bar */}
       <Route path="/about-you" element={<AboutYouFlow />} />

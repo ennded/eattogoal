@@ -35,6 +35,17 @@ export type {
   AuthResponse,
 } from './auth/schema.js';
 
+export {
+  DELETED_DATA,
+  KEPT_DATA,
+  DELETION_IS_PERMANENT,
+  deletionCodeSchema,
+  deletionRetrySchema,
+  deletionInfoSchema,
+  deletionResultSchema,
+} from './account/schema.js';
+export type { DeletionInfo, DeletionResult } from './account/schema.js';
+
 export { objectIdString } from './schemas/ids.js';
 
 export {

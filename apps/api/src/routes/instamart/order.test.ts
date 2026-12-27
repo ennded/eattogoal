@@ -1,9 +1,10 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import pino from 'pino';
 import { Types } from 'mongoose';
 import { createApp } from '../../app.js';
 import { loadEnv } from '../../config/env.js';
+import { AccountDeletionModel } from '../../models/AccountDeletion.js';
 import { FoodModel } from '../../models/Food.js';
 import {
   InstamartConnectionModel,
@@ -300,6 +301,22 @@ describe('order', () => {
     expectError(await user.order(billId), 409, 'BILL_CHANGED');
     expect(checkouts()).toHaveLength(0);
     expect((await user.order((await user.bill()).billId)).body.status).toBe('placed');
+  });
+
+  it('an order that starts while the account is being deleted is never sent to Swiggy', async () => {
+    const user = await ready();
+    const { billId } = await user.bill();
+    // The account is blocked after this request passed the login check.
+    const create = InstamartOrderModel.create.bind(InstamartOrderModel) as Json;
+    const spy = vi.spyOn(InstamartOrderModel, 'create').mockImplementation((async (doc: Json) => {
+      await AccountDeletionModel.create({ _id: user.id, state: 'checking', since: clock });
+      return create(doc);
+    }) as Json);
+    expectError(await user.order(billId), 401, 'UNAUTHORIZED');
+    spy.mockRestore();
+    expect(checkouts()).toHaveLength(0);
+    expect(await InstamartOrderModel.countDocuments()).toBe(0);
+    await AccountDeletionModel.deleteMany({});
   });
 
   it('a double tap orders once', async () => {

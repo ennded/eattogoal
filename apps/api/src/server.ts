@@ -4,7 +4,9 @@ import dotenv from 'dotenv';
 import pino from 'pino';
 import { loadEnv } from './config/env.js';
 import { createApp } from './app.js';
+import mongoose from 'mongoose';
 import { connectWithRetry, disconnect } from './db/connect.js';
+import { keepDeletionsGoing, type AccountDeletion } from './services/account/deleteAccount.js';
 import { ConsoleSmsProvider } from './services/sms/SmsProvider.js';
 import { MockGoalParser } from './services/goal/GoalParser.js';
 import { MockGoogleVerifier, RealGoogleVerifier } from './services/google/GoogleVerifier.js';
@@ -67,6 +69,7 @@ const app = createApp({
   instamart,
 });
 
+keepDeletionsGoing(app.locals.accountDeletion as AccountDeletion, mongoose.connection);
 connectWithRetry(env.MONGODB_URI, logger);
 
 const server = app.listen(env.PORT, () => {
