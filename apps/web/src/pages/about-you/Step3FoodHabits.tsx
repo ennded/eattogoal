@@ -66,13 +66,9 @@ const STYLE_OPTIONS = [
 ];
 
 const REGION_OPTIONS = [
-  { value: 'pan_indian', label: 'Pan-Indian' },
   { value: 'north_indian', label: 'North Indian' },
   { value: 'south_indian', label: 'South Indian' },
   { value: 'maharashtrian', label: 'Maharashtrian' },
-  { value: 'gujarati', label: 'Gujarati' },
-  { value: 'bengali', label: 'Bengali' },
-  { value: 'punjabi', label: 'Punjabi' },
 ];
 
 // The schema has defaults, so the form values (input) differ slightly from the saved data (output).

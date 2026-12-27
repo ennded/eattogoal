@@ -76,7 +76,7 @@ export function AdminGroceryItemsPage() {
               <option value="">None</option>
               {(foodsQuery.data ?? []).map((food) => (
                 <option key={food.id} value={food.id}>
-                  {food.name}
+                  {food.displayName ?? food.name}
                 </option>
               ))}
             </select>

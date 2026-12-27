@@ -3,6 +3,8 @@ import type { Allergen, DietType, FoodCategory } from '@eat2goal/shared';
 
 export interface FoodDocument {
   name: string;
+  /** What users see. Missing: `name`. */
+  displayName?: string;
   localNames: string[];
   category: FoodCategory;
   per100g: {
@@ -29,6 +31,7 @@ export interface FoodDocument {
 const foodSchema = new Schema<FoodDocument>(
   {
     name: { type: String, required: true, trim: true },
+    displayName: { type: String, trim: true },
     localNames: { type: [String], default: [] },
     category: { type: String, required: true },
     per100g: {

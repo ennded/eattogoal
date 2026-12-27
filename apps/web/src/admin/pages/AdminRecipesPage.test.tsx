@@ -20,11 +20,12 @@ const draftRecipe = {
   status: 'draft',
   steps: ['Wash the rice.', 'Boil for 15 minutes.'],
   cookMinutes: 20,
+  seasonings: [{ id: 'hing', sure: false }],
   computed: {
     nutrition: { kcal: 195, protein: 4.1, carbs: 42, fat: 0.5, fibre: 0.6 },
     dietType: 'vegan',
     jainSafe: true,
-    allergens: [],
+    allergens: ['gluten'],
     costPerServing: 0,
   },
 };
@@ -179,6 +180,15 @@ describe('AdminRecipesPage: editing a recipe', () => {
 
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(patches[0]).toEqual({ steps: [], cookMinutes: null, status: 'draft' });
+  });
+
+  it('changing the masala saves it', async () => {
+    const form = await openEditor();
+    expect(form.getByLabelText('hing')).toHaveValue('maybe');
+    fireEvent.change(form.getByLabelText('mustard seeds'), { target: { value: 'yes' } });
+    save(form);
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toEqual({ seasonings: [{ id: 'hing', sure: false }, { id: 'mustard_seeds', sure: true }], status: 'draft' });
   });
 
   it('saving with no change sends nothing', async () => {

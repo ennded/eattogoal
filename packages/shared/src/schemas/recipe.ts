@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { objectIdString } from './ids.js';
+import { recipeSeasoningsSchema } from './seasonings.js';
 import {
   allergenSchema,
   dietTypeSchema,
@@ -60,11 +61,13 @@ export const recipeInputSchema = z.object({
   steps: recipeStepsSchema.default([]),
   /** null: not known yet. */
   cookMinutes: cookMinutesSchema.nullable().default(null),
+  /** Masala and tempering that can hide an allergen. null: not recorded yet (see recipeSeasoningsSchema). */
+  seasonings: recipeSeasoningsSchema.default(null),
 });
 export type RecipeInput = z.infer<typeof recipeInputSchema>;
 
 /**
- * Fields that are not sent stay as they are, so `tags`, `steps` and `cookMinutes` have no default here
+ * Fields that are not sent stay as they are, so `tags`, `steps`, `cookMinutes` and `seasonings` have no default here
  * (in zod 4 a default still applies inside `.partial()`, which would wipe the saved value).
  * `status` keeps its default on purpose: an edited recipe goes back to draft, because it needs review again.
  */
@@ -73,6 +76,7 @@ export const recipeUpdateSchema = recipeInputSchema
     tags: recipeInputSchema.shape.tags.unwrap(),
     steps: recipeStepsSchema,
     cookMinutes: cookMinutesSchema.nullable(),
+    seasonings: recipeSeasoningsSchema,
   })
   .partial();
 export type RecipeUpdate = z.infer<typeof recipeUpdateSchema>;

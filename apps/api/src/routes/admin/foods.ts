@@ -31,6 +31,7 @@ function toFoodDto(doc: HydratedDocument<FoodDocument>): Food {
   return {
     id: doc._id.toString(),
     name: doc.name,
+    displayName: doc.displayName,
     localNames: doc.localNames,
     category: doc.category,
     per100g: doc.per100g,

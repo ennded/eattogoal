@@ -33,7 +33,7 @@ export const SIDE_FOOD_NAMES = SIDES.map((side) => side.foodName);
  * The simple protein sides the planner may add. Numbers come from the Food, PortionMeasure and GroceryItem tables.
  * Who may eat them is decided by `sideFits` in the planner, with the same diet and allergy rules as recipes.
  */
-export async function loadProteinSides(foods: Array<FoodNutritionSource & { id: string }>): Promise<ProteinSide[]> {
+export async function loadProteinSides(foods: Array<FoodNutritionSource & { id: string; displayName?: string }>): Promise<ProteinSide[]> {
   const measureNames = SIDES.flatMap((side) => ('measure' in side.serving ? [side.serving.measure] : []));
   const measures = await PortionMeasureModel.find({ name: { $in: measureNames } }).lean();
   const sides: ProteinSide[] = [];
@@ -47,7 +47,7 @@ export async function loadProteinSides(foods: Array<FoodNutritionSource & { id: 
     const computed = computeRecipeNutrition({ ingredients }, { [food.id]: food });
     sides.push({
       id: food.id,
-      name: food.name,
+      name: food.displayName ?? food.name,
       dietType: DIET_TYPE_RANK[computed.dietType] >= DIET_TYPE_RANK[minDietType] ? computed.dietType : minDietType,
       jainSafe: computed.jainSafe,
       allergens: [...new Set([...computed.allergens, allergen])],

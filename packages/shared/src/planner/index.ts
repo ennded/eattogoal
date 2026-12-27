@@ -13,6 +13,8 @@ export type { FilterOptions, RejectReason } from './filter.js';
 export { mainProteinSource, proteinSourceOfFood } from './proteinSource.js';
 export { scoreRecipe, averageCostPerServing, proteinPer100Kcal, SCORE_WEIGHTS } from './score.js';
 export type { ScoreContext, ScoreResult, ScoreReason, PantryStock, MealEaten } from './score.js';
+export { SOYA_LIMITS, hasSoya, soyaProtein, soyaPortionFits, soyaProblems } from './soya.js';
+export type { SoyaLimits } from './soya.js';
 export { createRng, pickWeighted } from './rng.js';
 export { fitPortion, formatQuantity, portionOptions, MIN_PORTION, MAX_PORTION, DOUBLE_PORTION } from './portion.js';
 export type { FittedPortion } from './portion.js';

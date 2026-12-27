@@ -1,0 +1,95 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FoodModel } from '../models/Food.js';
+import { GroceryItemModel } from '../models/GroceryItem.js';
+import { RecipeModel } from '../models/Recipe.js';
+import { importSampleData } from '../seed.js';
+import { clearMongoCollections, startMongoMemory, stopMongoMemory } from '../test/mongoMemory.js';
+import { readDataFile } from './checkRecipes.js';
+import { updateRecipes, type UpdateData } from './updateRecipes.js';
+
+const food = (name: string, extra: object = {}) => ({ name, category: 'pulse', per100g: { kcal: 340, protein: 20, carbs: 60, fat: 2, fibre: 10 }, dietType: 'vegan', jainSafe: true, allergens: [], ...extra });
+const recipe = (name: string, foods: string[], extra: object = {}) => ({
+  name, ingredients: foods.map((foodName) => ({ foodName, rawGrams: 50 })), mealTypes: ['lunch'], regions: ['pan_indian'], styles: ['home'], servingMeasure: { portionMeasureName: '1 katori', quantity: 1 }, ...extra,
+});
+const oil = food('Mustard Oil', { category: 'fat_oil', per100g: { kcal: 884, protein: 0, carbs: 0, fat: 100, fibre: 0 } });
+const curd = food('Curd', { category: 'dairy', dietType: 'veg', allergens: ['milk'], per100g: { kcal: 60, protein: 3.5, carbs: 4.7, fat: 3.3, fibre: 0 } });
+
+const DATA = {
+  foods: [food('Toor Dal', { displayName: 'Toor Dal (Pigeon Peas)' }), { ...oil, allergens: ['mustard'] }, curd, food('Rajma')],
+  groceryItems: [{ name: 'Rajma', foodIds: ['Rajma'], packSizes: [{ label: '500 g', grams: 500 }], shelfLifeDays: 180, pricePer100g: 15, priceSource: 'mock' }],
+  recipes: [
+    recipe('Dal Tadka (Tempered Lentils)', ['Toor Dal', 'Mustard Oil'], { previousName: 'Dal Tadka', seasonings: [{ id: 'hing', sure: false }] }),
+    recipe('Dal Dahi (Lentils, Curd)', ['Toor Dal', 'Curd'], { previousName: 'Dal Curd', seasonings: [] }),
+    recipe('Gone (Deleted)', ['Toor Dal'], { previousName: 'Gone', seasonings: [] }),
+    recipe('Rajma', ['Rajma'], { seasonings: [{ id: 'mustard_seeds', sure: true }], status: 'approved' }),
+  ],
+} as unknown as UpdateData;
+
+beforeAll(startMongoMemory, 300_000);
+afterEach(clearMongoCollections);
+afterAll(stopMongoMemory);
+
+/** A database from before this feature: old names, no masala, mustard oil without its allergen, wrong Jain flag. */
+beforeEach(async () => {
+  await importSampleData(
+    { foods: [food('Toor Dal'), oil, curd], portionMeasures: [{ name: '1 katori', grams: 150, measured: true }], groceryItems: [], recipes: [recipe('Dal Tadka', ['Toor Dal', 'Mustard Oil']), recipe('Dal Curd', ['Toor Dal', 'Curd'])] },
+    { approveRecipes: true },
+  );
+  await RecipeModel.collection.updateMany({}, { $unset: { seasonings: '' }, $set: { 'computed.allergens': [], 'computed.jainSafe': true, steps: ['My own step'] } });
+  await FoodModel.updateOne({ name: 'Toor Dal' }, { 'per100g.protein': 21.5 }); // corrected by an admin
+});
+
+const everything = async () => JSON.stringify([await FoodModel.find().sort({ _id: 1 }).lean(), await RecipeModel.find().sort({ _id: 1 }).lean(), await GroceryItemModel.find().lean()]);
+
+describe('updateRecipes', () => {
+  it('a preview lists the changes and writes nothing', async () => {
+    const before = await everything();
+    const report = await updateRecipes(DATA, false);
+    expect(await everything()).toBe(before);
+    expect(report).toContain('Food Rajma: would be added');
+    expect(report).toContain('Recipe Rajma: would be added as draft');
+    expect(report.find((l) => l.startsWith('Recipe Dal Tadka:'))).toMatch(/would change: renamed to "Dal Tadka \(Tempered Lentils\)"; masala recorded: hing \(not sure\)/);
+  });
+
+  it('saving keeps ids, status, grams, steps and food values, and adds new dishes as draft', async () => {
+    const [tadka, dahi] = [(await RecipeModel.findOne({ name: 'Dal Tadka' }).lean())!, (await RecipeModel.findOne({ name: 'Dal Curd' }).lean())!];
+    const report = await updateRecipes(DATA, true);
+
+    const newTadka = (await RecipeModel.findById(tadka._id).lean())!;
+    expect(newTadka).toMatchObject({ name: 'Dal Tadka (Tempered Lentils)', status: 'approved', steps: ['My own step'], ingredients: tadka.ingredients });
+    expect(newTadka.computed.allergens).toEqual(['gluten', 'mustard']); // hing, mustard oil
+    const newDahi = (await RecipeModel.findById(dahi._id).lean())!;
+    expect(newDahi.computed.jainSafe).toBe(false); // curd with dal
+    expect(newDahi.computed.nutrition.protein).toBeCloseTo((21.5 + 3.5) / 2, 1); // the admin's value is used
+
+    expect((await FoodModel.findOne({ name: 'Toor Dal' }).lean())).toMatchObject({ displayName: 'Toor Dal (Pigeon Peas)', per100g: { protein: 21.5 } });
+    expect((await FoodModel.findOne({ name: 'Mustard Oil' }).lean())!.allergens).toEqual(['mustard']);
+    expect(report).toContain('Food Toor Dal: protein differ from the file, kept as saved');
+
+    const added = (await RecipeModel.findOne({ name: 'Rajma' }).lean())!;
+    expect(added.status).toBe('draft'); // also when the file says approved
+    expect(added.computed.allergens).toEqual(['mustard']);
+    expect(added.computed.costPerServing).toBe(7.5);
+    expect(await RecipeModel.countDocuments()).toBe(3); // the deleted dish did not come back
+    expect(report).toContain('Recipe Gone: not found, skipped');
+  });
+
+  it('keeps masala and names a person set, and a second run changes nothing', async () => {
+    await RecipeModel.updateOne({ name: 'Dal Tadka' }, { seasonings: [{ id: 'sesame_seeds', sure: true }] });
+    await FoodModel.updateOne({ name: 'Toor Dal' }, { displayName: 'Arhar Dal' });
+    await updateRecipes(DATA, true);
+    expect((await RecipeModel.findOne({ name: 'Dal Tadka (Tempered Lentils)' }).lean())!.computed.allergens).toEqual(['mustard', 'sesame']);
+    expect((await FoodModel.findOne({ name: 'Toor Dal' }).lean())!.displayName).toBe('Arhar Dal');
+    const after = await everything();
+    const again = await updateRecipes(DATA, true);
+    expect(await everything()).toBe(after);
+    expect(again.filter((l) => !/kept as saved|not found, skipped/.test(l))).toEqual([]);
+  });
+
+  it('has nothing to do on a database made from the real files', async () => {
+    await clearMongoCollections();
+    const data = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), recipes: await readDataFile('recipes') } as UpdateData;
+    await importSampleData({ ...data, portionMeasures: await readDataFile('portionMeasures') });
+    expect(await updateRecipes(data, true)).toEqual([]);
+  }, 60_000);
+});

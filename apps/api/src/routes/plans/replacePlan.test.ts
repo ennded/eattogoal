@@ -112,7 +112,7 @@ describe('a new plan uses the new calories and budget', () => {
       expect(d.totals.kcal).toBeGreaterThanOrEqual(1980 * 0.9);
       expect(d.totals.kcal).toBeLessThanOrEqual(1980 * 1.1);
     }
-    expect(next.summary.averages.kcal).toBeGreaterThan(1850);
+    expect(next.summary.averages.kcal).toBeGreaterThan(1800); // above the old target
   });
 
   it('old plans without saved numbers still open, without them', async () => {

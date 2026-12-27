@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { sexSchema } from '../nutrition/schema.js';
-import { userDietTypeSchema, allergenSchema, regionSchema, recipeStyleSchema } from '../schemas/enums.js';
+import { userDietTypeSchema, allergenSchema, regionChoiceSchema, regionSchema, recipeStyleSchema } from '../schemas/enums.js';
 
 export const bodySchema = z.object({
   age: z.number().int().min(18, 'Must be at least 18').max(120),
@@ -24,6 +24,10 @@ export const foodHabitsSchema = z.object({
   region: regionSchema,
 });
 export type FoodHabits = z.infer<typeof foodHabitsSchema>;
+
+/** PUT /profile/region: only the region. The other food answers stay as they are. */
+export const saveRegionRequestSchema = z.strictObject({ region: regionChoiceSchema });
+export type SaveRegionRequest = z.infer<typeof saveRegionRequestSchema>;
 
 export const budgetSchema = z.object({
   weeklyBudgetInr: z.number().int().min(500).max(50000),

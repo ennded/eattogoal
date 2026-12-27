@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { allergenSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
 import { cookMinutesSchema, nutritionPerServingSchema, recipeStepsSchema } from '../schemas/recipe.js';
 
@@ -16,7 +17,12 @@ export const recipeDetailResponseSchema = z.object({
   name: z.string().min(1),
   cookMinutes: cookMinutesSchema.nullable(),
   steps: recipeStepsSchema,
+  /** The main ingredients, with oil and ghee. Masala is left out, but its allergens are in the lists below. */
   ingredients: z.array(recipeDetailIngredientSchema),
+  /** Allergens in the dish, also from masala and tempering. */
+  allergens: z.array(allergenSchema),
+  /** Allergens it may have (for example wheat in hing). The planner treats them as if they are there. */
+  mayContain: z.array(allergenSchema),
   nutrition: nutritionPerServingSchema,
 });
 export type RecipeDetailResponse = z.infer<typeof recipeDetailResponseSchema>;

@@ -10,6 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "seed": "tsx src/seed.ts",
+    "check-recipes": "tsx src/scripts/checkRecipes.ts",
+    "update-recipes": "tsx src/scripts/updateRecipes.ts",
     "add-piece-weights": "tsx src/scripts/addPieceWeights.ts",
     "instamart:live-check": "tsx src/scripts/instamartLiveCheck.ts"
   },

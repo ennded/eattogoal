@@ -19,6 +19,21 @@ describe('FoodForm: yield factor', () => {
     expect((await add('Banana', '')).yieldFactor).toBeUndefined();
   });
 
+  it('saves the display name, and none when it is empty', async () => {
+    const onSubmit = vi.fn();
+    render(<FoodForm onSubmit={onSubmit} isSubmitting={false} />);
+    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: 'Spinach' } });
+    fireEvent.change(screen.getByLabelText(/display name/i), { target: { value: 'Palak (Spinach)' } });
+    fireEvent.click(screen.getByRole('button', { name: /add food/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ name: 'Spinach', displayName: 'Palak (Spinach)' });
+    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: 'Rice' } });
+    fireEvent.change(screen.getByLabelText(/display name/i), { target: { value: '  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /add food/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    expect(onSubmit.mock.calls[1]![0].displayName).toBeUndefined();
+  });
+
   it('refuses 0', async () => {
     const onSubmit = vi.fn();
     render(<FoodForm onSubmit={onSubmit} isSubmitting={false} />);

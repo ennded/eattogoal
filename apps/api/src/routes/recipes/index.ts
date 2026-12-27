@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { recipeFeedbackRequestSchema, type RecipeDetailResponse } from '@eat2goal/shared';
+import { allergensFromName, recipeFeedbackRequestSchema, seasoningAllergens, type Allergen, type RecipeDetailResponse } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
 import { ProfileModel } from '../../models/Profile.js';
@@ -9,6 +9,7 @@ import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { notEligibleError } from '../../services/planner/plannerContext.js';
+import { plainSeasonings } from '../admin/recipeComputation.js';
 import { parseBody } from '../admin/validateBody.js';
 
 /** Shown for an ingredient whose food was deleted, so the list still has every line of the recipe. */
@@ -32,8 +33,13 @@ export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Route
           (recipe.status === 'retired' && (await MealPlanModel.exists({ userId, 'days.meals.recipeId': recipe._id }))));
       if (!recipe || !visible) throw new ApiError(404, 'NOT_FOUND', 'Recipe not found');
 
-      const foods = await FoodModel.find({ _id: { $in: recipe.ingredients.map((i) => i.foodId) } }, { name: 1 }).lean();
-      const names = new Map(foods.map((f) => [f._id.toString(), f.name]));
+      const foods = await FoodModel.find({ _id: { $in: recipe.ingredients.map((i) => i.foodId) } }, { name: 1, displayName: 1, allergens: 1 }).lean();
+      const names = new Map(foods.map((f) => [f._id.toString(), f.displayName ?? f.name]));
+      // The same rules as the planner: what it treats as an allergen is always in one of the two lists.
+      const hidden = seasoningAllergens(plainSeasonings(recipe.seasonings));
+      const certain = new Set<Allergen>([...foods.flatMap((f) => [...f.allergens, ...allergensFromName(f.name)]), ...hidden.contains]);
+      const mayContain = hidden.mayContain.filter((a) => !certain.has(a));
+      for (const saved of recipe.computed.allergens) if (!mayContain.includes(saved)) certain.add(saved);
       const { kcal, protein, carbs, fat, fibre } = recipe.computed.nutrition;
       const body: RecipeDetailResponse = {
         id: recipe._id.toString(),
@@ -45,6 +51,8 @@ export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Route
           name: names.get(i.foodId.toString()) ?? REMOVED_FOOD,
           rawGrams: i.rawGrams,
         })),
+        allergens: [...certain].sort(),
+        mayContain,
         nutrition: { kcal, protein, carbs, fat, fibre },
       };
       res.json(body);

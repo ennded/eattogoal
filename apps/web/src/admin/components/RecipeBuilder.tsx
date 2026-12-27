@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   MAX_RECIPE_STEPS,
   MAX_RECIPE_STEP_LENGTH,
+  SEASONING_ALLERGENS,
   computeRecipeNutrition,
   cookMinutesSchema,
   cookedToRawGrams,
@@ -9,6 +10,7 @@ import {
   rawToCookedGrams,
   recipeStyleSchema,
   regionSchema,
+  seasoningIdSchema,
   type Food,
   type FoodNutritionSource,
   type MealType,
@@ -16,6 +18,7 @@ import {
   type Recipe,
   type Region,
   type RecipeInput,
+  type RecipeSeasonings,
   type RecipeStyle,
 } from '@eat2goal/shared';
 import { Button } from '../../components/Button';
@@ -70,6 +73,52 @@ function ChipToggle<T extends string>({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Masala and tempering that can hide an allergen. "Not recorded" is not the same as "none": the app then treats the
+ * recipe as having every allergen that masala can hide.
+ */
+function SeasoningsEditor({ value, onChange }: { value: RecipeSeasonings; onChange: (value: RecipeSeasonings) => void }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="text-sm font-semibold text-ink-soft">Masala that can hide an allergen</legend>
+      <label className="flex items-center gap-2 text-sm text-ink">
+        <input type="checkbox" checked={value !== null} onChange={(event) => onChange(event.target.checked ? [] : null)} />
+        I checked the masala of this dish
+      </label>
+      {value === null ? (
+        <p className="text-sm text-ink-soft">Not recorded yet, so the recipe counts as having mustard, sesame and gluten.</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          {seasoningIdSchema.options.map((id) => {
+            const saved = value.find((s) => s.id === id);
+            const name = id.replace('_', ' ');
+            return (
+              <label key={id} className="flex flex-col gap-1 text-sm text-ink-soft">
+                <span className="capitalize">
+                  {name} ({SEASONING_ALLERGENS[id].join(', ')})
+                </span>
+                <select
+                  aria-label={name}
+                  value={saved ? (saved.sure ? 'yes' : 'maybe') : 'no'}
+                  onChange={(event) => {
+                    const rest = value.filter((s) => s.id !== id);
+                    onChange(event.target.value === 'no' ? rest : [...rest, { id, sure: event.target.value === 'yes' }]);
+                  }}
+                  className="rounded-lg border border-line px-2 py-2 text-ink"
+                >
+                  <option value="no">Not in the dish</option>
+                  <option value="yes">In the dish</option>
+                  <option value="maybe">Not sure</option>
+                </select>
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </fieldset>
   );
 }
 
@@ -189,6 +238,7 @@ export function RecipeBuilder({
   const [quantity, setQuantity] = useState(initial?.servingMeasure.quantity ?? 1);
   const [steps, setSteps] = useState<string[]>(initial?.steps ?? []);
   const [cookMinutes, setCookMinutes] = useState(initial?.cookMinutes != null ? String(initial.cookMinutes) : '');
+  const [seasonings, setSeasonings] = useState<RecipeSeasonings>(initial?.seasonings ?? null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const foodsById = useMemo(() => {
@@ -203,10 +253,10 @@ export function RecipeBuilder({
       .map((row) => ({ foodId: row.foodId, rawGrams: rawGramsOf(row, foodsById[row.foodId]) }));
     if (validIngredients.length === 0) return null;
     return computeRecipeNutrition(
-      { ingredients: validIngredients },
+      { ingredients: validIngredients, seasonings },
       foodsById as Record<string, FoodNutritionSource>,
     );
-  }, [ingredients, foodsById]);
+  }, [ingredients, foodsById, seasonings]);
 
   function updateIngredient(index: number, patch: Partial<IngredientRow>) {
     setIngredients((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -248,6 +298,7 @@ export function RecipeBuilder({
       status: 'draft',
       steps: savedSteps,
       cookMinutes: time.value,
+      seasonings,
     });
   }
 
@@ -286,7 +337,7 @@ export function RecipeBuilder({
                 <option value="">Select a food</option>
                 {foods.map((option) => (
                   <option key={option.id} value={option.id}>
-                    {option.name}
+                    {option.displayName ?? option.name}
                   </option>
                 ))}
               </select>
@@ -405,6 +456,8 @@ export function RecipeBuilder({
         </label>
       </div>
 
+      <SeasoningsEditor value={seasonings} onChange={setSeasonings} />
+
       <StepsEditor steps={steps} onChange={setSteps} />
 
       <label className="flex w-48 flex-col gap-1 text-sm text-ink-soft">
@@ -431,6 +484,10 @@ export function RecipeBuilder({
             <span className="font-bold">{livePreview.kcal} kcal</span> · {livePreview.protein}g
             protein · {livePreview.carbs}g carbs · {livePreview.fat}g fat · {livePreview.fibre}g
             fibre · <span className="capitalize">{livePreview.dietType}</span>
+            {livePreview.jainSafe ? ' · Jain-safe' : ''}
+            <div data-testid="live-allergens">
+              Allergens: {livePreview.allergens.map((a) => a.replace('_', ' ')).join(', ') || 'none'}
+            </div>
           </>
         ) : (
           'Pick at least one food to see live nutrition.'

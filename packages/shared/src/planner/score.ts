@@ -1,6 +1,6 @@
 import type { AddOnCard, MainGoalCard } from '../goals/schema.js';
 import { CHECK_PLAN_FAT_PERCENT_RANGE } from '../nutrition/constants.js';
-import type { MealType, Region, RecipeStyle } from '../schemas/enums.js';
+import { regionChoiceSchema, type MealType, type Region, type RecipeStyle } from '../schemas/enums.js';
 import { mainProteinSource } from './proteinSource.js';
 import type { FoodLookup, PlannerRecipe, ProteinSource } from './types.js';
 
@@ -30,8 +30,10 @@ export const SCORE_WEIGHTS = {
   lowCost: 40,
   /** Recipe style matches the user's food style. */
   styleMatch: 3,
-  /** Recipe region matches the user's region. */
-  regionMatch: 3,
+  /** Recipe region matches the region the user picked (North, South or Maharashtra). */
+  regionMatch: 10,
+  /** The same for a region saved before, which cannot be picked any more (such as Pan-Indian). */
+  regionMatchOlder: 3,
   /** Eaten in the last 7 days (day 0 to 7). */
   eatenLast7Days: -12,
   /** Eaten 8 to 14 days ago. */
@@ -175,7 +177,7 @@ export function scoreRecipe(recipe: PlannerRecipe, context: ScoreContext): Score
 
   // Style and region
   if (context.foodStyle && recipe.styles.includes(context.foodStyle)) add('style', SCORE_WEIGHTS.styleMatch, `style: ${context.foodStyle}`);
-  if (context.region && recipe.regions.includes(context.region)) add('region', SCORE_WEIGHTS.regionMatch, `region: ${context.region}`);
+  if (context.region && recipe.regions.includes(context.region)) add('region', regionChoiceSchema.safeParse(context.region).success ? SCORE_WEIGHTS.regionMatch : SCORE_WEIGHTS.regionMatchOlder, `region: ${context.region}`);
 
   // Eaten recently: only the most recent time counts
   const lastEaten = context.recentMeals.filter((m) => m.recipeId === recipe.id).reduce<number | null>((min, m) => (min === null ? m.daysAgo : Math.min(min, m.daysAgo)), null);

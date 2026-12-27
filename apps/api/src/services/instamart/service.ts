@@ -442,7 +442,7 @@ export class InstamartService {
       throw new ApiError(409, 'NOTHING_TO_BUY', 'You have everything for this plan at home.');
     const foods = await FoodModel.find(
       { _id: { $in: toBuy.map((i) => i.foodId) } },
-      { name: 1, localNames: 1, category: 1, densityGPerMl: 1, gramsPerPiece: 1, gramsPerBunch: 1 },
+      { name: 1, displayName: 1, localNames: 1, category: 1, densityGPerMl: 1, gramsPerPiece: 1, gramsPerBunch: 1 },
     ).lean();
     const shelfLife = await shelfLifeByFood(toBuy.map((i) => i.foodId));
     const foodById = new Map(foods.map((f) => [f._id.toString(), f]));
@@ -463,6 +463,7 @@ export class InstamartService {
             {
               foodId: item.foodId,
               name,
+              displayName: item.name,
               localNames: food?.localNames ?? [],
               category: food?.category ?? 'other',
               toBuyGrams: item.toBuyGrams,
@@ -486,7 +487,7 @@ export class InstamartService {
             throw err;
           return {
             foodId: item.foodId,
-            name,
+            name: item.name,
             toBuyGrams: item.toBuyGrams,
             status: 'could_not_check',
             notes: ['Instamart did not answer for this item. Try again.'],

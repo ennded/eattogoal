@@ -16,6 +16,7 @@ import {
   type Sex,
   savePinnedMealsRequestSchema,
   saveAvoidFoodsRequestSchema,
+  saveRegionRequestSchema,
 } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
 import { ProfileModel, type IProfile } from '../../models/Profile.js';
@@ -150,6 +151,18 @@ export function createProfileRouter({ jwtSecret, goalParser }: ProfileRouterOpti
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
       );
 
+      res.json(toProfileDto(profile));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /profile/region: changes only the region. The next plan uses it.
+  router.put('/region', auth, async (req: Request, res: Response, next) => {
+    try {
+      const { region } = parseBody(saveRegionRequestSchema, req.body);
+      const profile = await ProfileModel.findOneAndUpdate({ userId: req.user!.sub }, { $set: { region } }, { returnDocument: 'after' });
+      if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
       res.json(toProfileDto(profile));
     } catch (err) {
       next(err);

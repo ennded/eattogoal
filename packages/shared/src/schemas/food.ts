@@ -13,6 +13,8 @@ export type Per100g = z.infer<typeof per100gSchema>;
 
 export const foodInputSchema = z.object({
   name: z.string().min(1).max(200),
+  /** What users see: the local name with English in brackets, such as "Palak (Spinach)". Missing: `name` is shown. */
+  displayName: z.string().trim().min(1).max(200).optional(),
   localNames: z.array(z.string().min(1)).default([]),
   category: foodCategorySchema,
   /** Always for 100 g of RAW food (dry rice, dry dal, uncooked meat). */

@@ -11,7 +11,10 @@ import type { InstamartProduct, InstamartVariation } from './types.js';
 
 export interface MatchFood {
   foodId: string;
+  /** The name to search for and to compare products with. */
   name: string;
+  /** The name on the preview, when it is not `name`. It is never searched. */
+  displayName?: string;
   /** Other names (Dahi for Curd). Accepted in product names, and searched when the name finds nothing. */
   localNames: string[];
   category: FoodCategory;
@@ -356,7 +359,7 @@ export function matchLine(
   products: InstamartProduct[],
   user: MatchUser,
 ): PreviewLine {
-  const line = { foodId: food.foodId, name: food.name, toBuyGrams: food.toBuyGrams };
+  const line = { foodId: food.foodId, name: food.displayName ?? food.name, toBuyGrams: food.toBuyGrams };
   const need = food.toBuyGrams;
   const choices: Choice[] = [];
   let excluded = 0;

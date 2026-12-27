@@ -11,7 +11,7 @@ import { ApiError } from '../../middleware/errorHandler.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { paginationQuerySchema, parseQuery } from './pagination.js';
 import { parseBody } from './validateBody.js';
-import { computeRecipeComputedFields } from './recipeComputation.js';
+import { computeRecipeComputedFields, plainSeasonings } from './recipeComputation.js';
 
 export const adminRecipesRouter = Router();
 adminRecipesRouter.param('id', validateObjectIdParam);
@@ -39,6 +39,7 @@ function toRecipeDto(doc: HydratedDocument<RecipeDocument>): Recipe {
     status: doc.status,
     steps: [...doc.steps],
     cookMinutes: doc.cookMinutes ?? null,
+    seasonings: plainSeasonings(doc.seasonings),
     computed: doc.computed,
   };
 }
@@ -83,6 +84,7 @@ adminRecipesRouter.post('/recipes', async (req, res, next) => {
     const computed = await computeRecipeComputedFields(
       input.ingredients,
       input.servingMeasure.portionMeasureId,
+      input.seasonings,
     );
     const doc = await RecipeModel.create({ ...input, computed });
     res.status(201).json(toRecipeDto(doc));
@@ -113,6 +115,7 @@ adminRecipesRouter.patch('/recipes/:id', async (req, res, next) => {
     doc.computed = await computeRecipeComputedFields(
       ingredients,
       doc.servingMeasure.portionMeasureId.toString(),
+      plainSeasonings(doc.seasonings),
     );
 
     await doc.save();

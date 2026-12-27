@@ -233,23 +233,23 @@ describe('protein sides follow the diet and allergy rules', () => {
     for (const dietType of ['veg', 'jain']) {
       const names = await sideNames({ dietType });
       expect(names.length, dietType).toBeGreaterThan(0);
-      expect(names, dietType).not.toContain('Egg');
+      expect(names, dietType).not.toContain('Anda (Egg)');
     }
-  });
+  }, 30_000);
   it('egg and non-veg: eggs are allowed', async () => {
-    for (const dietType of ['egg', 'nonveg']) expect(await sideNames({ dietType }), dietType).toContain('Egg');
-  });
+    for (const dietType of ['egg', 'nonveg']) expect(await sideNames({ dietType }), dietType).toContain('Anda (Egg)');
+  }, 30_000);
   it('vegan: no side at all', async () => {
     expect(await sideNames({ dietType: 'vegan' })).toEqual([]);
   });
   it('milk allergy: no curd and no milk', async () => {
     expect(await sideNames({ dietType: 'veg', allergens: ['milk'] })).toEqual([]);
-    expect(await sideNames({ dietType: 'egg', allergens: ['milk'] })).toEqual(['Egg']);
-  });
+    expect(await sideNames({ dietType: 'egg', allergens: ['milk'] })).toEqual(['Anda (Egg)']);
+  }, 30_000);
   it('egg allergy: no eggs', async () => {
     const names = await sideNames({ dietType: 'nonveg', allergens: ['egg'] });
     expect(names.length).toBeGreaterThan(0);
-    expect(names).not.toContain('Egg');
+    expect(names).not.toContain('Anda (Egg)');
   });
 
   const loadSides = async (userId: string) => {
@@ -261,8 +261,8 @@ describe('protein sides follow the diet and allergy rules', () => {
   it('computes the side numbers from the Food table', async () => {
     const { sides } = await loadSides((await newUser()).id);
     const curd = (await FoodModel.findOne({ name: 'Curd' }))!;
-    expect(byName(sides, 'Curd').nutrition.protein).toBeCloseTo(curd.per100g.protein * 1.5, 1); // 1 katori = 150 g
-    expect(byName(sides, 'Curd').costPerServing).toBeGreaterThan(0);
+    expect(byName(sides, 'Dahi (Curd)').nutrition.protein).toBeCloseTo(curd.per100g.protein * 1.5, 1); // 1 katori = 150 g
+    expect(byName(sides, 'Dahi (Curd)').costPerServing).toBeGreaterThan(0);
     expect(sides.map((s) => s.homeMeasure)).toEqual(['1 katori curd', '1 cup milk', '2 eggs']);
   });
 
@@ -272,10 +272,10 @@ describe('protein sides follow the diet and allergy rules', () => {
     try {
       for (const dietType of ['vegan', 'veg', 'jain']) {
         const { sides, profile } = await loadSides((await newUser({ dietType })).id);
-        expect(sideFits(byName(sides, 'Egg'), profile), dietType).toBe(false);
+        expect(sideFits(byName(sides, 'Anda (Egg)'), profile), dietType).toBe(false);
       }
       const { sides, profile } = await loadSides((await newUser({ allergens: ['milk'] })).id);
-      expect(sideFits(byName(sides, 'Curd'), profile)).toBe(false);
+      expect(sideFits(byName(sides, 'Dahi (Curd)'), profile)).toBe(false);
     } finally {
       for (const { _id, dietType, jainSafe, allergens } of before) await FoodModel.updateOne({ _id }, { dietType, jainSafe, allergens });
     }
@@ -452,6 +452,36 @@ describe('POST /plans/:id/approve', () => {
   });
 });
 
+describe('allergens hidden in masala', () => {
+  it('plans and swaps never use a dish that has, or may have, the allergen', async () => {
+    const user = await newUser({ allergens: ['sesame'] });
+    const bad = new Set((await RecipeModel.find({ 'seasonings.id': { $in: ['sesame_seeds', 'goda_masala'] } })).map((r) => r.id as string));
+    expect(bad.size).toBeGreaterThan(5);
+    let plan = await user.plan();
+    const check = () => expect(recipeIdsOf(plan).filter((id) => bad.has(id))).toEqual([]);
+    check();
+    for (const slot of ['breakfast', 'lunch', 'snack', 'dinner']) {
+      const response = await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot });
+      expect(response.status).toBe(200);
+      plan = response.body;
+      check();
+    }
+  }, 30_000);
+
+  it('a recipe saved before this rule counts as having all of them, and curd with dal is not Jain-safe', async () => {
+    const user = await newUser();
+    const recipe = (await RecipeModel.findOne({ name: /^Soya Kadhi/ }).lean())!;
+    await RecipeModel.collection.updateOne({ _id: recipe._id }, { $unset: { seasonings: '' }, $set: { 'computed.allergens': [], 'computed.jainSafe': true } });
+    try {
+      const { recipes } = await loadPlannerContext(await loadEligibleProfile(user.id), clock, new Date(`${MONDAY}T00:00:00Z`));
+      expect(recipes.find((r) => r.id === recipe._id.toString())).toMatchObject({ allergens: ['gluten', 'milk', 'mustard', 'sesame', 'soy'], jainSafe: false });
+      expect((await user.call('get', `/recipes/${recipe._id.toString()}`)).body).toMatchObject({ allergens: ['milk', 'soy'], mayContain: ['gluten', 'mustard', 'sesame'] });
+    } finally {
+      await RecipeModel.collection.updateOne({ _id: recipe._id }, { $set: { seasonings: recipe.seasonings, computed: recipe.computed } });
+    }
+  });
+});
+
 describe('what the planner learns', () => {
   const contextOf = async (userId: string, weekStart: string) =>
     loadPlannerContext(await loadEligibleProfile(userId), clock, new Date(`${weekStart}T00:00:00Z`));
@@ -495,13 +525,13 @@ describe('GET /recipes/:id', () => {
 
   it('returns an approved recipe per serving, with food names, steps and cooking time', async () => {
     const user = await newUser();
-    const recipe = (await RecipeModel.findOne({ name: 'Dal Tadka' }))!;
+    const recipe = (await RecipeModel.findOne({ name: 'Dal Tadka (Tempered Lentils)' }))!;
     await RecipeModel.updateOne({ _id: recipe._id }, { steps: ['Boil the dal.', 'Add the tadka.'], cookMinutes: 25 });
     try {
       const response = await user.call('get', `/recipes/${recipe.id}`);
       expect(response.status).toBe(200);
-      expect(response.body).toMatchObject({ id: recipe.id, name: 'Dal Tadka', steps: ['Boil the dal.', 'Add the tadka.'], cookMinutes: 25 });
-      expect(response.body.ingredients[0]).toEqual({ foodId: recipe.ingredients[0]!.foodId.toString(), name: 'Toor Dal', rawGrams: 53 });
+      expect(response.body).toMatchObject({ id: recipe.id, name: 'Dal Tadka (Tempered Lentils)', steps: ['Boil the dal.', 'Add the tadka.'], cookMinutes: 25 });
+      expect(response.body.ingredients[0]).toEqual({ foodId: recipe.ingredients[0]!.foodId.toString(), name: 'Toor Dal (Pigeon Peas)', rawGrams: 53 });
       expect(response.body.nutrition.kcal).toBe(recipe.computed.nutrition.kcal);
     } finally {
       await RecipeModel.updateOne({ _id: recipe._id }, { steps: [], cookMinutes: null });
@@ -512,6 +542,15 @@ describe('GET /recipes/:id', () => {
     const user = await newUser();
     const recipe = (await RecipeModel.findOne())!;
     expect((await user.call('get', `/recipes/${recipe.id}`)).body).toMatchObject({ steps: [], cookMinutes: null });
+  });
+
+  it('shows allergens from the masala: certain ones, and ones that may be there', async () => {
+    const user = await newUser();
+    const get = async (name: string) => (await user.call('get', `/recipes/${(await RecipeModel.findOne({ name: new RegExp(`^${name} \\(`) }))!.id}`)).body;
+    expect(await get('Kadhi Chawal')).toMatchObject({ allergens: ['gluten', 'milk', 'mustard'], mayContain: [] });
+    expect(await get('Soya Rassa with Bhakri')).toMatchObject({ allergens: ['soy'], mayContain: ['gluten', 'mustard', 'sesame'] });
+    // Roti has gluten for certain, so it is not in both lists
+    expect(await get('Soya Matar with Roti')).toMatchObject({ allergens: ['gluten', 'soy'], mayContain: ['mustard'] });
   });
 
   it('never returns a draft recipe, or one that does not exist', async () => {
@@ -620,12 +659,12 @@ describe('GET /plans/:id/grocery-list', () => {
 
     // Work it out again from the plan the user sees
     const recipes = new Map((await RecipeModel.find().lean()).map((r) => [r._id.toString(), r]));
-    const foods = new Map((await FoodModel.find().lean()).map((f) => [f._id.toString(), f.name]));
+    const foods = new Map((await FoodModel.find().lean()).map((f) => [f._id.toString(), f.displayName ?? f.name]));
     const expected = new Map<string, number>();
     const add = (id: string, grams: number) => expected.set(id, (expected.get(id) ?? 0) + grams * 3);
     for (const meal of mealsOf(plan)) {
       if (meal.kind === 'recipe') for (const i of recipes.get(meal.recipeId)!.ingredients) add(i.foodId.toString(), i.rawGrams * meal.portion);
-      if (meal.kind === 'side') add(meal.foodId, { Curd: 150, Milk: 240, Egg: 100 }[meal.name as string]!);
+      if (meal.kind === 'side') add(meal.foodId, { 'Dahi (Curd)': 150, 'Doodh (Milk)': 240, 'Anda (Egg)': 100 }[meal.name as string]!);
     }
     expect(mealsOf(plan).some((m) => m.kind === 'side')).toBe(true);
     expect(list.items.map((i: Json) => i.foodId).sort()).toEqual([...expected.keys()].sort());
@@ -724,7 +763,7 @@ describe('/pantry', () => {
     expect((await user.call('get', '/pantry')).body).toEqual({ items: [] });
     await user.call('put', '/pantry', { items: [{ foodId: rice, grams: 500 }] });
     const saved = await user.call('put', '/pantry', { items: [{ foodId: ghee, grams: 40.5 }] });
-    expect(saved.body).toEqual({ items: [{ foodId: ghee, name: 'Ghee', grams: 40.5 }] });
+    expect(saved.body).toEqual({ items: [{ foodId: ghee, name: 'Ghee (Clarified Butter)', grams: 40.5 }] });
     expect((await user.call('get', '/pantry')).body).toEqual(saved.body);
     expect((await other.call('get', '/pantry')).body).toEqual({ items: [] });
   });

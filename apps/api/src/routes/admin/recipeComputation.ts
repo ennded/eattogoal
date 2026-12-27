@@ -1,11 +1,24 @@
-import type { RecipeIngredient } from '@eat2goal/shared';
+import type { RecipeIngredient, RecipeSeasonings } from '@eat2goal/shared';
 import { computeRecipeNutrition, type FoodNutritionSource } from '@eat2goal/shared';
 import { ApiError } from '../../middleware/errorHandler.js';
-import { FoodModel } from '../../models/Food.js';
+import { FoodModel, type FoodDocument } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
 import { PortionMeasureModel } from '../../models/PortionMeasure.js';
 import type { Types } from 'mongoose';
 import { RecipeModel, type RecipeDocument } from '../../models/Recipe.js';
+
+/** The parts of a saved food that nutrition, diet and allergens are computed from. */
+export const toFoodSource = (doc: Pick<FoodDocument, 'name' | 'category' | 'per100g' | 'dietType' | 'jainSafe' | 'allergens'>): FoodNutritionSource => ({
+  name: doc.name,
+  category: doc.category,
+  per100g: doc.per100g,
+  dietType: doc.dietType,
+  jainSafe: doc.jainSafe,
+  allergens: doc.allergens,
+});
+
+/** Masala as plain data. null: not recorded. */
+export const plainSeasonings = (seasonings: RecipeSeasonings | undefined): RecipeSeasonings => seasonings?.map(({ id, sure }) => ({ id, sure })) ?? null;
 
 /**
  * Looks up a GroceryItem that lists each ingredient's food, so a recipe's cost can be
@@ -44,19 +57,14 @@ export async function computeCostPerServing(ingredients: RecipeIngredient[]): Pr
 export async function computeRecipeComputedFields(
   ingredients: RecipeIngredient[],
   portionMeasureId: string,
+  seasonings: RecipeSeasonings,
 ): Promise<RecipeDocument['computed']> {
   const foodDocs = await FoodModel.find({
     _id: { $in: ingredients.map((ingredient) => ingredient.foodId) },
   });
   const foodsById: Record<string, FoodNutritionSource> = {};
   for (const doc of foodDocs) {
-    foodsById[doc._id.toString()] = {
-      name: doc.name,
-      per100g: doc.per100g,
-      dietType: doc.dietType,
-      jainSafe: doc.jainSafe,
-      allergens: doc.allergens,
-    };
+    foodsById[doc._id.toString()] = toFoodSource(doc);
   }
 
   const missingFoodId = ingredients.find((ingredient) => !foodsById[ingredient.foodId]);
@@ -73,7 +81,7 @@ export async function computeRecipeComputedFields(
     );
   }
 
-  const nutrition = computeRecipeNutrition({ ingredients }, foodsById);
+  const nutrition = computeRecipeNutrition({ ingredients, seasonings }, foodsById);
   const costPerServing = await computeCostPerServing(ingredients);
 
   return {
@@ -103,6 +111,7 @@ export async function recomputeRecipesUsingFood(foodId: Types.ObjectId): Promise
       const computed = await computeRecipeComputedFields(
         recipe.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })),
         recipe.servingMeasure.portionMeasureId.toString(),
+        plainSeasonings(recipe.seasonings),
       );
       await RecipeModel.updateOne({ _id: recipe._id }, { $set: { computed } });
     } catch (error) {

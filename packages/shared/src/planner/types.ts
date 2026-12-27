@@ -1,4 +1,4 @@
-import type { Allergen, DietType, MealType, Region, RecipeStatus, RecipeStyle, UserDietType } from '../schemas/enums.js';
+import type { Allergen, DietType, FoodCategory, MealType, Region, RecipeStatus, RecipeStyle, UserDietType } from '../schemas/enums.js';
 
 /**
  * A recipe as the planner sees it: plain data, no database types.
@@ -50,6 +50,9 @@ export interface PlannerProfile {
 /** The few Food fields the planner needs. The API builds this from the Food table. */
 export interface PlannerFood {
   name: string;
+  /** What the user sees, when it is not `name`. */
+  displayName?: string;
+  category?: FoodCategory;
   proteinPer100g: number;
 }
 /** Food id -> food. */

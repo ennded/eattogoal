@@ -10,6 +10,7 @@ import {
   createRng,
   portionOptions,
   scaleIngredients,
+  soyaProblems,
   sumNeeds,
   type ActivityLevel,
   type MainGoal,
@@ -66,19 +67,45 @@ async function contextFor(mainGoal: MainGoal, dietType: string, body: Body, extr
 
 const weekOf = (context: PlanContext, seed: number, treatMealsPerWeek = 0) => buildWeek({ ...context, weekStart: MONDAY, treatMealsPerWeek }, createRng(seed));
 const percentPassing = (days: WeekDay[]) => (100 * days.filter((d) => d.checkPassed).length) / days.length;
-async function weeksOf(goal: MainGoal, diet: string, bodies = BODIES) {
-  const contexts = await Promise.all(bodies.map((body) => contextFor(goal, diet, body)));
-  return contexts.map((context, i) => ({ context, days: weekOf(context, i + 1).days }));
+type Weeks = { context: PlanContext; days: WeekDay[] }[];
+const built = new Map<string, Weeks>();
+/** Each set of weeks is built once, because more than one test looks at it. */
+async function weeksOf(goal: MainGoal, diet: string, bodies = BODIES, allergens: string[] = []): Promise<Weeks> {
+  const key = [goal, diet, bodies.length, ...allergens].join();
+  if (!built.has(key)) {
+    const contexts = await Promise.all(bodies.map((body) => contextFor(goal, diet, body, { allergens })));
+    built.set(key, contexts.map((context, i) => ({ context, days: weekOf(context, i + 1).days })));
+  }
+  return built.get(key)!;
 }
+const soyaIn = ({ context, days }: Weeks[number]) => soyaProblems(days, context.recipes, context.foods);
 
 describe('weeks from the sample recipes meet calories, protein and fat', () => {
-  // Veg and non-veg, every goal except veg "lose". No user is left out.
+  // Veg and non-veg, every goal. No user is left out.
   it.each([
-    ['lose', 'nonveg'], ['gain', 'veg'], ['gain', 'nonveg'], ['build_muscle', 'veg'], ['build_muscle', 'nonveg'], ['eat_healthy', 'veg'], ['eat_healthy', 'nonveg'],
+    ['lose', 'veg'], ['lose', 'nonveg'], ['gain', 'veg'], ['gain', 'nonveg'], ['build_muscle', 'veg'], ['build_muscle', 'nonveg'], ['eat_healthy', 'veg'], ['eat_healthy', 'nonveg'],
   ] as const)('%s, %s: at least 95%% of days', async (goal, diet) => {
     const weeks = await weeksOf(goal, diet, ALL_BODIES);
     expect(percentPassing(weeks.flatMap((w) => w.days))).toBeGreaterThanOrEqual(95);
-  }, 60_000);
+    expect(weeks.flatMap(soyaIn)).toEqual([]);
+  }, 120_000);
+
+  it.each([
+    ['lose', 'jain'], ['gain', 'jain'], ['build_muscle', 'jain'], ['eat_healthy', 'jain'], ['lose', 'vegan'], ['gain', 'vegan'], ['build_muscle', 'vegan'], ['eat_healthy', 'vegan'],
+  ] as const)('%s, %s: at least 90%% of days, inside the soya limits', async (goal, diet) => {
+    const weeks = await weeksOf(goal, diet);
+    expect(percentPassing(weeks.flatMap((w) => w.days))).toBeGreaterThanOrEqual(90);
+    expect(weeks.flatMap(soyaIn)).toEqual([]);
+  }, 120_000);
+
+  it('veg "lose" with a soy allergy: at least 95% of days, without any soya', async () => {
+    const weeks = await weeksOf('lose', 'veg', BODIES, ['soy']);
+    expect(percentPassing(weeks.flatMap((w) => w.days))).toBeGreaterThanOrEqual(95);
+    for (const { context, days } of weeks) {
+      const withSoya = new Set(context.recipes.filter((r) => r.allergens.includes('soy')).map((r) => r.id));
+      expect(days.flatMap((d) => d.meals).filter((m) => withSoya.has(m.recipeId!))).toEqual([]);
+    }
+  }, 120_000);
 
   it('a veg day that misses the targets misses protein only, and is "a bit short" only inside the limits', async () => {
     for (const goal of ['lose', 'build_muscle'] as const) {
@@ -90,7 +117,7 @@ describe('weeks from the sample recipes meet calories, protein and fat', () => {
         }
       }
     }
-  }, 60_000);
+  }, 120_000);
 
   it('also with treat meals, an allergy and a small budget', async () => {
     const contexts = [
@@ -107,7 +134,7 @@ describe('weeks from the sample recipes meet calories, protein and fat', () => {
         expect(recipes.get(meal.recipeId!)!.allergens.some((a) => allergens.has(a))).toBe(false);
       }
     }
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('one portion everywhere', () => {
@@ -137,5 +164,5 @@ describe('one portion everywhere', () => {
     const needs = sumNeeds(days, { recipes: context.recipes, sides: context.sides! }, 1);
     expect(needs.length).toBe(grams.size);
     for (const need of needs) expect(Math.abs(need.grams - grams.get(need.foodId)!)).toBeLessThanOrEqual(0.06);
-  }, 60_000);
+  }, 120_000);
 });

@@ -61,6 +61,10 @@ export const regionSchema = z.enum([
 ]);
 export type Region = z.infer<typeof regionSchema>;
 
+/** What a user can pick. The other regions stay valid for users who saved one before. */
+export const regionChoiceSchema = regionSchema.extract(['north_indian', 'south_indian', 'maharashtrian']);
+export type RegionChoice = z.infer<typeof regionChoiceSchema>;
+
 export const recipeStyleSchema = z.enum(['home', 'mixed', 'modern']);
 export type RecipeStyle = z.infer<typeof recipeStyleSchema>;
 

@@ -1,12 +1,16 @@
 import {
   CALORIE_FLOOR,
   DISLIKE_COOLDOWN_DAYS,
+  computeRecipeNutrition,
+  seasoningAllergens,
   type AddOnCard,
   type Allergen,
   type FoodLookup,
+  type FoodNutritionSource,
   type MainGoalCard,
   type PlanContext,
   type PlannerRecipe,
+  type RecipeSeasonings,
   type RecipeStyle,
   type Region,
   type Sex,
@@ -20,6 +24,7 @@ import { ProfileModel, type IProfile } from '../../models/Profile.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
 import { ApiError } from '../../middleware/errorHandler.js';
+import { plainSeasonings, toFoodSource } from '../../routes/admin/recipeComputation.js';
 import { addDays, daysBetween, indiaToday, toIndiaClock } from './planDates.js';
 import { SIDE_FOOD_NAMES, loadProteinSides } from './proteinSides.js';
 
@@ -60,8 +65,10 @@ async function loadFeedback(userId: string) {
   return { likedRecipeIds, neverRecipeIds, dislikes };
 }
 
+type LoadedRecipe = PlannerRecipe & { seasonings: RecipeSeasonings };
+
 /** Approved recipes only, as plain planner data. */
-async function loadRecipes(): Promise<PlannerRecipe[]> {
+async function loadRecipes(): Promise<LoadedRecipe[]> {
   const docs = await RecipeModel.find({ status: 'approved' }).sort({ _id: 1 }).lean();
   const measures = await PortionMeasureModel.find({ _id: { $in: docs.map((d) => d.servingMeasure.portionMeasureId) } }).lean();
   // Measures are named "1 katori": the planner wants the unit without the number.
@@ -83,8 +90,24 @@ async function loadRecipes(): Promise<PlannerRecipe[]> {
       costPerServing: doc.computed.costPerServing,
       ...(unit ? { serving: { unit, quantity: doc.servingMeasure.quantity } } : {}),
       nutrition: doc.computed.nutrition,
+      seasonings: plainSeasonings(doc.seasonings),
     };
   });
+}
+
+/**
+ * Works out the allergens and the Jain flag again from the foods and the masala as they are now. The saved values may be
+ * older than a safety rule. The strictest answer wins: this can only add an allergen or remove Jain-safe.
+ */
+export function withCurrentSafety({ seasonings, ...recipe }: LoadedRecipe, foodsById: Record<string, FoodNutritionSource>): PlannerRecipe {
+  const hidden = seasoningAllergens(seasonings);
+  const known = recipe.ingredients.every((i) => foodsById[i.foodId]);
+  const now = known ? computeRecipeNutrition({ ingredients: recipe.ingredients, seasonings }, foodsById) : { allergens: [], jainSafe: false };
+  return {
+    ...recipe,
+    allergens: [...new Set([...recipe.allergens, ...hidden.contains, ...hidden.mayContain, ...now.allergens])].sort(),
+    jainSafe: recipe.jainSafe && now.jainSafe,
+  };
 }
 
 /**
@@ -95,8 +118,8 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
   const userId = profile.userId.toString();
   const today = indiaToday(now);
 
-  const recipes = await loadRecipes();
-  const ingredientIds = [...new Set(recipes.flatMap((r) => r.ingredients.map((i) => i.foodId)))];
+  const loaded = await loadRecipes();
+  const ingredientIds = [...new Set(loaded.flatMap((r) => r.ingredients.map((i) => i.foodId)))];
   const [foodDocs, feedback, recentRows, eatenIds, recentPlans] = await Promise.all([
     FoodModel.find({ $or: [{ _id: { $in: ingredientIds } }, { name: { $in: SIDE_FOOD_NAMES } }] }).sort({ _id: 1 }).lean(),
     loadFeedback(userId),
@@ -107,13 +130,12 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
 
   const foodSources = foodDocs.map((doc) => ({
     id: doc._id.toString(),
-    name: doc.name,
-    per100g: doc.per100g,
-    dietType: doc.dietType,
-    jainSafe: doc.jainSafe,
-    allergens: doc.allergens,
+    displayName: doc.displayName,
+    ...toFoodSource(doc),
   }));
-  const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, proteinPer100g: f.per100g.protein }]));
+  const sourceById = Object.fromEntries(foodSources.map((f) => [f.id, f]));
+  const recipes = loaded.map((recipe) => withCurrentSafety(recipe, sourceById));
+  const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, displayName: f.displayName, category: f.category, proteinPer100g: f.per100g.protein }]));
 
   // Dislikes typed in About you: an exact food name (or local name) counts as "I avoid". Other words have no effect.
   const typed = new Set((profile.dislikes ?? []).map((text) => text.trim().toLowerCase()));

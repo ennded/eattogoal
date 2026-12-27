@@ -119,3 +119,28 @@ describe('RecipeBuilder: steps and cooking time', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('RecipeBuilder: masala', () => {
+  it('counts as every hidden allergen until it is recorded, then only what is in the dish', () => {
+    const onSubmit = vi.fn();
+    render(<RecipeBuilder foods={[{ ...rice, displayName: 'Chawal (Rice)' }]} portionMeasures={[]} onSubmit={onSubmit} isSubmitting={false} />);
+    expect(screen.getByRole('option', { name: 'Chawal (Rice)' })).toBeInTheDocument();
+    fireEvent.change(screen.getAllByRole('combobox')[0]!, { target: { value: rice.id } });
+    fireEvent.change(screen.getByLabelText(/raw grams for ingredient 1/i), { target: { value: '100' } });
+    const allergens = screen.getByTestId('live-allergens');
+    expect(allergens).toHaveTextContent('Allergens: gluten, mustard, sesame');
+
+    const save = () => fireEvent.submit(screen.getByRole('button', { name: /save recipe/i }).closest('form')!);
+    save();
+    expect(onSubmit.mock.calls[0]![0].seasonings).toBeNull();
+
+    fireEvent.click(screen.getByLabelText(/i checked the masala/i));
+    expect(allergens).toHaveTextContent('Allergens: none');
+    fireEvent.change(screen.getByLabelText('hing'), { target: { value: 'maybe' } });
+    fireEvent.change(screen.getByLabelText('mustard seeds'), { target: { value: 'yes' } });
+    expect(allergens).toHaveTextContent('Allergens: gluten, mustard');
+    fireEvent.change(screen.getByLabelText('hing'), { target: { value: 'no' } });
+    save();
+    expect(onSubmit.mock.calls[1]![0].seasonings).toEqual([{ id: 'mustard_seeds', sure: true }]);
+  });
+});

@@ -8,12 +8,14 @@ import {
   foodHabitsSchema,
   healthCheckSchema,
   mainGoalCardSchema,
+  saveRegionRequestSchema,
   type Activity,
   type Body,
   type Budget,
   type Consents,
   type FoodHabits,
   type HealthCheck,
+  type RegionChoice,
 } from '@eat2goal/shared';
 import { ApiError, apiRequest } from './api';
 import { syncPendingGoals } from './goalsService';
@@ -58,6 +60,11 @@ export function saveActivity(activity: Activity): Promise<Profile> {
 /** PUT /profile/food-habits. */
 export function saveFoodHabits(values: FoodHabits): Promise<Profile> {
   return apiRequest('/profile/food-habits', profileSchema, { method: 'PUT', body: foodHabitsSchema.parse(values) });
+}
+
+/** PUT /profile/region: only the region. The other food answers stay. */
+export function saveRegion(region: RegionChoice): Promise<Profile> {
+  return apiRequest('/profile/region', profileSchema, { method: 'PUT', body: saveRegionRequestSchema.parse({ region }) });
 }
 
 /** PUT /profile/budget. */

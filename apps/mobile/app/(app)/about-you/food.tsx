@@ -6,12 +6,13 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { Egg, Leaf, Sprout } from 'lucide-react-native';
-import { foodHabitsSchema, type FoodHabits } from '@eat2goal/shared';
+import { allergenSchema, foodHabitsSchema, type FoodHabits } from '@eat2goal/shared';
 import { Button } from '../../../src/components/Button';
 import { Chip } from '../../../src/components/Chip';
 import { FlowHeader } from '../../../src/components/FlowHeader';
 import { FoodMark, NONVEG_BROWN, VEG_GREEN } from '../../../src/components/FoodMark';
 import { Screen } from '../../../src/components/Screen';
+import { ALLERGEN_LABELS, REGIONS } from '../../../src/lib/foodChoices';
 import { saveFoodHabits } from '../../../src/lib/profileService';
 import { useProfileDraftStore } from '../../../src/stores/profileDraftStore';
 import { colors, fontFamily, radius, text } from '../../../src/theme/tokens';
@@ -35,33 +36,10 @@ const DIETS: Array<{ value: FoodHabits['dietType']; label: string; mark: ReactNo
   { value: 'vegan', label: 'Vegan', mark: <Leaf size={16} color={colors.inkSoft} strokeWidth={2} /> },
 ];
 
-const REGIONS: Array<{ value: FoodHabits['region']; label: string }> = [
-  { value: 'pan_indian', label: 'Pan-Indian' },
-  { value: 'north_indian', label: 'North Indian' },
-  { value: 'south_indian', label: 'South Indian' },
-  { value: 'maharashtrian', label: 'Maharashtrian' },
-  { value: 'gujarati', label: 'Gujarati' },
-  { value: 'bengali', label: 'Bengali' },
-  { value: 'punjabi', label: 'Punjabi' },
-];
-
 const STYLES: Array<{ value: FoodHabits['foodStyle']; label: string }> = [
   { value: 'home', label: 'Home-style' },
   { value: 'mixed', label: 'Mixed' },
   { value: 'modern', label: 'Modern' },
-];
-
-const ALLERGENS: Array<{ value: FoodHabits['allergens'][number]; label: string }> = [
-  { value: 'milk', label: 'Milk' },
-  { value: 'egg', label: 'Egg' },
-  { value: 'peanut', label: 'Peanut' },
-  { value: 'tree_nut', label: 'Tree nuts' },
-  { value: 'soy', label: 'Soy' },
-  { value: 'gluten', label: 'Gluten' },
-  { value: 'sesame', label: 'Sesame' },
-  { value: 'fish', label: 'Fish' },
-  { value: 'shellfish', label: 'Shellfish' },
-  { value: 'mustard', label: 'Mustard' },
 ];
 
 export default function FoodScreen() {
@@ -189,16 +167,16 @@ export default function FoodScreen() {
           name="allergens"
           render={({ field: { value, onChange } }) => (
             <View style={styles.chips}>
-              {ALLERGENS.map((a) => {
+              {allergenSchema.options.map((a) => {
                 const list = value ?? [];
-                const on = list.includes(a.value);
+                const on = list.includes(a);
                 return (
                   <Chip
-                    key={a.value}
-                    testID={`allergen-${a.value}`}
-                    label={a.label}
+                    key={a}
+                    testID={`allergen-${a}`}
+                    label={ALLERGEN_LABELS[a]}
                     selected={on}
-                    onPress={() => onChange(on ? list.filter((x) => x !== a.value) : [...list, a.value])}
+                    onPress={() => onChange(on ? list.filter((x) => x !== a) : [...list, a])}
                   />
                 );
               })}

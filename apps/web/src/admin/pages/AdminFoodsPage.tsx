@@ -30,7 +30,7 @@ export function AdminFoodsPage() {
   });
 
   const foods = (foodsQuery.data ?? []).filter((food) =>
-    food.name.toLowerCase().includes(search.toLowerCase()),
+    `${food.name} ${food.displayName ?? ''}`.toLowerCase().includes(search.toLowerCase()),
   );
 
   return (
@@ -78,7 +78,10 @@ export function AdminFoodsPage() {
           <tbody>
             {foods.map((food) => (
               <tr key={food.id} className="border-b border-line">
-                <td className="py-2 text-ink">{food.name}</td>
+                <td className="py-2 text-ink">
+                  {food.displayName ?? food.name}
+                  {food.displayName ? <div className="text-xs text-ink-soft">{food.name}</div> : null}
+                </td>
                 <td className="py-2 text-ink-soft">{food.category}</td>
                 <td className="py-2 text-ink-soft capitalize">{food.dietType}</td>
                 <td className="py-2 text-ink">{food.per100g.kcal}</td>

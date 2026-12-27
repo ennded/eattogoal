@@ -54,7 +54,7 @@ export function AdminRecipesPage() {
   const foodNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const food of foodsQuery.data ?? []) {
-      map.set(food.id, food.name);
+      map.set(food.id, food.displayName ?? food.name);
     }
     return map;
   }, [foodsQuery.data]);
@@ -172,6 +172,12 @@ export function AdminRecipesPage() {
               {selectedRecipe.computed.nutrition.fat}g fat ·{' '}
               {selectedRecipe.computed.nutrition.fibre}g fibre · Rs{' '}
               {selectedRecipe.computed.costPerServing}/serving
+            </p>
+
+            <h3 className="mt-4 text-sm font-semibold text-ink-soft">Allergens, also from masala</h3>
+            <p className="mt-1 text-sm text-ink" data-testid="saved-allergens">
+              {selectedRecipe.computed.allergens.map((a) => a.replace('_', ' ')).join(', ') || 'None'}
+              {selectedRecipe.seasonings === null ? '. The masala is not recorded: please edit and record it.' : ''}
             </p>
 
             <h3 className="mt-4 text-sm font-semibold text-ink-soft">

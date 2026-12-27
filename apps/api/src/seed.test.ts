@@ -62,6 +62,7 @@ describe('importSampleData', () => {
       recipes: [
         {
           name: 'Paneer Snack',
+          seasonings: [{ id: 'mustard_seeds', sure: true }],
           ingredients: [{ foodName: 'Paneer', rawGrams: 100 }],
           mealTypes: ['snack'],
           regions: ['pan_indian'],
@@ -81,7 +82,7 @@ describe('importSampleData', () => {
     expect(recipe?.tags).toContain('sample');
     expect(recipe?.computed.nutrition.kcal).toBe(265);
     expect(recipe?.computed.dietType).toBe('veg');
-    expect(recipe?.computed.allergens).toEqual(['milk']);
+    expect(recipe?.computed.allergens).toEqual(['milk', 'mustard']);
     expect(recipe?.computed.costPerServing).toBe(0);
   });
 
@@ -125,15 +126,15 @@ describe('importSampleData: the shipped sample data', () => {
   it('imports every food, portion measure, grocery item and recipe with nothing skipped', async () => {
     const summary = await importSampleData(sampleData());
     expect(summary.skipped).toEqual([]);
-    expect(summary.inserted).toEqual({ foods: 20, portionMeasures: 6, groceryItems: 20, recipes: 70 });
+    expect(summary.inserted).toEqual({ foods: 38, portionMeasures: 6, groceryItems: 38, recipes: 139 });
   });
 
   it('every grocery item is a mock price, and every food has one', async () => {
     await importSampleData(sampleData());
     const items = await GroceryItemModel.find();
-    expect(items).toHaveLength(20);
+    expect(items).toHaveLength(38);
     expect(items.every((item) => item.priceSource === 'mock')).toBe(true);
-    expect(await GroceryItemModel.countDocuments({ priceSource: 'mock' })).toBe(20);
+    expect(await GroceryItemModel.countDocuments({ priceSource: 'mock' })).toBe(38);
     const foods = await FoodModel.find();
     const priced = new Set(items.flatMap((item) => item.foodIds.map((id) => id.toString())));
     for (const food of foods) expect(priced.has(food._id.toString()), food.name).toBe(true);
@@ -155,7 +156,7 @@ describe('importSampleData: the shipped sample data', () => {
     const recipes = await RecipeModel.find();
     for (const recipe of recipes) expect(recipe.computed.costPerServing, recipe.name).toBeGreaterThan(0);
     // Raw grams: toor dal 53 g x 12 + onion 20 g x 4 + tomato 20 g x 4 + ghee 8 g x 60 + rice 71 g x 6, all per 100 g
-    const dal = await RecipeModel.findOne({ name: 'Dal Tadka with Rice' });
+    const dal = await RecipeModel.findOne({ name: 'Dal Tadka with Chawal (Tempered Lentils, Rice)' });
     expect(dal?.computed.costPerServing).toBe(17.02);
   });
 
@@ -203,11 +204,14 @@ describe('importSampleData: the shipped sample data', () => {
     await importSampleData(sampleData());
     const rice = (await FoodModel.findOne({ name: 'Rice' }))!;
     const recipes = await RecipeModel.find({ 'ingredients.foodId': rice._id });
-    expect(recipes).toHaveLength(15);
+    expect(recipes).toHaveLength(41);
+    const mainRice = new Set((readSampleFile('recipes.json') as { name: string; previousName?: string }[]).filter((r) => r.previousName).map((r) => r.name));
+    expect(recipes.filter((r) => mainRice.has(r.name))).toHaveLength(15);
     for (const recipe of recipes) {
       const { rawGrams } = recipe.ingredients.find((i) => i.foodId.equals(rice._id))!;
       const cooked = rawGrams * rice.yieldFactor!;
-      expect(cooked, recipe.name).toBeGreaterThan(145);
+      // The newer dishes have a smaller side of rice, or only some rice in the batter
+      if (mainRice.has(recipe.name)) expect(cooked, recipe.name).toBeGreaterThan(145);
       expect(cooked, recipe.name).toBeLessThan(255);
     }
   });
@@ -237,19 +241,19 @@ describe('importSampleData: the shipped sample data', () => {
 
   it('works out diet, Jain and allergen flags from the foods, not by hand', async () => {
     await importSampleData(sampleData());
-    const get = (name: string) => RecipeModel.findOne({ name });
-    expect((await get('Egg Curry with Rice'))?.computed.dietType).toBe('egg');
-    expect((await get('Chicken Curry with Rice'))?.computed.dietType).toBe('nonveg');
+    const get = (name: string) => RecipeModel.findOne({ name: new RegExp(`^${name}( \\(|$)`) });
+    expect((await get('Anda Curry with Chawal'))?.computed.dietType).toBe('egg');
+    expect((await get('Chicken Curry with Chawal'))?.computed.dietType).toBe('nonveg');
     expect((await get('Varan Bhaat'))?.computed.jainSafe).toBe(true);
-    expect((await get('Aloo Paratha with Curd'))?.computed.jainSafe).toBe(false); // potato
-    expect((await get('Dal Tadka with Rice'))?.computed.jainSafe).toBe(false); // onion
+    expect((await get('Aloo Paratha with Dahi'))?.computed.jainSafe).toBe(false); // potato
+    expect((await get('Dal Tadka with Chawal'))?.computed.jainSafe).toBe(false); // onion
     expect((await get('Moong Dal with Roti'))?.computed.dietType).toBe('vegan');
-    expect((await get('Roasted Peanuts'))?.computed.allergens).toEqual(['peanut']);
+    expect((await get('Bhuni Moongphali'))?.computed.allergens).toEqual(['peanut']);
   });
 
   it('a new import has no steps or time, and importing again keeps the steps and time saved since', async () => {
     await importSampleData(sampleData());
-    const dal = (await RecipeModel.findOne({ name: 'Dal Tadka' }).lean())!;
+    const dal = (await RecipeModel.findOne({ name: 'Dal Tadka (Tempered Lentils)' }).lean())!;
     expect([dal.steps, dal.cookMinutes]).toEqual([[], null]);
     await RecipeModel.updateOne({ _id: dal._id }, { steps: ['Boil the dal.'], cookMinutes: 25 });
     await importSampleData(sampleData());
@@ -257,10 +261,18 @@ describe('importSampleData: the shipped sample data', () => {
     expect([again.steps, again.cookMinutes]).toEqual([['Boil the dal.'], 25]);
   });
 
+  it('a recipe saved under its old name is renamed, and keeps its id', async () => {
+    await importSampleData(sampleData());
+    const saved = (await RecipeModel.findOneAndUpdate({ name: 'Dal Tadka (Tempered Lentils)' }, { name: 'Dal Tadka' }).lean())!;
+    await importSampleData(sampleData());
+    expect((await RecipeModel.findById(saved._id).lean())?.name).toBe('Dal Tadka (Tempered Lentils)');
+    expect(await RecipeModel.countDocuments()).toBe(139);
+  });
+
   it('imports recipes as draft by default', async () => {
     await importSampleData(sampleData());
     expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(0);
-    expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(70);
+    expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(139);
   });
 });
 
@@ -268,7 +280,7 @@ describe('importSampleData: the dev-only approveRecipes option', () => {
   it('imports recipes as approved when asked', async () => {
     const summary = await importSampleData(sampleData(), { approveRecipes: true });
     expect(summary.skipped).toEqual([]);
-    expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(70);
+    expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(139);
     expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(0);
   });
 
@@ -287,7 +299,7 @@ describe('importSampleData: the dev-only approveRecipes option', () => {
     vi.stubEnv('NODE_ENV', 'production');
     try {
       const summary = await importSampleData(sampleData());
-      expect(summary.inserted.recipes).toBe(70);
+      expect(summary.inserted.recipes).toBe(139);
     } finally {
       vi.unstubAllEnvs();
     }
