@@ -10,19 +10,18 @@ import {
   type BuiltWeek,
   type CurrentPlanResponse,
 } from '@eat2goal/shared';
-import { MealHistoryModel } from '../../models/MealHistory.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
 import { ProfileModel } from '../../models/Profile.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
-import { loadGroceryList } from '../../services/grocery/groceryList.js';
 import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
 import { approvedOn, assertNotReplaced, groceryOrderOf, replacedPlanIds, sharesDaysWith } from '../../services/planner/activePlans.js';
 import { addDays, dayText, daysBetween, indiaToday, parseDay } from '../../services/planner/planDates.js';
 import { loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
 import { parseBody } from '../admin/validateBody.js';
 import { addChangeRoutes } from './changes.js';
+import { writeHistory } from './planHistory.js';
 import {
   alreadyApproved,
   applyKeptDays,
@@ -30,6 +29,7 @@ import {
   assertNotOver,
   assertUpToDate,
   findOwnPlan,
+  groceryListBody,
   groceryOnApproval,
   groceryPreview,
   isUsable,
@@ -56,33 +56,6 @@ export interface PlansRouterOptions {
 /** `replaces` is the one approved plan that may be there: the user agreed to replace it. */
 async function assertNoApprovedOverlap(userId: string, weekStart: Date, replaces?: Types.ObjectId): Promise<void> {
   if ((await approvedOn(userId, weekStart)).some((id) => !replaces?.equals(id))) throw alreadyApproved();
-}
-
-/**
- * One history row for each recipe meal. Running it again adds nothing. A plan that took over from another one replaces
- * the rows after the day it was approved: that day and the days before stay as they were.
- */
-async function writeHistory(plan: PlanDoc): Promise<void> {
-  const from = plan.replaces ? indiaToday(plan.approvedAt!) : plan.weekStart;
-  if (plan.replaces) await MealHistoryModel.deleteMany({ userId: plan.userId, planId: plan.replaces, date: { $gt: from } });
-  const operations = plan.days.filter((day) => day.date >= from).flatMap((day) =>
-    day.meals
-      .filter((meal) => meal.kind === 'recipe')
-      .map((meal) => ({
-        updateOne: {
-          filter: { userId: plan.userId, date: day.date, slot: meal.slot, recipeId: meal.recipeId! },
-          update: { $setOnInsert: { planId: plan._id, portion: meal.portion } },
-          upsert: true,
-        },
-      })),
-  );
-  if (operations.length === 0) return;
-  try {
-    await MealHistoryModel.bulkWrite(operations, { ordered: false });
-  } catch (err) {
-    // Two approvals at the same moment: the row is already there, which is what we want.
-    if ((err as { code?: number }).code !== 11000) throw err;
-  }
 }
 
 interface CurrentPlan {
@@ -270,13 +243,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       if (!plan.grocery) {
         throw new ApiError(409, 'GROCERY_LIST_UNAVAILABLE', 'This plan is too old for a grocery list. Build a new plan.');
       }
-      res.json({
-        planId: plan._id.toString(),
-        weekStart: dayText(plan.weekStart),
-        householdSize: plan.grocery.householdSize,
-        ...(plan.grocery.restOfDay ? { restOfDay: dayText(plan.grocery.restOfDay) } : {}),
-        ...(await loadGroceryList(userId, plan.grocery)),
-      });
+      res.json(await groceryListBody(userId, plan, plan.grocery));
     } catch (err) {
       next(err);
     }

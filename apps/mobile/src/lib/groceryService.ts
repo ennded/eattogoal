@@ -8,7 +8,7 @@ import {
   type GroceryPreviewResponse,
   type PantryResponse,
 } from '@eat2goal/shared';
-import { ApiError, NetworkError, apiRequest } from './api';
+import { ApiError, NetworkError, apiRequest, waitProblem } from './api';
 import { formatRs } from './budgetRules';
 import { formatNumber } from './format';
 import { dateLabel } from './planDates';
@@ -205,6 +205,8 @@ export interface GroceryProblem {
 /** A clear title, message and next step for a failed grocery list load. */
 export function describeGroceryError(err: unknown): GroceryProblem {
   if (err instanceof NetworkError) return { title: "Can't reach Eat2Goal", message: err.message, offline: true, fix: 'retry' };
+  const wait = waitProblem(err);
+  if (wait) return { ...wait, offline: false, fix: 'retry' };
   const code = err instanceof ApiError ? err.code : '';
   if (code === 'PLAN_NOT_APPROVED') {
     return { title: 'Approve your plan first', message: 'Your grocery list is made from the plan you approve.', offline: false, fix: 'approve' };
@@ -249,8 +251,11 @@ export function describeSaveError(err: unknown): SaveProblem {
       canRetry: false,
     };
   }
-  // A 400 would come back the same. 429 (too many tries) passes after a moment.
-  if (err instanceof ApiError && err.status >= 400 && err.status < 500 && err.status !== 429) {
+  // 429 (too many requests) passes after a moment.
+  const wait = waitProblem(err);
+  if (wait) return { title: wait.title, message: `${wait.message} Your amount is kept.`, offline: false, canRetry: true };
+  // A 400 would come back the same.
+  if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
     return { title: "We couldn't save this", message: err.message, offline: false, canRetry: false };
   }
   return { title: "We couldn't save this", message: 'Something went wrong on our side. Your amount is kept.', offline: false, canRetry: true };

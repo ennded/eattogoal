@@ -93,6 +93,19 @@ describe('swapMeal', () => {
     }
   });
 
+  it('with onlyThisMeal it works next to another dish that is gone, and leaves the rest of the day exactly as it was', () => {
+    const c = context();
+    const { days } = week(c);
+    const gone = mealOn(days, 1, 'dinner').recipeId;
+    const without = { ...c, recipes: c.recipes.filter((r) => r.id !== gone) };
+    expect(() => swapMeal(days, without, ref(days, 1, 'lunch'))).toThrow(RangeError);
+    const result = swapMeal(days, without, ref(days, 1, 'lunch'), [], true);
+    if (!result.ok) throw new Error(result.reason);
+    const others = (list: WeekDay[]) => list.map((d, i) => d.meals.filter((m) => i !== 1 || m.slot !== 'lunch'));
+    expect(others(result.days)).toEqual(others(days));
+    expect(mealOn(result.days, 1, 'lunch').recipeId).not.toBe(mealOn(days, 1, 'lunch').recipeId);
+  });
+
   it('keeps the variety rules: not the day before or after, not swapped away, at most twice a week', () => {
     const c = context({ recipes: recipes(5) });
     for (const seed of SEEDS) {

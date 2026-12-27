@@ -422,12 +422,12 @@ describe('POST /plans/:id/approve', () => {
     expect(await MealHistoryModel.countDocuments()).toBe(recipeIdsOf(plan).length);
   });
 
-  it('locks the week: no swap, no new plan and no second approval for the same days', async () => {
+  it('locks today and the week: no swap today, no new plan and no second approval for the same days', async () => {
     const user = await newUser();
     const plan = await user.plan();
     await user.call('post', `/plans/${plan.id}/approve`);
     const draft = await copyAsDraft(plan.id);
-    expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch' }), 409, 'PLAN_APPROVED');
+    expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch' }), 409, 'DAY_LOCKED');
     expectError(await user.call('post', '/plans'), 409, 'PLAN_ALREADY_APPROVED');
     expectError(await user.call('post', `/plans/${draft.id}/approve`), 409, 'PLAN_ALREADY_APPROVED');
     expect((await user.plan({ weekStart: '2026-06-22' })).status).toBe('draft');

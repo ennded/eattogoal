@@ -5,7 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { leaveOutText, type MealType, type PlanMealResponse } from '@eat2goal/shared';
 import { dietAlertText } from '../../lib/foodChoices';
 import { formatNumber } from '../../lib/format';
-import { mainMeal, mealKey } from '../../lib/planService';
+import { isUnfit, mainMeal, mealKey } from '../../lib/planService';
 import { colors, fontFamily, fontSize, goalTints, radius, sizes, spacing, text } from '../../theme/tokens';
 import { Button } from '../Button';
 import { PressableScale } from '../PressableScale';
@@ -25,7 +25,7 @@ const allergyLabel = ({ leaveOut, allergyAlert, dietAlert }: PlanMealResponse) =
 interface MealCardProps {
   slot: MealType;
   meals: PlanMealResponse[];
-  /** Shows the Swap button (draft plans only). One tap swaps. Not shown for a treat meal or an empty slot. */
+  /** Shows the Swap button. One tap swaps. Not shown for a treat meal or an empty slot. */
   onSwap?: (meal: PlanMealResponse) => void;
   /** This card's swap is running: a spinner in place of the swap icon. */
   swapping?: boolean;
@@ -40,24 +40,28 @@ interface MealCardProps {
   onOpen?: (meal: PlanMealResponse) => void;
   /** Makes a new plan. Shown under a dish that does not fit the user's diet, unless a swap can fix it. */
   onNewPlan?: () => void;
+  /** Today of an approved plan: only a dish that no longer fits the user can be swapped or removed. */
+  onlyUnfit?: boolean;
   /** This is the only dish of the plan that does not fit, so the API accepts a swap. */
   swapFixes?: boolean;
 }
 
 /** One meal slot of the day (mockup 15). An added protein side is listed under the dish of its slot. */
-export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled = false, onOptions, onAdd, onRemove, onOpen, onNewPlan, swapFixes = false }: MealCardProps) {
+export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled = false, onOptions, onAdd, onRemove, onOpen, onNewPlan, onlyUnfit = false, swapFixes = false }: MealCardProps) {
   const { label, Icon, tint } = SLOTS[slot];
   const main = mainMeal(meals);
   const added = meals.filter((meal) => meal.isAdded);
   const extras = meals.filter((meal) => meal !== main && !meal.isAdded);
-  const canSwap = Boolean(onSwap && main && !main.isTreat);
+  const canSwap = Boolean(onSwap && main && !main.isTreat && (!onlyUnfit || isUnfit(main)));
   const inactive = swapping || swapDisabled;
   const key = mealKey(main);
   const [firstKey] = useState(key);
   const canOpen = Boolean(onOpen && main && main.kind === 'recipe' && main.recipeId && !main.isTreat);
 
   const dietAlert = meals.some((meal) => meal.dietAlert);
-  const swapHelps = canSwap && swapFixes;
+  const swapHelps = canSwap && (swapFixes || onlyUnfit);
+  // An unsafe dish of today has its own button. A new plan starts tomorrow, so it would not help today.
+  const needsFix = dietAlert || (onlyUnfit && canSwap);
 
   return (
     <View style={styles.card} testID={`meal-${slot}`}>
@@ -81,7 +85,7 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
               <>
                 <Text style={styles.name}>{main.name}</Text>
                 <Text style={text.small}>{main.homeMeasure}</Text>
-                <AllergyNote leaveOut={main.leaveOut} allergyAlert={main.allergyAlert} dietAlert={main.dietAlert} testID={`allergy-${slot}`} />
+                <AllergyNote leaveOut={main.leaveOut} allergyAlert={main.allergyAlert} dietAlert={main.dietAlert} canSwap={onlyUnfit && canSwap} testID={`allergy-${slot}`} />
                 {main.isTreat ? (
                   <Text style={styles.numbers}>{`About ${formatNumber(main.kcal)} kcal`}</Text>
                 ) : (
@@ -136,7 +140,7 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
             <Text style={text.small}>{`${dish.homeMeasure}: ${formatNumber(dish.kcal)} kcal, ${formatNumber(dish.protein)} g protein`}</Text>
             <AllergyNote leaveOut={dish.leaveOut} allergyAlert={dish.allergyAlert} dietAlert={dish.dietAlert} />
           </PressableScale>
-          {onRemove ? (
+          {onRemove && (!onlyUnfit || isUnfit(dish)) ? (
             <PressableScale
               onPress={() => onRemove(dish)}
               disabled={inactive}
@@ -157,7 +161,7 @@ export function MealCard({ slot, meals, onSwap, swapping = false, swapDisabled =
           {onAdd ? <LinkButton title="Add a dish" onPress={onAdd} disabled={inactive} testID={`add-${slot}`} /> : null}
         </View>
       ) : null}
-      {dietAlert && (swapHelps || onNewPlan) ? (
+      {needsFix && (swapHelps || onNewPlan) ? (
         <Button
           title={swapHelps ? 'Swap this dish' : 'Make a new plan'}
           variant="secondary"

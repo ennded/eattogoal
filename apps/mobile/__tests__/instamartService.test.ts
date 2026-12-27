@@ -125,7 +125,9 @@ describe('instamartService', () => {
     expect(describeInstamartError(new ApiError(409, 'INSTAMART_RECONNECT', 'x')).kind).toBe('reconnect');
     expect(describeInstamartError(new ApiError(503, 'INSTAMART_UNAVAILABLE', 'x')).kind).toBe('down');
     expect(describeInstamartError(new ApiError(410, 'PREVIEW_EXPIRED', 'x')).kind).toBe('expired');
+    expect(describeInstamartError(new ApiError(409, 'PREVIEW_OUTDATED', 'x'))).toMatchObject({ kind: 'expired', title: 'Your meals changed' });
     expect(describeInstamartError(new ApiError(409, 'CART_NOT_EMPTY', 'x')).kind).toBe('cartNotEmpty');
+    expect(describeInstamartError(new ApiError(429, 'RATE_LIMITED', 'x', { retryAfterSeconds: 200 }))).toMatchObject({ title: 'Please wait a moment', message: expect.stringContaining('in 4 minutes') });
     expect(describeInstamartError(new ApiError(429, 'UNKNOWN_ERROR', 'x')).title).toBe('Too many tries');
     expect(describeInstamartError(new ApiError(500, 'INTERNAL', 'stack trace')).message).not.toContain('stack');
   });

@@ -113,7 +113,7 @@ describe('Swap: success', () => {
     setApi({ current: ok(planBody()) });
     await renderPlan();
     await fireEvent.press(await screen.findByTestId('plan-review'));
-    expect(await screen.findByText("You can't swap meals after you approve.")).toBeTruthy();
+    expect(await screen.findByText('After you approve, you can change meals from tomorrow on.')).toBeTruthy();
     expect(screen.queryByTestId('review-2026-12-08-swap-dinner')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Back'));
     await fireEvent.press(await screen.findByLabelText('Tuesday 8'));
@@ -121,7 +121,7 @@ describe('Swap: success', () => {
     expect(screen.getByTestId('swap-lunch')).toBeTruthy();
   });
 
-  it('an approved plan has no Swap buttons and no note', async () => {
+  it('an approved plan from before changes were possible has no Swap buttons and no note', async () => {
     setApi({ current: ok(planBody({ status: 'approved', approvedAt: '2026-12-07T06:00:00.000Z' })) });
     await renderPlan();
     expect(await screen.findByText('Approved')).toBeTruthy();
@@ -274,6 +274,10 @@ describe('swapErrorKind', () => {
   it.each([
     [new NetworkError('offline'), 'retry'],
     [new ApiError(500, 'INTERNAL', 'x'), 'retry'],
+    [new ApiError(429, 'RATE_LIMITED', 'x'), 'retry'],
+    [new ApiError(409, 'ORDER_IN_PROGRESS', 'x'), 'final'],
+    [new ApiError(409, 'PLAN_TOO_OLD', 'x'), 'reload'],
+    [new ApiError(409, 'PLAN_REPLACED', 'x'), 'reload'],
     [new ApiError(409, 'NO_ALTERNATIVE', 'x'), 'final'],
     [new ApiError(400, 'TREAT_MEAL', 'x'), 'final'],
     [new ApiError(409, 'PLAN_CHANGED', 'x'), 'reload'],

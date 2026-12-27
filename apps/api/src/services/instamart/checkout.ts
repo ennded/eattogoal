@@ -8,6 +8,7 @@ import {
   type InstamartOrderStatus,
   type InstamartPreviewDocument,
 } from '../../models/Instamart.js';
+import { assertCurrentList } from '../planner/activePlans.js';
 import { InstamartError } from './errors.js';
 import type { CheckoutResult, InstamartClient, PaymentOption } from './types.js';
 
@@ -26,7 +27,7 @@ const HOLD_MS = 15 * 60 * 1000;
 /** A row that never reached the "sent" step is from a stopped server: nothing was ordered. */
 const NEVER_SENT_MS = 2 * 60 * 1000;
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
-// Not faster: the API allows 100 requests in 15 minutes per user, and Swiggy's own check already waits.
+// Not faster: the API allows 300 requests in 15 minutes per user, and Swiggy's own check already waits.
 const POLL_MS = { min: 10_000, max: 30_000 };
 const PAY_WINDOW_MS = { min: 60_000, max: 30 * 60 * 1000, fallback: 5 * 60 * 1000 };
 
@@ -71,6 +72,7 @@ export class InstamartCheckout {
       throw new ApiError(410, 'PREVIEW_EXPIRED', 'This cart is too old. Check prices again.');
     if (preview.status !== 'filled')
       throw new ApiError(409, 'CART_NOT_FILLED', 'Fill your Swiggy cart first.');
+    await assertCurrentList(preview);
     return preview;
   }
 
@@ -217,6 +219,8 @@ export class InstamartCheckout {
     let option: PaymentOption;
     try {
       await this.refuseSecondOrder(preview._id);
+      // Again, now that this order stops new changes to the plan.
+      await assertCurrentList(preview);
       const bill = await this.readBill(userId, preview);
       if (bill.billId !== billId)
         throw new ApiError(

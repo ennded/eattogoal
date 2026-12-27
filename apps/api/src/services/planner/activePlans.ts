@@ -36,6 +36,22 @@ export async function assertNotReplaced(planId: Types.ObjectId): Promise<void> {
   if (await MealPlanModel.exists({ replaces: planId, status: 'approved' })) throw planReplacedError();
 }
 
+/** While an order is being placed or paid, its groceries must stay the ones on the list. */
+export async function assertNoOpenOrder(userId: string, now: Date): Promise<void> {
+  if (await InstamartOrderModel.exists({ userId, active: true, holdUntil: { $gt: now } })) {
+    throw new ApiError(409, 'ORDER_IN_PROGRESS', 'You have a grocery order in progress. Wait for it to finish, then change your meals.');
+  }
+}
+
+/** A cart preview counts only while its plan is active and the grocery list is the one it was made from. */
+export async function assertCurrentList({ planId, listVersion = 0 }: { planId: Types.ObjectId; listVersion?: number }): Promise<void> {
+  await assertNotReplaced(planId);
+  const plan = await MealPlanModel.findById(planId, { 'grocery.version': 1 }).lean();
+  if (plan && (plan.grocery?.version ?? 0) !== listVersion) {
+    throw new ApiError(409, 'PREVIEW_OUTDATED', 'You changed a meal, so your grocery list is different now. Check prices again.');
+  }
+}
+
 /** Were groceries for this plan ordered in the app? Failed and cancelled orders do not count. */
 export async function groceryOrderOf(userId: string, planId: Types.ObjectId): Promise<'placed' | 'open' | undefined> {
   // Orders from before planId was saved are found through their preview.

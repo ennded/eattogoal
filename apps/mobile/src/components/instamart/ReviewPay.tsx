@@ -94,7 +94,7 @@ export function ReviewPay({ userId, previewId, header, onOrdered, onUncertain, o
     const footer =
       code === 'ALREADY_ORDERED' ? (
         <Button title="Open Swiggy" onPress={onOpenSwiggy} testID="bill-open-swiggy" />
-      ) : code === 'PREVIEW_EXPIRED' ? (
+      ) : code === 'PREVIEW_EXPIRED' || code === 'PREVIEW_OUTDATED' ? (
         <Button title="Check prices again" onPress={onStartOver} testID="bill-start-over" />
       ) : p.kind === 'reconnect' || p.kind === 'notConnected' ? (
         <Button title="Connect Swiggy" onPress={() => onConnectionLost(bill.error)} testID="bill-connect" />

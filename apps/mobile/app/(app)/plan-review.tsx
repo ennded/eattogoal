@@ -93,7 +93,7 @@ export default function PlanReviewScreen() {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/plan'));
   const showPlan = (next: PlanResponse) => queryClient.setQueryData<CurrentPlanResponse | null>(planKey, (now) => withPlan(now, next));
-  const changes = usePlanChanges(plan, () => void current.refetch());
+  const changes = usePlanChanges(current.data, () => void current.refetch());
   const approve = useMutation({
     mutationFn: approvePlan,
     onSuccess: (next) => {
@@ -174,7 +174,7 @@ export default function PlanReviewScreen() {
   let footer = (
     <>
       <Text style={styles.footnote} testID="swap-footnote">
-        {"You can't swap meals after you approve."}
+        After you approve, you can change meals from tomorrow on.
       </Text>
       <Button title="Approve plan" onPress={startApprove} loading={approve.isPending} disabled={busy} testID="plan-approve" />
     </>
@@ -209,7 +209,7 @@ export default function PlanReviewScreen() {
         <Text style={styles.footnote}>General wellness guidance, not medical advice.</Text>
       </Screen>
       {changes.toast ? <Toast {...changes.toast} bottom={TOAST_ABOVE_FOOTER} /> : null}
-      {changes.sheet ? <DishSheet plan={plan} userId={userId} state={changes.sheet} /> : null}
+      {changes.sheet ? <DishSheet plan={changes.sheet.plan} userId={userId} state={changes.sheet} /> : null}
     </View>
   );
 }

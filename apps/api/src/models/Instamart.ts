@@ -137,6 +137,8 @@ export interface PreviewLine {
 export interface InstamartPreviewDocument {
   userId: Types.ObjectId;
   planId: Types.ObjectId;
+  /** The version of the plan's grocery list it was made from. Missing on older previews: 0. */
+  listVersion?: number;
   addressId: string;
   lines: PreviewLine[];
   status: PreviewStatus;
@@ -170,6 +172,7 @@ const previewSchema = new Schema<InstamartPreviewDocument>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     planId: { type: Schema.Types.ObjectId, ref: 'MealPlan', required: true },
+    listVersion: Number,
     addressId: { type: String, required: true },
     lines: [
       {

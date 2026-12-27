@@ -150,6 +150,14 @@ describe('bootstrapSession', () => {
     expect(await getRefreshToken()).toBe('refresh-2');
   });
 
+  it('too many requests at app start does not log the user out', async () => {
+    await saveRefreshToken('refresh-1');
+    setFetch(async () => jsonResponse(429, errorBody('RATE_LIMITED', 'Please wait a moment, then try again.')));
+    await bootstrapSession();
+    expect(useAuthStore.getState().status).toBe('bootstrapError');
+    expect(await getRefreshToken()).toBe('refresh-1');
+  });
+
   it('keeps the saved session and shows a retry state when the server is unreachable', async () => {
     await saveRefreshToken('refresh-1');
     setFetch(async () => {

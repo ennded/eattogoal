@@ -68,16 +68,27 @@ const recipeIdsOf = (day: WeekDay | undefined) => (day?.meals ?? []).filter((m) 
  *   their portions change. Protein sides may change, so the day still reaches its protein.
  * - It never uses a recipe of the day before or after, or one in `swappedAwayIds`, and keeps to 2 times a week.
  * - It never adds soya or tofu above `SOYA_LIMITS`, and never leaves the day below the lowest safe calories.
- * - On a day with a dish the user added, only the asked meal changes (see `bestInPlace`).
+ * - On a day with a dish the user added, or with `onlyThisMeal`, only the asked meal changes (see `bestInPlace`).
  * - All hard rules of the planner apply. Only the budget may be relaxed, with a warning (see `buildDay`).
- * Every recipe of the day (except the swapped one) must be in `context.recipes`: check with `findOutdatedMeals` first.
+ * Without `onlyThisMeal`, every recipe of the day (except the swapped one) must be in `context.recipes`: check with `findOutdatedMeals` first.
  */
-export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, swappedAwayIds: string[] = []): SwapResult {
+export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, swappedAwayIds: string[] = [], onlyThisMeal = false): SwapResult {
   const index = days.findIndex((d) => d.date === ref.date);
   const day = days[index];
   const current = day?.meals.find((m) => m.slot === ref.slot && m.kind !== 'side' && !m.isAdded);
   if (!day || !current) return { ok: false, reason: 'no_meal' };
   if (current.kind === 'treat') return { ok: false, reason: 'treat' };
+
+  const { used, neighbours, recentMeals, proteinSourcesThisWeek } = weekAround(days, index, context);
+  const exclude = [current.recipeId!, ...swappedAwayIds, ...neighbours];
+  const inPlace = (): SwapResult => {
+    const newDay = bestInPlace(days, context, ref, exclude);
+    if (!newDay) return { ok: false, reason: 'no_option' };
+    const newDays = days.map((d, i) => (i === index ? newDay : d));
+    return { ok: true, days: newDays, summary: summarizeWeek(newDays, context.profile), replacedRecipeId: current.recipeId! };
+  };
+  // The day builder knows one dish for each meal, so it would lose the added one.
+  if (onlyThisMeal || day.meals.some((m) => m.isAdded)) return inPlace();
 
   const recipesById = new Map(context.recipes.map((r) => [r.id, r]));
   const forced: Partial<Record<MealType, PlannerRecipe>> = {};
@@ -91,18 +102,7 @@ export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, sw
   }
   const treatSlots = SLOTS.filter((slot) => day.meals.some((m) => m.slot === slot && m.isTreat));
 
-  const { used, neighbours, recentMeals, proteinSourcesThisWeek } = weekAround(days, index, context);
   const liked = new Set(context.likedRecipeIds ?? []);
-  const exclude = [current.recipeId!, ...swappedAwayIds, ...neighbours];
-
-  const inPlace = (): SwapResult => {
-    const newDay = bestInPlace(days, context, ref, exclude);
-    if (!newDay) return { ok: false, reason: 'no_option' };
-    const newDays = days.map((d, i) => (i === index ? newDay : d));
-    return { ok: true, days: newDays, summary: summarizeWeek(newDays, context.profile), replacedRecipeId: current.recipeId! };
-  };
-  // The day builder knows one dish for each meal, so it would lose the added one.
-  if (day.meals.some((m) => m.isAdded)) return inPlace();
 
   const daysWithSoya = days.filter((d, i) => i !== index && recipeIdsOf(d).some((id) => hasSoya(recipesById.get(id) ?? { allergens: [] }))).length;
   // Another meal of this day has soya already: then the day counts anyway, and `buildDay` keeps the limits per day.

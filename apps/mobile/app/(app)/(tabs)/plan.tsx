@@ -26,24 +26,29 @@ import { DayPicker } from '../../../src/components/plan/DayPicker';
 import { DayTotals } from '../../../src/components/plan/DayTotals';
 import { InfoCard } from '../../../src/components/plan/InfoCard';
 import { MealCard } from '../../../src/components/plan/MealCard';
+import { OrderAskSheet } from '../../../src/components/plan/OrderAskSheet';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../../src/components/plan/PlanSkeleton';
 import { RemakeSheet } from '../../../src/components/plan/RemakeSheet';
 import { ReviewDayCard } from '../../../src/components/plan/ReviewDayCard';
 import { formatRs } from '../../../src/lib/budgetRules';
+import { formatGrams } from '../../../src/lib/groceryService';
 import { numbersChanged, otherWarnings, planAdvice } from '../../../src/lib/planAdvice';
 import { indiaToday, weekLabel } from '../../../src/lib/planDates';
 import {
   buildPlan,
+  dayRights,
   deleteDraft,
   describePlanError,
   fetchCurrentPlan,
   fetchTargets,
+  isUnfit,
   redirectForPlanError,
   shouldRetry,
   shownPlan,
   todayBefore,
   withPlan,
+  type DayRights,
 } from '../../../src/lib/planService';
 import { fetchProfile } from '../../../src/lib/profileService';
 import { useAndroidBack } from '../../../src/lib/useAndroidBack';
@@ -98,7 +103,7 @@ export default function PlanScreen() {
   const [remake, setRemake] = useState<null | 'new' | 'cheaper' | 'diet'>(null);
   const [toast, setToast] = useState<string | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
-  const changes = usePlanChanges(plan, () => void current.refetch());
+  const changes = usePlanChanges(current.data, () => void current.refetch());
   const busy = changes.pending || build.isPending || discard.isPending;
 
   const startBuild = () => {
@@ -199,7 +204,10 @@ export default function PlanScreen() {
     <Button title="See grocery list" onPress={() => router.navigate('/grocery')} testID="plan-grocery" />
   );
   if (actionProblem?.fix === 'reload') footer = reloadButton('Reload');
-  else if (build.isPending || build.isError || actionProblem?.fix === 'rebuild') footer = buildButton('Build a new plan');
+  else if (changes.notice?.fix === 'rebuild' && !build.isPending && plan.status === 'approved' && plan.days.at(-1)!.date >= today) {
+    // An approved plan that still runs: the new one waits as a draft next to it.
+    footer = <Button title="Make a new plan" onPress={() => askRemake('new')} disabled={busy} testID="plan-remake-notice" />;
+  } else if (build.isPending || build.isError || actionProblem?.fix === 'rebuild') footer = buildButton('Build a new plan');
 
   return (
     <View style={styles.flex}>
@@ -219,6 +227,11 @@ export default function PlanScreen() {
 
         {problem ? <PlanNotice problem={problem}>{actionProblem ? null : reloadButton('Try again', 'secondary')}</PlanNotice> : null}
 
+        {changes.alsoBuy.length > 0 ? (
+          <InfoCard title="Also buy" lines={['For the meals you changed. It is on your grocery list too.', ...changes.alsoBuy.map((i) => `${i.name}: ${formatGrams(i.grams)}`)]} testID="plan-also-buy">
+            <Button title="OK, hide this" variant="secondary" onPress={changes.hideAlsoBuy} testID="also-buy-hide" />
+          </InfoCard>
+        ) : null}
         {waiting ? (
           <GroceryCompareCard
             planId={current.data!.id}
@@ -246,6 +259,10 @@ export default function PlanScreen() {
             day={todayDay}
             title="Today"
             note={waiting ? 'Stays the same. The new plan starts after today.' : 'From your earlier plan. Your new plan starts tomorrow.'}
+            onSwap={dayRights(current.data!, today, today) === 'unfit' ? changes.swap : undefined}
+            onlyUnfit
+            changing={changes.changing?.startsWith(today) ? (changes.changing.split(':')[1] as MealType) : null}
+            disabled={busy}
             onOpen={openRecipe}
             openHint="See how to cook it"
             testID="plan-today"
@@ -253,12 +270,13 @@ export default function PlanScreen() {
         ) : null}
         <PlanWeek
           plan={plan}
+          current={current.data!}
           targets={targets.data?.targets}
-          changes={isDraft ? changes : undefined}
-          lockedUntil={waiting ? today : null}
+          changes={changes}
           disabled={busy}
           onOpen={openRecipe}
           onNewPlan={() => askRemake('diet')}
+          onReplaceOld={() => askRemake('new')}
         />
 
         {advice ? (
@@ -327,38 +345,42 @@ export default function PlanScreen() {
         />
       ) : null}
 
-      {changes.sheet ? <DishSheet plan={plan} userId={userId} state={changes.sheet} /> : null}
+      {changes.sheet ? <DishSheet plan={changes.sheet.plan} userId={userId} state={changes.sheet} /> : null}
+      {changes.orderAsk ? <OrderAskSheet {...changes.orderAsk} /> : null}
     </View>
   );
 }
 
 interface PlanWeekProps {
+  /** The plan on screen: the draft that waits, else the plan itself. */
   plan: PlanResponse;
+  current: CurrentPlanResponse;
   targets: MacroTargets | undefined;
-  /** Given on a draft plan only. */
-  changes?: ReturnType<typeof usePlanChanges>;
-  /** Days up to this one stay as they are in the approved plan. */
-  lockedUntil: string | null;
+  changes: ReturnType<typeof usePlanChanges>;
   /** Another action runs, so the buttons wait. */
   disabled: boolean;
   /** Opens the recipe of a meal. */
   onOpen: (date: string, slot: MealType, meal: PlanMealResponse) => void;
   /** Asks to make a new plan, for a dish that does not fit the diet. */
   onNewPlan: () => void;
+  /** Asks to make a new plan, because this one was approved before meals could be changed. */
+  onReplaceOld: () => void;
 }
 
 /** Day picker, day totals and the 4 meals of the chosen day. Opens on today, else on the first day. */
-function PlanWeek({ plan, targets, changes, lockedUntil, disabled, onOpen, onNewPlan }: PlanWeekProps) {
+function PlanWeek({ plan, current, targets, changes, disabled, onOpen, onNewPlan, onReplaceOld }: PlanWeekProps) {
   const [picked, setPicked] = useState<{ date: string; forward: boolean } | null>(null);
   const today = indiaToday();
   const day = plan.days.find((d) => d.date === picked?.date) ?? plan.days.find((d) => d.date === today) ?? plan.days[0];
   if (!day) return null;
-  const isLocked = (date: string) => lockedUntil !== null && date <= lockedUntil;
-  const can = isLocked(day.date) ? undefined : changes;
+  const isLocked = (date: string) => current.status === 'approved' && date <= today;
+  const rights = dayRights(current, day.date, today);
+  const can = rights === 'all' || rights === 'unfit' ? changes : undefined;
+  const onlyUnfit = rights === 'unfit';
 
   // The API refuses a swap while another dish does not fit either, and it never swaps a side.
   const unfit = plan.days.filter((d) => !isLocked(d.date)).flatMap((d) => d.meals).filter((meal) => meal.dietAlert || meal.allergyAlert?.length);
-  const swapFixes = unfit.length === 1 && unfit[0]!.kind === 'recipe' && !unfit[0]!.isAdded;
+  const swapFixes = unfit.length === 1 && isUnfit(unfit[0]!) && !unfit[0]!.isAdded;
 
   // A later day slides in from the right, an earlier one from the left. No animation on the first view.
   const entering = picked ? (picked.forward ? FadeInRight : FadeInLeft).duration(220) : undefined;
@@ -367,7 +389,13 @@ function PlanWeek({ plan, targets, changes, lockedUntil, disabled, onOpen, onNew
       <DayPicker days={plan.days} selected={day.date} onSelect={(date) => setPicked({ date, forward: date >= day.date })} />
       <Animated.View key={day.date} entering={entering} style={styles.day}>
         <DayTotals day={day} targets={targets} />
-        {changes && !can ? <Text style={text.small}>This day stays as it is in your approved plan.</Text> : null}
+        {rights === 'old' ? (
+          <InfoCard title="Want to change a meal?" lines={['This plan was approved before meals could be changed. Make a new plan, and change any meal there.']} testID="plan-too-old">
+            <Button title="Make a new plan" variant="secondary" onPress={onReplaceOld} disabled={disabled} testID="plan-too-old-new" />
+          </InfoCard>
+        ) : (
+          <LockedNote rights={rights} isToday={day.date === today} waiting={current.pendingDraft !== undefined} />
+        )}
         {mealTypeSchema.options.map((slot) => (
           <MealCard
             key={slot}
@@ -375,9 +403,10 @@ function PlanWeek({ plan, targets, changes, lockedUntil, disabled, onOpen, onNew
             meals={day.meals.filter((meal) => meal.slot === slot)}
             onSwap={can ? (meal) => can.swap(day.date, slot, meal) : undefined}
             onOptions={can ? () => can.openOptions(day.date, slot) : undefined}
-            onAdd={can ? () => can.openAdd(day.date, slot) : undefined}
+            onAdd={can && !onlyUnfit ? () => can.openAdd(day.date, slot) : undefined}
             onRemove={can ? (meal) => can.remove(day.date, slot, meal) : undefined}
-            swapping={changes?.changing === `${day.date}:${slot}`}
+            onlyUnfit={onlyUnfit}
+            swapping={changes.changing === `${day.date}:${slot}`}
             swapDisabled={disabled}
             onOpen={(meal) => onOpen(day.date, slot, meal)}
             onNewPlan={onNewPlan}
@@ -386,6 +415,24 @@ function PlanWeek({ plan, targets, changes, lockedUntil, disabled, onOpen, onNew
         ))}
       </Animated.View>
     </>
+  );
+}
+
+/** Why a day of an approved plan has no buttons, or only one. */
+function LockedNote({ rights, isToday, waiting }: { rights: DayRights; isToday: boolean; waiting: boolean }) {
+  if (rights === 'all') return null;
+  const note =
+    rights === 'unfit'
+      ? 'Today you can only change a dish that is not right for you.'
+      : waiting
+        ? 'This day stays as it is in your approved plan.'
+        : isToday
+          ? 'Today stays as it is. You can change meals from tomorrow on.'
+          : 'This day is over, so it stays as it is.';
+  return (
+    <Text style={text.small} testID="day-note">
+      {note}
+    </Text>
   );
 }
 

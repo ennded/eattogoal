@@ -6,7 +6,7 @@ import { allergenText, dietAlertText } from '../../lib/foodChoices';
 import { formatNumber } from '../../lib/format';
 import { missText } from '../../lib/planAdvice';
 import { WEEKDAY_LONG, dateLabel } from '../../lib/planDates';
-import { mainMeal } from '../../lib/planService';
+import { isUnfit, mainMeal } from '../../lib/planService';
 import { colors, fontFamily, fontSize, radius, sizes, spacing, text } from '../../theme/tokens';
 import { SLOTS } from './MealCard';
 
@@ -19,6 +19,8 @@ interface ReviewDayCardProps {
   note?: string;
   /** Left out for a day that cannot be changed. */
   onSwap?: MealHandler;
+  /** Today of an approved plan: only a dish that no longer fits the user can be swapped. */
+  onlyUnfit?: boolean;
   /** A tap on a dish. */
   onOpen?: MealHandler;
   openHint: string;
@@ -35,7 +37,7 @@ function alertOf({ allergyAlert, dietAlert }: PlanMealResponse): string | null {
 }
 
 /** One day in a short list: each meal on a line, and the day's calories and protein. Drawn again only when it changes. */
-export const ReviewDayCard = memo(function ReviewDayCard({ day, title, note, onSwap, onOpen, openHint, changing, disabled = false, testID }: ReviewDayCardProps) {
+export const ReviewDayCard = memo(function ReviewDayCard({ day, title, note, onSwap, onlyUnfit = false, onOpen, openHint, changing, disabled = false, testID }: ReviewDayCardProps) {
   const misses = day.misses ?? [];
   const missed = misses.length > 0 || !day.checkPassed;
   return (
@@ -87,7 +89,7 @@ export const ReviewDayCard = memo(function ReviewDayCard({ day, title, note, onS
                 ))}
               </View>
             </Pressable>
-            {onSwap && main?.kind === 'recipe' ? (
+            {onSwap && main?.kind === 'recipe' && (!onlyUnfit || isUnfit(main)) ? (
               <Pressable
                 onPress={() => onSwap(day.date, slot, main)}
                 disabled={disabled}

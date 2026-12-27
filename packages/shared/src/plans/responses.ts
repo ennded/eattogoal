@@ -3,7 +3,7 @@ import { macroTargetsSchema } from '../nutrition/schema.js';
 import { leaveOutIdSchema } from '../nutrition/leaveOut.js';
 import { allergenSchema, mealTypeSchema, userDietTypeSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
-import { groceryPreviewResponseSchema } from '../grocery/responses.js';
+import { groceryListResponseSchema, groceryPreviewResponseSchema } from '../grocery/responses.js';
 import { planMealKindSchema, planStatusSchema } from './schema.js';
 
 // What the API answers. The API builds these objects, the apps read them with the same schemas.
@@ -91,6 +91,8 @@ export const planResponseSchema = z.object({
   days: z.array(planDayResponseSchema).min(1),
   /** Missing on plans that were built before this was saved. */
   builtWith: planBuiltWithSchema.optional(),
+  /** An approved plan whose dishes can be changed from tomorrow on. Missing on plans that were approved before this existed. */
+  canChange: z.boolean().optional(),
 });
 export type PlanResponse = z.infer<typeof planResponseSchema>;
 
@@ -99,6 +101,12 @@ export const changedPlanResponseSchema = planResponseSchema.extend({
   /** Takes this change back. Missing when it cannot be taken back, for example because the old dish is not safe any more. */
   undoId: objectIdString.optional(),
   groceryPreview: groceryPreviewResponseSchema,
+  /** Approved plans only: the whole grocery list after the change. */
+  groceryList: groceryListResponseSchema.optional(),
+  /** Approved plans only: what someone who already shopped has to buy now, in raw grams. */
+  alsoBuy: z.array(z.object({ foodId: objectIdString, name: z.string(), grams: z.number() })).optional(),
+  /** Today's meals after an unsafe dish was swapped, when today is not a day of this plan. */
+  today: planDayResponseSchema.optional(),
 });
 export type ChangedPlanResponse = z.infer<typeof changedPlanResponseSchema>;
 

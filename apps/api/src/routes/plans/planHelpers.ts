@@ -1,4 +1,4 @@
-import mongoose, { type HydratedDocument, type Types } from 'mongoose';
+import mongoose, { type HydratedDocument } from 'mongoose';
 import {
   PROTEIN_SHORT_WARNING,
   WEEK_DAYS,
@@ -6,6 +6,7 @@ import {
   isNumberWarning,
   shownFoodName,
   summarizeWeek,
+  type GroceryListResponse,
   type GroceryPreviewResponse,
   type MealRef,
   type PlanBuiltWith,
@@ -15,7 +16,7 @@ import {
 } from '@eat2goal/shared';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { FoodModel } from '../../models/Food.js';
-import { MealPlanModel, type MealPlanDocument, type PlanGrocery } from '../../models/MealPlan.js';
+import { MealPlanModel, type MealPlanDocument, type PlanDayDocument, type PlanGrocery } from '../../models/MealPlan.js';
 import { ProfileModel } from '../../models/Profile.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { loadGroceryList, planGrocery, type GrocerySources } from '../../services/grocery/groceryList.js';
@@ -49,7 +50,7 @@ export function assertNotOver(plan: PlanDoc, today: Date): void {
 }
 
 /** Days of the plan before are not checked: the user is told about them, but a new plan does not change them. */
-export function assertUpToDate(plan: PlanDoc, context: PlanContext, kept: KeptDays, skip?: MealRef & { addedRecipeId?: string }): void {
+export function assertUpToDate(plan: PlanDoc, context: PlanContext, kept: { has(date: string): boolean }, skip?: MealRef & { addedRecipeId?: string }): void {
   if (findOutdatedMeals(toWeekDays(plan).filter((day) => !kept.has(day.date)), context, skip).length > 0) {
     throw new ApiError(409, 'PLAN_OUTDATED', 'Some meals no longer fit your profile. Build a new plan.');
   }
@@ -89,16 +90,23 @@ export type KeptDays = ReadonlyMap<string, { day: WeekDay; builtWith?: PlanBuilt
  * A plan that takes over from another one never changes today or the days before: those meals come from the plan that was
  * active then. It may have been replaced more than once, so this looks back until today is found.
  */
-export async function loadKeptDays(plan: { userId: Types.ObjectId; weekStart: Date; replaces?: Types.ObjectId }, today: Date): Promise<KeptDays> {
+export async function loadKeptDays(plan: Pick<MealPlanDocument, 'userId' | 'weekStart' | 'replaces' | 'keptDay'>, today: Date): Promise<KeptDays> {
   const kept = new Map<string, { day: WeekDay; builtWith?: PlanBuiltWith }>();
+  // A swapped day is saved on the plan that was active when it was swapped: the newest one counts.
+  const swapped = new Map<string, WeekDay>();
+  const addSwapped = (day?: PlanDayDocument) => {
+    if (day && !swapped.has(dayText(day.date))) swapped.set(dayText(day.date), toWeekDays({ days: [day] })[0]!);
+  };
+  addSwapped(plan.keptDay);
   const from = plan.weekStart < today ? plan.weekStart : today;
   let next = plan.replaces;
   while (next && !kept.has(dayText(from))) {
-    const old: Pick<MealPlanDocument, 'days' | 'builtWith' | 'replaces' | 'weekStart'> | null = await MealPlanModel.findOne({ _id: next, userId: plan.userId }).lean();
+    const old: Pick<MealPlanDocument, 'days' | 'builtWith' | 'replaces' | 'weekStart' | 'keptDay'> | null = await MealPlanModel.findOne({ _id: next, userId: plan.userId }).lean();
     if (!old) break;
+    addSwapped(old.keptDay);
     for (const day of toWeekDays(old)) {
       const date = parseDay(day.date);
-      if (date >= from && date <= today && !kept.has(day.date)) kept.set(day.date, { day, ...(old.builtWith ? { builtWith: old.builtWith } : {}) });
+      if (date >= from && date <= today && !kept.has(day.date)) kept.set(day.date, { day: swapped.get(day.date) ?? day, ...(old.builtWith ? { builtWith: old.builtWith } : {}) });
     }
     next = old.replaces;
   }
@@ -172,5 +180,16 @@ export async function groceryPreview(userId: string, plan: PlanDoc, kept: KeptDa
     totalCostInr,
     hasEstimates,
     unpricedCount,
+  };
+}
+
+/** GET /plans/:id/grocery-list, and what a change of an approved plan answers. */
+export async function groceryListBody(userId: string, plan: PlanDoc, grocery: PlanGrocery): Promise<GroceryListResponse> {
+  return {
+    planId: plan._id.toString(),
+    weekStart: dayText(plan.weekStart),
+    householdSize: grocery.householdSize,
+    ...(grocery.restOfDay ? { restOfDay: dayText(grocery.restOfDay) } : {}),
+    ...(await loadGroceryList(userId, grocery)),
   };
 }

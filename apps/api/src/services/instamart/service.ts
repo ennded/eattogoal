@@ -19,7 +19,7 @@ import { MealPlanModel } from '../../models/MealPlan.js';
 import { ProfileModel } from '../../models/Profile.js';
 import { decrypt, encrypt } from '../encryption.js';
 import { loadGroceryList } from '../grocery/groceryList.js';
-import { assertNotReplaced } from '../planner/activePlans.js';
+import { assertCurrentList, assertNotReplaced } from '../planner/activePlans.js';
 import { notEligibleError } from '../planner/plannerContext.js';
 import { InstamartCheckout } from './checkout.js';
 import { InstamartError } from './errors.js';
@@ -501,6 +501,7 @@ export class InstamartService {
     const preview = await InstamartPreviewModel.create({
       userId,
       planId: plan._id,
+      listVersion: plan.grocery.version ?? 0,
       addressId,
       lines,
       status: 'ready',
@@ -525,9 +526,9 @@ export class InstamartService {
         'ORDER_IN_PROGRESS',
         'You have an order in progress. Wait for it to finish before you change the cart.',
       );
-    // The user may have approved a newer plan since this preview was made.
-    const own = await InstamartPreviewModel.findOne({ _id: previewId, userId }, { planId: 1 }).lean();
-    if (own) await assertNotReplaced(own.planId);
+    // The user may have approved a newer plan, or changed a dish, since this preview was made.
+    const own = await InstamartPreviewModel.findOne({ _id: previewId, userId }, { planId: 1, listVersion: 1 }).lean();
+    if (own) await assertCurrentList(own);
     const now = this.now();
     const staleBefore = new Date(now.getTime() - FILL_STALE_MS);
     // Atomic claim: a double tap fills once. A fill cut off long ago may be tried again.
@@ -599,6 +600,8 @@ export class InstamartService {
         skuId: l.choice!.skuId,
         quantity: l.choice!.count,
       }));
+      // Again, just before the cart is filled: a dish may have changed while Swiggy answered.
+      await assertCurrentList(before);
       const updated = await this.withToken(userId, (t) =>
         this.client.updateCart(t, { items, addressId: before.addressId }),
       );

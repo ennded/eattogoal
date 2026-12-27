@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGroceryList, choosePacks, subtractPantry, sumNeeds, type ShopItem } from './groceryList.js';
+import { alsoBuy, buildGroceryList, choosePacks, mealNeeds, subtractPantry, sumNeeds, totalNeeds, type ShopItem } from './groceryList.js';
 import { savePantryRequestSchema } from './schema.js';
 
 const kg = (label: string, grams: number) => ({ label, grams });
@@ -29,6 +29,38 @@ describe('sumNeeds', () => {
   it('throws when a recipe or side is missing, instead of giving a short list', () => {
     expect(() => sumNeeds([{ meals: [meal('gone')] }], { recipes, sides }, 1)).toThrow(RangeError);
     expect(() => sumNeeds([{ meals: [meal('gone', 1, 'side')] }], { recipes, sides }, 1)).toThrow(RangeError);
+  });
+});
+
+describe('mealNeeds and totalNeeds', () => {
+  it('meal by meal gives the same total as the whole week, without rounding in between', () => {
+    const recipes = [{ id: 'tea', ingredients: [{ foodId: 'sugar', rawGrams: 1.04 }] }];
+    const cup = { slot: 'snack' as const, kind: 'recipe' as const, recipeId: 'tea', portion: 1 };
+    const days = Array.from({ length: 5 }, () => ({ meals: [cup] }));
+    const parts = days.map((d) => mealNeeds(d.meals, { recipes, sides: [] }, 1));
+    expect(totalNeeds(parts)).toEqual([{ foodId: 'sugar', grams: 5.2 }]);
+    expect(totalNeeds(parts)).toEqual(sumNeeds(days, { recipes, sides: [] }, 1));
+    expect(totalNeeds([])).toEqual([]);
+  });
+});
+
+describe('alsoBuy', () => {
+  const list = (needs: [string, number][], pantry: { foodId: string; grams: number }[] = []) =>
+    buildGroceryList(needs.map(([id, grams]) => need(id, grams)), pantry, [item('rice'), item('dal', { packSizes: [kg('200g', 200)] })]).items;
+
+  it('has the new foods, and more of a food only when the packs on the old list are too small', () => {
+    const before = list([['rice', 600], ['dal', 350]]);
+    expect(alsoBuy(list([['rice', 900], ['dal', 450], ['paneer', 200]]), before)).toEqual([
+      { foodId: 'dal', name: 'dal', grams: 50 }, // they had 2 packs of 200 g
+      { foodId: 'paneer', name: 'paneer', grams: 200 },
+    ]);
+  });
+  it('says nothing about food that is at home, that is needed less, or that was on the list from the approval', () => {
+    const approval = list([['rajma', 150], ['rice', 600]]);
+    const before = list([['rice', 600]]);
+    expect(alsoBuy(list([['rajma', 150], ['rice', 200]]), before, approval)).toEqual([]);
+    expect(alsoBuy(list([['paneer', 200]], [{ foodId: 'paneer', grams: 150 }]), before)).toEqual([{ foodId: 'paneer', name: 'paneer', grams: 50 }]);
+    expect(alsoBuy(list([['paneer', 200]], [{ foodId: 'paneer', grams: 500 }]), before)).toEqual([]);
   });
 });
 

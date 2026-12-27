@@ -14,7 +14,7 @@ import {
   type PlanResponse,
   type TargetsResponse,
 } from '@eat2goal/shared';
-import { ApiError, NetworkError, apiRequest, noContent } from './api';
+import { ApiError, NetworkError, apiRequest, noContent, waitProblem } from './api';
 
 /** GET /plans/current. Returns null when there is no plan yet (the API answers 404 NO_PLAN). */
 export async function fetchCurrentPlan(): Promise<CurrentPlanResponse | null> {
@@ -54,9 +54,46 @@ export function todayBefore(current: CurrentPlanResponse | null | undefined, tod
   return current.days.find((d) => d.date === today) ?? (current.today?.date === today ? current.today : undefined);
 }
 
-/** Puts a new or changed plan in the saved answer. A draft never pushes out an approved plan: it waits next to it. */
-export function withPlan(current: CurrentPlanResponse | null | undefined, next: PlanResponse): CurrentPlanResponse {
-  return current?.status === 'approved' && next.status === 'draft' ? { ...current, pendingDraft: next } : next;
+/**
+ * Puts a new or changed plan in the saved answer. A draft never pushes out an approved plan: it waits next to it. A changed
+ * approved plan keeps the draft that waits, today's meals from before and the grocery order.
+ */
+export function withPlan(current: CurrentPlanResponse | null | undefined, next: CurrentPlanResponse): CurrentPlanResponse {
+  if (current?.status !== 'approved') return next;
+  if (next.status === 'draft') return { ...current, pendingDraft: next };
+  if (current.id !== next.id) return next;
+  const { pendingDraft, today, groceryOrder } = current;
+  return { ...(pendingDraft ? { pendingDraft } : {}), ...(today ? { today } : {}), ...(groceryOrder ? { groceryOrder } : {}), ...next };
+}
+
+/**
+ * The plan a change of this day belongs to, with that day in it. Up to today that is the approved plan, also while a draft
+ * waits. Today can be a day of the plan before it: then it is put in front of the week.
+ */
+export function planForDay(current: CurrentPlanResponse | null | undefined, date: string, today: string): PlanResponse | null | undefined {
+  if (current?.status !== 'approved' || date > today) return shownPlan(current);
+  if (current.today?.date === date && !current.days.some((d) => d.date === date)) return { ...current, days: [current.today, ...current.days] };
+  return current;
+}
+
+/** A dish that no longer fits the user's allergies or diet. Only this may still be changed today. */
+export const isUnfit = (meal: PlanMealResponse): boolean => meal.kind === 'recipe' && Boolean(meal.dietAlert || meal.allergyAlert?.length);
+
+/**
+ * What may change on a day:
+ * - all: every meal.
+ * - unfit: today, only a dish that no longer fits the user.
+ * - old: nothing, because the plan was approved before meals could be changed. A new plan is the way.
+ * - none: today or a past day of an approved plan.
+ */
+export type DayRights = 'all' | 'unfit' | 'old' | 'none';
+
+export function dayRights(current: CurrentPlanResponse, date: string, today: string): DayRights {
+  if (current.status !== 'approved') return 'all';
+  if (date > today) return current.pendingDraft || current.canChange ? 'all' : 'old';
+  if (date < today || !current.canChange) return 'none';
+  const day = planForDay(current, date, today)?.days.find((d) => d.date === date);
+  return day?.meals.some(isUnfit) ? 'unfit' : 'none';
 }
 
 /** POST /plans/:id/approve. Safe to call again. */
@@ -69,7 +106,7 @@ export interface SwapRequest {
   slot: MealType;
 }
 
-/** One change to a dish of a draft. Without recipeId a swap takes the server's best match. */
+/** One change to a dish. Without recipeId a swap takes the server's best match. */
 export type PlanChange =
   | (SwapRequest & { kind: 'swap'; recipeId?: string })
   | (SwapRequest & { kind: 'add' | 'remove'; recipeId: string })
@@ -122,10 +159,10 @@ export type ChangeOutcome =
  * first try may have reached the server even though its answer was lost. If the day is not as the user saw it, that plan
  * is shown and nothing is sent again.
  */
-export async function changePlanSafely(shown: PlanResponse, change: PlanChange, recheck: boolean): Promise<ChangeOutcome> {
+export async function changePlanSafely(shown: PlanResponse, change: PlanChange, recheck: boolean, today: string): Promise<ChangeOutcome> {
   if (recheck) {
     const current = await fetchCurrentPlan();
-    const fresh = shownPlan(current);
+    const fresh = planForDay(current, change.date, today);
     if (fresh?.id !== shown.id || mealsKey(fresh, change.date) !== mealsKey(shown, change.date)) return { changed: false, plan: current };
   }
   return { changed: true, answer: await sendChange(shown.id, change) };
@@ -133,20 +170,20 @@ export async function changePlanSafely(shown: PlanResponse, change: PlanChange, 
 
 /**
  * What a failed change does:
- * - retry: offline, timeout or server fault. The old dish stays, and "Try again" is offered (it reloads the plan first).
+ * - retry: offline, timeout, server fault or too many requests. The old dish stays, and "Try again" is offered (it reloads the plan first).
  * - final: the same answer would come again (no other recipe, a blocked dish). Only a message.
  * - reload: the plan changed or can no longer be changed. A message shows, and the plan is loaded again.
  * - redirect: the user belongs on another screen (doctor message, About you).
  */
 export type SwapErrorKind = 'retry' | 'final' | 'reload' | 'redirect';
 
-const RELOAD_CODES = new Set(['PLAN_CHANGED', 'PLAN_OUTDATED', 'PLAN_EXPIRED', 'PLAN_APPROVED', 'NOT_FOUND', 'MEAL_NOT_FOUND', 'DAY_LOCKED', 'UNDO_GONE', 'UNDO_NOT_SAFE']);
+const RELOAD_CODES = new Set(['PLAN_CHANGED', 'PLAN_OUTDATED', 'PLAN_EXPIRED', 'PLAN_APPROVED', 'PLAN_REPLACED', 'PLAN_TOO_OLD', 'NOT_FOUND', 'MEAL_NOT_FOUND', 'DAY_LOCKED', 'UNDO_GONE', 'UNDO_NOT_SAFE']);
 
 export function swapErrorKind(err: unknown): SwapErrorKind {
   if (!(err instanceof ApiError)) return 'retry';
   if (redirectForPlanError(err, 'swap')) return 'redirect';
   if (RELOAD_CODES.has(err.code)) return 'reload';
-  return err.status >= 500 ? 'retry' : 'final';
+  return err.status >= 500 || err.status === 429 ? 'retry' : 'final';
 }
 
 /** GET /profile/targets: the daily numbers the plan is compared to. */
@@ -213,6 +250,11 @@ const KNOWN_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
     message: 'This plan was replaced. Reload to see your current plan.',
     fix: 'reload',
   },
+  PLAN_TOO_OLD: {
+    title: 'Make a new plan to change meals',
+    message: 'This plan was approved before meals could be changed. It stays as it is until you approve a new one.',
+    fix: 'rebuild',
+  },
   NO_CHEAPER_PLAN: {
     title: 'No cheaper plan right now',
     message: 'We could not find a cheaper week that still fits your targets and food choices. Your plan stays the same.',
@@ -250,7 +292,7 @@ const SWAP_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
   },
   PLAN_APPROVED: {
     title: 'This plan is already approved',
-    message: "Meals can't be swapped after you approve. We loaded your latest plan.",
+    message: 'We loaded your latest plan. You can change meals from tomorrow on.',
     fix: 'retry',
   },
   NOT_FOUND: { title: 'This plan was replaced', message: 'We loaded your current plan.', fix: 'retry' },
@@ -258,6 +300,11 @@ const SWAP_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
   DISH_IN_MEAL: { title: 'Already in this meal', message: 'Please choose another dish.', fix: 'retry' },
   MEAL_FULL: { title: 'This meal is full', message: 'You can add 2 dishes to a meal. Remove one first.', fix: 'retry' },
   DAY_LOCKED: { title: 'This day cannot be changed', message: 'It stays as it is in your approved plan.', fix: 'retry' },
+  ORDER_IN_PROGRESS: {
+    title: 'Your grocery order is not finished',
+    message: 'Your meals stay the same for now. Finish or cancel the order, then change the meal.',
+    fix: 'retry',
+  },
   UNDO_GONE: { title: 'This change can no longer be undone', message: 'We loaded your latest plan.', fix: 'retry' },
   UNDO_NOT_SAFE: {
     title: 'We kept the new dish',
@@ -279,6 +326,8 @@ export function describePlanError(err: unknown, action: PlanAction): PlanProblem
   if (err instanceof NetworkError) {
     return { title: "Can't reach Eat2Goal", message: err.message, offline: true, fix: 'retry' };
   }
+  const wait = waitProblem(err);
+  if (wait) return { ...wait, offline: false, fix: 'retry' };
   const code = err instanceof ApiError ? err.code : '';
   const known = (action === 'swap' ? SWAP_PROBLEMS[code] : undefined) ?? KNOWN_PROBLEMS[code];
   if (known) return { ...known, offline: false };

@@ -18,7 +18,7 @@ import { ConsoleSmsProvider } from '../../services/sms/SmsProvider.js';
 import { startMongoMemory, stopMongoMemory } from '../../test/mongoMemory.js';
 import { signAccessToken } from '../auth/jwtUtils.js';
 
-// Changing one dish of a draft (swap, add, remove, undo), and the day a new plan starts. Made-up users, sample recipes only.
+// Changing one dish of a draft (approved plans: approvedChanges.test.ts) (swap, add, remove, undo), and the day a new plan starts. Made-up users, sample recipes only.
 
 const JWT_SECRET = 'test-jwt-secret-32-characters-long!!';
 const MONDAY = '2026-06-15';
@@ -146,7 +146,7 @@ describe('swap, add, remove and undo', () => {
     const other = await newUser();
     expectError(await other.call('post', `/plans/${plan.id}/undo`, { undoId: third.undoId }), 404, 'NOT_FOUND');
     await user.approve(plan.id);
-    expectError(await undo(third.undoId), 409, 'PLAN_APPROVED');
+    expectError(await undo(third.undoId), 409, 'UNDO_GONE');
   });
 
   it('swap again always offers a new dish, also after Undo', async () => {
@@ -198,7 +198,7 @@ describe('swap, add, remove and undo', () => {
       expect(list.items.find((x: Json) => x.foodId === id).neededGrams).toBeGreaterThanOrEqual((usedBefore.get(id) ?? 0) + i.rawGrams - 0.2);
     }
     expect(await MealHistoryModel.exists({ userId: user.id, slot: 'breakfast', recipeId: dish.recipeId, date: new Date(TUESDAY) })).toBeTruthy();
-    expectError(await user.call('post', `/plans/${plan.id}/dishes`, { ...LUNCH, recipeId: dish.recipeId }), 409, 'PLAN_APPROVED');
+    expectError(await user.call('post', `/plans/${plan.id}/dishes`, { date: MONDAY, slot: 'lunch', recipeId: dish.recipeId }), 409, 'DAY_LOCKED');
   });
 
   it('an allergy or diet conflict is always blocked, also when the app sends it anyway', async () => {

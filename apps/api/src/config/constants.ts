@@ -3,7 +3,10 @@ export const API_VERSION = '0.0.0';
 export const JSON_BODY_LIMIT = '100kb';
 
 export const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+/** For each IP address: login, OTP and everything else without a valid login. */
 export const RATE_LIMIT_MAX_REQUESTS = 100;
+/** For each signed-in user, on any network: about one request every 3 seconds, enough for a lot of swapping and searching. */
+export const RATE_LIMIT_MAX_REQUESTS_PER_USER = 300;
 
 export const DB_CONNECT_RETRY_DELAY_MS = 5000;
 

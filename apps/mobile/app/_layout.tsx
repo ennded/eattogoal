@@ -88,7 +88,7 @@ export default function RootLayout() {
     return withOpening(
       <AppErrorFallback
         title="Can't reach Eat2Goal"
-        message="Check your internet connection. You are still logged in, nothing was lost."
+        message="Check your internet connection, or wait a moment and try again. You are still logged in, nothing was lost."
         onRetry={() => {
           useAuthStore.getState().setStatus('loading');
           void bootstrapSession();

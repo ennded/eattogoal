@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { Types } from 'mongoose';
 import {
+  alsoBuy,
   changeDish,
   dishOptions,
   findOutdatedMeals,
+  mealTypeSchema,
   planDishRequestSchema,
   planDishesQuerySchema,
   removeDish,
@@ -15,6 +17,7 @@ import {
   type ChangedPlanResponse,
   type DishOption,
   type MealRef,
+  type MealType,
   type PlanContext,
   type PlanDish,
   type PlanDishesResponse,
@@ -23,8 +26,12 @@ import {
 } from '@eat2goal/shared';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
-import type { SwappedAway } from '../../models/MealPlan.js';
-import { indiaToday, parseDay } from '../../services/planner/planDates.js';
+import type { PlanGrocery, SwappedAway } from '../../models/MealPlan.js';
+import type { IProfile } from '../../models/Profile.js';
+import { changeGrocery, loadGroceryList } from '../../services/grocery/groceryList.js';
+import { assertNoOpenOrder, assertNotReplaced } from '../../services/planner/activePlans.js';
+import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
+import { dayText, indiaToday, mealIsAhead, parseDay } from '../../services/planner/planDates.js';
 import { loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
 import { parseBody } from '../admin/validateBody.js';
 import {
@@ -32,6 +39,7 @@ import {
   assertNotOver,
   assertUpToDate,
   findOwnPlan,
+  groceryListBody,
   groceryPreview,
   isUsable,
   loadKeptDays,
@@ -41,9 +49,11 @@ import {
   type KeptDays,
   type PlanDoc,
 } from './planHelpers.js';
-import { toDayDocument, toWeekDays } from './planMapping.js';
+import { updateHistoryDay } from './planHistory.js';
+import { toDayDocument, toDayDto, toWeekDays } from './planMapping.js';
 
-// Changing one dish of a draft: swap, add, remove and undo. Each one saves the day, the totals and the undo note in ONE write.
+// Changing one dish: swap, add, remove and undo. On a draft any day, on an approved plan from tomorrow on, and today only a
+// dish that is not safe any more. Each change saves the day, the totals, the grocery amounts and the undo note in ONE write.
 
 /** Most dishes in one answer of GET /plans/:id/dishes. */
 const MAX_DISHES = 20;
@@ -52,7 +62,27 @@ interface Opened {
   plan: PlanDoc;
   kept: KeptDays;
   context: PlanContext;
+  /** The days as the user sees them. Today comes first when it is a day of the plan before this one. */
+  days: WeekDay[];
+  /** Days that can never change. Their dishes are not checked: they do not stop a change of another day. */
+  locked: { has(date: string): boolean };
+  /** An unsafe dish of today: the other meals of the day stay exactly as they are. */
+  isToday: boolean;
+  /** Today is a day of the plan before this one, so it is saved in `keptDay`. */
+  isKeptDay: boolean;
 }
+
+interface Wanted {
+  /** The meal that changes. Not given for Undo. */
+  ref?: MealRef;
+  change: 'swap' | 'add' | 'remove' | 'undo';
+  /** The added dish to remove. */
+  recipeId?: string;
+}
+
+const dayLocked = () => new ApiError(409, 'DAY_LOCKED', 'This day stays as it is in your approved plan.');
+const tooOldToChange = () =>
+  new ApiError(409, 'PLAN_TOO_OLD', 'This plan was approved before meals could be changed. Make a new plan to change your meals.');
 
 const refusals: Record<string, () => ApiError> = {
   no_meal: () => new ApiError(404, 'MEAL_NOT_FOUND', 'There is no meal on this day and slot'),
@@ -88,40 +118,112 @@ function toDish({ recipe, fitted, blocked, day, belowFloor, tooMuchSoya }: DishO
 export function addChangeRoutes(router: Router, now: () => Date): void {
   router.param('id', validateObjectIdParam);
 
-  /** Loads a draft that may be changed on this day. `skip`: the dish that goes away may be the one that does not fit. */
-  async function openDraft(userId: string, planId: string, moment: Date, ref?: MealRef & { addedRecipeId?: string }, mayBeOutdated = false): Promise<Opened> {
+  /** Loads a plan that may be changed on this day. */
+  async function openPlan(userId: string, planId: string, moment: Date, wanted: Wanted): Promise<Opened> {
     const profile = await loadEligibleProfile(userId);
     const plan = await findOwnPlan(userId, planId);
-    if (plan.status === 'approved') throw new ApiError(409, 'PLAN_APPROVED', 'An approved plan cannot be changed.');
-    const today = indiaToday(moment);
-    assertNotOver(plan, today);
-    const kept = await loadKeptDays(plan, today);
+    assertNotOver(plan, indiaToday(moment));
+    return plan.status === 'approved' ? openApproved(userId, plan, profile, moment, wanted) : openDraft(plan, profile, moment, wanted);
+  }
+
+  /** The dish that goes away may be the one that does not fit. An added dish takes nothing away, so then every dish has to fit. */
+  const goesAway = ({ ref, change, recipeId }: Wanted) => {
+    if (!ref || change === 'add') return undefined;
+    return change === 'remove' ? { ...ref, addedRecipeId: recipeId } : ref;
+  };
+
+  async function openDraft(plan: PlanDoc, profile: IProfile, moment: Date, wanted: Wanted): Promise<Opened> {
+    const kept = await loadKeptDays(plan, indiaToday(moment));
     const context = await loadPlannerContext(profile, moment, plan.weekStart);
     applyKeptDays(plan, kept, context.profile);
-    if (ref && kept.has(ref.date)) throw new ApiError(409, 'DAY_LOCKED', 'This day stays as it is in your approved plan.');
-    if (!mayBeOutdated) assertUpToDate(plan, context, kept, ref);
-    return { plan, kept, context };
+    if (wanted.ref && kept.has(wanted.ref.date)) throw dayLocked();
+    if (wanted.change !== 'undo') assertUpToDate(plan, context, kept, goesAway(wanted));
+    return { plan, kept, context, days: toWeekDays(plan), locked: kept, isToday: false, isKeptDay: false };
+  }
+
+  async function openApproved(userId: string, plan: PlanDoc, profile: IProfile, moment: Date, wanted: Wanted): Promise<Opened> {
+    await assertNotReplaced(plan._id);
+    if (!plan.grocery?.byMeal?.length) throw tooOldToChange();
+    await assertNoOpenOrder(userId, moment);
+    const today = indiaToday(moment);
+    const todayText = dayText(today);
+    const locked = { has: (date: string) => date <= todayText };
+    const days = toWeekDays(plan);
+    const { ref } = wanted;
+
+    if (ref?.date !== todayText) {
+      if (ref && locked.has(ref.date)) throw dayLocked();
+      const context = await loadPlannerContext(profile, moment, plan.weekStart);
+      if (wanted.change !== 'undo') assertUpToDate(plan, context, locked, goesAway(wanted));
+      return { plan, kept: new Map(), context, days, locked, isToday: false, isKeptDay: false };
+    }
+
+    const isKeptDay = plan.weekStart > today;
+    const day = isKeptDay ? (await loadKeptDays(plan, today)).get(todayText)?.day : days.find((d) => d.date === todayText);
+    if (!day) throw refusal('no_meal');
+    const dish = day.meals.find(
+      (m) => m.slot === ref.slot && m.kind === 'recipe' && (wanted.change === 'remove' ? m.isAdded && m.recipeId === wanted.recipeId : wanted.change === 'swap' && !m.isAdded),
+    );
+    // The same notes as the red warning on the screen.
+    const notes = dish && (await loadAllergyNotes(userId, [{ days: [toDayDocument({ ...day, meals: [dish] })] }]));
+    const note = dish && notes?.get(dish.recipeId!);
+    if (!note?.allergyAlert && !note?.dietAlert) throw dayLocked();
+    const context = await loadPlannerContext(profile, moment, isKeptDay ? today : plan.weekStart);
+    return { plan, kept: new Map(), context, days: isKeptDay ? [day, ...days] : days, locked, isToday: true, isKeptDay };
+  }
+
+  /** The grocery amounts of an approved plan after a day changed. A meal of today that is over was cooked: it stays. */
+  function groceryAfter({ plan, context, isToday, isKeptDay }: Opened, before: WeekDay, after: WeekDay, moment: Date): PlanGrocery {
+    const saved = plan.toObject().grocery!;
+    const mealsOf = (day: WeekDay, slot: MealType) => day.meals.filter((m) => m.slot === slot).map((m) => [m.recipeId, m.portion]);
+    const slots = mealTypeSchema.options.filter(
+      (slot) => JSON.stringify(mealsOf(before, slot)) !== JSON.stringify(mealsOf(after, slot)) && (!isToday || mealIsAhead(slot, moment)),
+    );
+    return {
+      ...changeGrocery(saved, after, slots, context),
+      atApproval: saved.atApproval ?? saved.needs,
+      version: (saved.version ?? 0) + 1,
+      ...(isKeptDay && slots.length > 0 ? { restOfDay: parseDay(after.date) } : {}),
+    };
+  }
+
+  /** The new grocery list of an approved plan, and what someone who already shopped still has to buy. */
+  async function groceryAnswer(userId: string, plan: PlanDoc, grocery: PlanGrocery, shopped?: PlanGrocery): Promise<Pick<ChangedPlanResponse, 'groceryPreview' | 'groceryList' | 'alsoBuy'>> {
+    const [groceryList, ...before] = await Promise.all([
+      groceryListBody(userId, plan, grocery),
+      ...(shopped ? [shopped, { needs: grocery.atApproval! }].map((g) => loadGroceryList(userId, g)) : []),
+    ]);
+    const { planId, householdSize, restOfDay, totalCostInr, hasEstimates, unpricedCount } = groceryList;
+    return {
+      groceryPreview: { planId, householdSize, ...(restOfDay ? { restOfDay } : {}), totalCostInr, hasEstimates, unpricedCount, firstDay: restOfDay ?? groceryList.weekStart },
+      groceryList,
+      ...(shopped ? { alsoBuy: alsoBuy(groceryList.items, ...before.map((list) => list.items)) } : {}),
+    };
   }
 
   /** Saves the changed week and answers with the plan and its grocery total. If anything fails, nothing is changed. */
   async function saveChange(
     userId: string,
-    { plan, kept, context }: Opened,
+    opened: Opened,
     moment: Date,
     ref: MealRef,
     result: Extract<ChangeResult | SwapResult, { ok: true }>,
     isSwap: boolean,
   ): Promise<ChangedPlanResponse> {
-    const before = toWeekDays(plan);
-    const old = before.find((d) => d.date === ref.date)!;
+    const { plan, kept, context, isKeptDay } = opened;
+    const old = opened.days.find((d) => d.date === ref.date)!;
+    const changed = result.days.find((d) => d.date === ref.date)!;
+    const approved = plan.status === 'approved';
     const { averages, estimatedGroceryCostInr, newMealCount, treatCount } = plan.summary;
     const { kcal, protein, carbs, fat, costInr, treatKcal } = averages;
     const swappedAway: SwappedAway[] = plan.swappedAway.map(({ date, slot, recipeId }) => ({ date, slot, recipeId }));
     const at = { date: parseDay(ref.date), slot: ref.slot };
-    const swappedIn = isSwap ? result.days.find((d) => d.date === ref.date)!.meals.find((m) => m.slot === ref.slot && m.kind === 'recipe' && !m.isAdded) : undefined;
+    const swappedIn = isSwap ? changed.meals.find((m) => m.slot === ref.slot && m.kind === 'recipe' && !m.isAdded) : undefined;
     // No Undo when it would bring back a dish that does not fit the user any more.
-    const canUndo = findOutdatedMeals([old], context).length === 0;
+    const canUndo = !opened.isToday && findOutdatedMeals([old], context).length === 0;
     const undoId = new Types.ObjectId();
+    const groceryBefore = approved ? plan.toObject().grocery! : undefined;
+    const grocery = approved ? groceryAfter(opened, old, changed, moment) : undefined;
 
     plan.lastChange = canUndo
       ? {
@@ -131,23 +233,37 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
           warnings: [...plan.warnings],
           swappedAway,
           ...(swappedIn ? { swappedIn: { ...at, recipeId: new Types.ObjectId(swappedIn.recipeId!) } } : {}),
+          ...(groceryBefore ? { grocery: groceryBefore } : {}),
         }
       : undefined;
-    plan.days = result.days.map(toDayDocument);
-    setNumbers(plan, result.summary);
+    if (isKeptDay) {
+      plan.keptDay = toDayDocument(changed);
+    } else {
+      plan.days = result.days.map(toDayDocument);
+      setNumbers(plan, result.summary);
+    }
     if (result.replacedRecipeId) plan.swappedAway.push({ ...at, recipeId: new Types.ObjectId(result.replacedRecipeId) });
-    const preview = await groceryPreview(userId, plan, kept, moment, context);
+    if (grocery) plan.grocery = grocery;
+    const answer = grocery ? await groceryAnswer(userId, plan, grocery, groceryBefore) : { groceryPreview: await groceryPreview(userId, plan, kept, moment, context) };
+    // An order may have started while the new dish was worked out.
+    if (approved) await assertNoOpenOrder(userId, moment);
     await savePlan(plan);
-    return { ...(await planBody(userId, plan)), ...(canUndo ? { undoId: undoId.toString() } : {}), groceryPreview: preview };
+    if (approved) await updateHistoryDay(plan, toDayDocument(changed));
+
+    const day = toDayDocument(changed);
+    return {
+      ...(await planBody(userId, plan)),
+      ...(canUndo ? { undoId: undoId.toString() } : {}),
+      ...answer,
+      ...(isKeptDay ? { today: toDayDto(day, (await loadKeptDays(plan, day.date)).get(ref.date)?.builtWith, await loadAllergyNotes(userId, [{ days: [day] }])) } : {}),
+    };
   }
 
   // GET /plans/:id/dishes: what may go in this meal, with the day's totals before and after. Read only.
   router.get('/:id/dishes', async (req, res, next) => {
     try {
       const { date, slot, change, q } = parseBody(planDishesQuerySchema, req.query);
-      const { plan, kept, context } = await openDraft(req.user!.sub, req.params.id, now(), { date, slot });
-      if (change === 'add') assertUpToDate(plan, context, kept);
-      const days = toWeekDays(plan);
+      const { days, context } = await openPlan(req.user!.sub, req.params.id, now(), { ref: { date, slot }, change });
       const before = days.find((d) => d.date === date);
       if (!before) throw refusal('no_meal');
       const words = (q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -167,19 +283,18 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
       const userId = req.user!.sub;
       const { recipeId, ...ref } = parseBody(swapMealRequestSchema, req.body);
       const moment = now();
-      const opened = await openDraft(userId, req.params.id, moment, ref);
-      const { plan, context } = opened;
-      const weekDays = toWeekDays(plan);
+      const opened = await openPlan(userId, req.params.id, moment, { ref, change: 'swap' });
+      const { plan, context, days: weekDays, isToday } = opened;
       // Dishes that were swapped away, and dishes that were taken back with Undo: the next tap offers something else.
       const seen = [...plan.swappedAway, ...(plan.passedOver ?? [])].map((s) => s.recipeId.toString());
-      const result = recipeId ? changeDish(weekDays, context, ref, recipeId, 'swap') : swapMeal(weekDays, context, ref, seen);
+      const result = recipeId ? changeDish(weekDays, context, ref, recipeId, 'swap') : swapMeal(weekDays, context, ref, seen, isToday);
       if (!result.ok) throw refusal(result.reason);
 
       // With an allergy, a one-tap swap may not turn a good day into one that misses its targets. A meal that is not safe
       // any more may always be swapped. A dish the user picked from the list had its warning there.
       const before = weekDays.find((d) => d.date === ref.date)!;
       const after = result.days.find((d) => d.date === ref.date)!;
-      if (!recipeId && context.profile.allergens.length > 0 && isUsable(before) && !isUsable(after) && findOutdatedMeals(weekDays, context).length === 0) {
+      if (!recipeId && context.profile.allergens.length > 0 && isUsable(before) && !isUsable(after) && findOutdatedMeals([before], context).length === 0) {
         throw refusal('no_option');
       }
       res.json(await saveChange(userId, opened, moment, ref, result, true));
@@ -194,10 +309,8 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
       const userId = req.user!.sub;
       const { recipeId, ...ref } = parseBody(planDishRequestSchema, req.body);
       const moment = now();
-      // An added dish does not take anything away, so every dish of the plan has to fit.
-      const opened = await openDraft(userId, req.params.id, moment, ref, true);
-      assertUpToDate(opened.plan, opened.context, opened.kept);
-      const result = changeDish(toWeekDays(opened.plan), opened.context, ref, recipeId, 'add');
+      const opened = await openPlan(userId, req.params.id, moment, { ref, change: 'add' });
+      const result = changeDish(opened.days, opened.context, ref, recipeId, 'add');
       if (!result.ok) throw refusal(result.reason);
       res.json(await saveChange(userId, opened, moment, ref, result, false));
     } catch (err) {
@@ -211,8 +324,8 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
       const userId = req.user!.sub;
       const { recipeId, ...ref } = parseBody(planDishRequestSchema, req.body);
       const moment = now();
-      const opened = await openDraft(userId, req.params.id, moment, { ...ref, addedRecipeId: recipeId });
-      const result = removeDish(toWeekDays(opened.plan), opened.context, ref, recipeId);
+      const opened = await openPlan(userId, req.params.id, moment, { ref, change: 'remove', recipeId });
+      const result = removeDish(opened.days, opened.context, ref, recipeId);
       if (!result.ok) throw refusal(result.reason);
       res.json(await saveChange(userId, opened, moment, ref, result, false));
     } catch (err) {
@@ -226,10 +339,12 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
       const userId = req.user!.sub;
       const { undoId } = parseBody(undoPlanRequestSchema, req.body);
       const moment = now();
-      const { plan, kept, context } = await openDraft(userId, req.params.id, moment, undefined, true);
+      const { plan, kept, context, locked } = await openPlan(userId, req.params.id, moment, { change: 'undo' });
       const last = plan.toObject().lastChange;
       if (!last || last._id.toString() !== undoId.toLowerCase()) throw new ApiError(409, 'UNDO_GONE', 'This change can no longer be undone.');
       const [day] = toWeekDays({ days: [last.day] });
+      // Midnight has passed since the change of an approved plan: that day is fixed now.
+      if (plan.status === 'approved' && locked.has(day!.date)) throw dayLocked();
       if (findOutdatedMeals([day!], context).length > 0) {
         throw new ApiError(409, 'UNDO_NOT_SAFE', 'The dish before this one no longer fits your allergies or diet, so we kept the new one.');
       }
@@ -240,10 +355,18 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
       if (last.swappedIn) plan.passedOver = [...(plan.passedOver ?? []), last.swappedIn];
       plan.lastChange = undefined;
       applyKeptDays(plan, kept, context.profile); // midnight may have passed since the change
-      assertUpToDate(plan, context, kept);
-      const preview = await groceryPreview(userId, plan, kept, moment, context);
+      assertUpToDate(plan, context, locked);
+      const approved = plan.status === 'approved';
+      if (approved) {
+        // The amounts are exactly the old ones. Only the version goes up: a cart preview made in between is old too.
+        const { version = 0, atApproval } = plan.toObject().grocery!;
+        plan.grocery = { ...last.grocery!, atApproval, version: version + 1 };
+      }
+      const answer = approved ? await groceryAnswer(userId, plan, plan.toObject().grocery!) : { groceryPreview: await groceryPreview(userId, plan, kept, moment, context) };
+      if (approved) await assertNoOpenOrder(userId, moment);
       await savePlan(plan);
-      const body: ChangedPlanResponse = { ...(await planBody(userId, plan)), groceryPreview: preview };
+      if (approved) await updateHistoryDay(plan, toDayDocument(day!));
+      const body: ChangedPlanResponse = { ...(await planBody(userId, plan)), ...answer };
       res.json(body);
     } catch (err) {
       next(err);

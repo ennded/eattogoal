@@ -66,22 +66,21 @@ interface NeedDay {
   meals: { slot: MealType; kind: 'recipe' | 'side' | 'treat'; recipeId: string | null; portion: number }[];
 }
 
+interface NeedSources {
+  recipes: { id: string; ingredients: { foodId: string; rawGrams: number }[] }[];
+  sides: { id: string; rawGrams: number }[];
+}
+
 /**
- * rawGrams x portion x household size, added up per food. Treat meals need nothing.
+ * rawGrams x portion x household size for some meals, added up per food. Treat meals need nothing. Not rounded, so parts of
+ * a week can be added up later (`totalNeeds`) without losing grams.
  * Throws when a recipe or side of the plan is missing: a list that is silently too short is worse than an error.
  */
-export function sumNeeds(
-  days: NeedDay[],
-  sources: {
-    recipes: { id: string; ingredients: { foodId: string; rawGrams: number }[] }[];
-    sides: { id: string; rawGrams: number }[];
-  },
-  householdSize: number,
-): FoodGrams[] {
+export function mealNeeds(meals: NeedDay['meals'], sources: NeedSources, householdSize: number): FoodGrams[] {
   const recipes = new Map(sources.recipes.map((r) => [r.id, r.ingredients]));
   const sides = new Map(sources.sides.map((s) => [s.id, [{ foodId: s.id, rawGrams: s.rawGrams }]]));
   const totals = new Map<string, number>();
-  for (const meal of days.flatMap((day) => day.meals)) {
+  for (const meal of meals) {
     if (meal.kind === 'treat') continue;
     const ingredients = (meal.kind === 'side' ? sides : recipes).get(meal.recipeId ?? '');
     if (!ingredients) throw new RangeError(`The ${meal.kind} ${meal.recipeId} of this plan is not in the list`);
@@ -89,7 +88,34 @@ export function sumNeeds(
       totals.set(foodId, (totals.get(foodId) ?? 0) + rawGrams * meal.portion * householdSize);
     }
   }
+  return [...totals].map(([foodId, grams]) => ({ foodId, grams }));
+}
+
+/** Adds up the needs of several meals or days, per food, in tenths of a gram. */
+export function totalNeeds(parts: FoodGrams[][]): FoodGrams[] {
+  const totals = new Map<string, number>();
+  for (const { foodId, grams } of parts.flat()) totals.set(foodId, (totals.get(foodId) ?? 0) + grams);
   return [...totals].map(([foodId, grams]) => ({ foodId, grams: round1(grams) })).filter((need) => need.grams > 0);
+}
+
+/** The needs of whole days together. */
+export function sumNeeds(days: NeedDay[], sources: NeedSources, householdSize: number): FoodGrams[] {
+  return totalNeeds(days.map((day) => mealNeeds(day.meals, sources, householdSize)));
+}
+
+type BoughtLine = Pick<GroceryLine, 'foodId' | 'toBuyGrams' | 'packGrams'>;
+
+/**
+ * What a user who already shopped still has to buy after a change. `shopped`: the lists they may have shopped from (the one
+ * before the change, and the one from the approval). The full packs of those lists count, and what is at home is already
+ * taken off `after`.
+ */
+export function alsoBuy(after: GroceryLine[], ...shopped: BoughtLine[][]): GroceryNeed[] {
+  const bought = new Map<string, number>();
+  for (const line of shopped.flat()) bought.set(line.foodId, Math.max(bought.get(line.foodId) ?? 0, line.toBuyGrams, line.packGrams));
+  return after
+    .map(({ foodId, name, toBuyGrams }) => ({ foodId, name, grams: round1(toBuyGrams - (bought.get(foodId) ?? 0)) }))
+    .filter((need) => need.grams > 0);
 }
 
 /** What is still missing after the pantry is used. Never below 0. */
