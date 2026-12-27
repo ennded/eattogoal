@@ -8,20 +8,24 @@ interface AllergyNoteProps {
   leaveOut?: readonly LeaveOutId[];
   allergyAlert?: readonly Allergen[];
   dietAlert?: UserDietType;
+  /** The button this dish or side has of its own. */
+  action?: 'swap' | 'remove';
   testID?: string;
 }
+
+const ACTION = { swap: 'Swap it.', remove: 'Remove it.' };
 
 /**
  * What this user has to know about a dish: "Make this without hing", not safe for an allergy, or not right for the diet.
  * One line at most: an allergy matters more than the diet, and there is no point in changing a dish that has to go.
  */
-export function AllergyNote({ leaveOut = [], allergyAlert = [], dietAlert, testID }: AllergyNoteProps) {
+export function AllergyNote({ leaveOut = [], allergyAlert = [], dietAlert, action, testID }: AllergyNoteProps) {
   if (allergyAlert.length > 0) {
     return (
       <View style={styles.row} testID={testID}>
         <CircleAlert size={18} color={colors.danger} strokeWidth={2} />
         <Text style={[styles.text, { color: colors.danger }]}>
-          {`Not safe for your allergy (${allergenText(allergyAlert).toLowerCase()}). Please do not eat this. Build a new plan.`}
+          {`Not safe for your allergy (${allergenText(allergyAlert).toLowerCase()}). Please do not eat this. ${action ? ACTION[action] : 'Build a new plan.'}`}
         </Text>
       </View>
     );
@@ -30,7 +34,7 @@ export function AllergyNote({ leaveOut = [], allergyAlert = [], dietAlert, testI
     return (
       <View style={styles.row} testID={testID}>
         <CircleAlert size={18} color={colors.danger} strokeWidth={2} />
-        <Text style={[styles.text, { color: colors.danger }]}>{`${dietAlertText(dietAlert)}. Swap it or make a new plan.`}</Text>
+        <Text style={[styles.text, { color: colors.danger }]}>{`${dietAlertText(dietAlert)}. ${action ? ACTION[action] : 'Swap it or make a new plan.'}`}</Text>
       </View>
     );
   }

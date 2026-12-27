@@ -1,7 +1,6 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import { rateLimit } from 'express-rate-limit';
 import { pinoHttp } from 'pino-http';
 import cookieParser from 'cookie-parser';
 import type { Logger } from 'pino';
@@ -18,6 +17,7 @@ import { MockInstamartClient } from './services/instamart/mockClient.js';
 import type { InstamartClient } from './services/instamart/types.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
+import { createApiLimiter } from './middleware/rateLimiter.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
 import {
@@ -25,8 +25,6 @@ import {
   LOG_REDACT_CENSOR,
   LOG_REDACT_PATHS,
   LOG_REDACT_QUERY_KEYS,
-  RATE_LIMIT_MAX_REQUESTS,
-  RATE_LIMIT_WINDOW_MS,
 } from './config/constants.js';
 import type { SmsProvider } from './services/sms/SmsProvider.js';
 import type { GoalParser } from './services/goal/GoalParser.js';
@@ -93,13 +91,7 @@ export function createApp(opts: AppOptions): Express {
     }),
   );
 
-  const apiLimiter = rateLimit({
-    windowMs: RATE_LIMIT_WINDOW_MS,
-    max: RATE_LIMIT_MAX_REQUESTS,
-    standardHeaders: true,
-    legacyHeaders: false,
-  });
-  app.use('/api', apiLimiter);
+  app.use('/api', createApiLimiter({ jwtSecret, jwtRefreshSecret }));
 
   app.use('/api/v1', healthRouter);
   app.use(

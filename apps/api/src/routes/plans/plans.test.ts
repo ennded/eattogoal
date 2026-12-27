@@ -108,7 +108,8 @@ const expectError = (response: { status: number; body: Json }, status: number, c
 describe('login and eligibility', () => {
   const id = new Types.ObjectId().toString();
   it.each([
-    ['post', '/plans'], ['get', '/plans/current'], ['post', `/plans/${id}/swap`], ['post', `/plans/${id}/approve`],
+    ['post', '/plans'], ['get', '/plans/current'], ['post', `/plans/${id}/swap`], ['post', `/plans/${id}/undo`],
+    ['get', `/plans/${id}/dishes`], ['post', `/plans/${id}/dishes`], ['post', `/plans/${id}/dishes/remove`], ['post', `/plans/${id}/approve`],
     ['get', `/plans/${id}/grocery-list`], ['get', '/pantry'], ['put', '/pantry'],
     ['get', `/recipes/${id}`], ['post', `/recipes/${id}/feedback`], ['put', '/profile/pinned-meals'], ['put', '/profile/avoid-foods'],
   ] as const)('%s %s needs a login', async (method, path) => {
@@ -180,7 +181,7 @@ describe('POST /plans', () => {
     const user = await newUser();
     expectError(await user.call('post', '/plans', { calories: 900 }), 400, 'INVALID_BODY');
     const plan = await user.plan();
-    expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch', recipeId: plan.id }), 400, 'INVALID_BODY');
+    expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch', recipeId: plan.id, kcal: 900 }), 400, 'INVALID_BODY');
     expectError(await user.call('post', `/plans/${plan.id}/approve`, { kcal: 1 }), 400, 'INVALID_BODY');
   });
 
@@ -333,7 +334,10 @@ describe('POST /plans/:id/swap', () => {
     expect(mealAt(response.body, 1, 'dinner').recipeId).not.toBe(old);
     for (const slot of ['breakfast', 'lunch', 'snack']) expect(mealAt(response.body, 1, slot)).toEqual(mealAt(plan, 1, slot));
     expect(response.body.days.filter((_: Json, i: number) => i !== 1)).toEqual(plan.days.filter((_: Json, i: number) => i !== 1));
-    expect((await user.call('get', '/plans/current')).body).toEqual(response.body);
+    const { undoId, groceryPreview, ...changed } = response.body;
+    expect(undoId).toBeTruthy();
+    expect(groceryPreview).toEqual((await user.call('get', `/plans/${plan.id}/grocery-preview`)).body);
+    expect((await user.call('get', '/plans/current')).body).toEqual(changed);
 
     const saved = (await MealPlanModel.findById(plan.id))!;
     expect(saved.swappedAway.map((s) => s.recipeId.toString())).toEqual([old]);
@@ -418,12 +422,12 @@ describe('POST /plans/:id/approve', () => {
     expect(await MealHistoryModel.countDocuments()).toBe(recipeIdsOf(plan).length);
   });
 
-  it('locks the week: no swap, no new plan and no second approval for the same days', async () => {
+  it('locks today and the week: no swap today, no new plan and no second approval for the same days', async () => {
     const user = await newUser();
     const plan = await user.plan();
     await user.call('post', `/plans/${plan.id}/approve`);
     const draft = await copyAsDraft(plan.id);
-    expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch' }), 409, 'PLAN_APPROVED');
+    expectError(await user.call('post', `/plans/${plan.id}/swap`, { date: MONDAY, slot: 'lunch' }), 409, 'DAY_LOCKED');
     expectError(await user.call('post', '/plans'), 409, 'PLAN_ALREADY_APPROVED');
     expectError(await user.call('post', `/plans/${draft.id}/approve`), 409, 'PLAN_ALREADY_APPROVED');
     expect((await user.plan({ weekStart: '2026-06-22' })).status).toBe('draft');
@@ -645,7 +649,8 @@ describe('a dish that does not fit the diet type any more', () => {
 
   it('a side that does not fit has the note too, also when its Food row is wrong', async () => {
     const user = await newUser({ targets: { ...TARGETS, protein: 90 } });
-    await user.plan();
+    // Weeks are random, and some need no protein side: build until one has it.
+    for (let i = 0; i < 20 && !mealsOf(await user.plan()).some((m) => m.kind === 'side'); i++);
     await ProfileModel.updateOne({ userId: user.id }, { dietType: 'vegan' });
     const before = await FoodModel.find({ name: { $in: ['Curd', 'Milk'] } }).lean();
     await FoodModel.updateMany({ name: { $in: ['Curd', 'Milk'] } }, { dietType: 'vegan' });

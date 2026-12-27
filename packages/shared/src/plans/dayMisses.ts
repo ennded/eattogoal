@@ -10,6 +10,18 @@ interface CheckedDay {
   failedRules: string[];
 }
 
+/**
+ * The targets a change makes worse: missed now and not before, or missed by more. A dish that brings the day closer to its
+ * targets has none, also when the day still misses one.
+ */
+export function worseMisses(before: CheckedDay, after: CheckedDay, targets?: MacroTargets): PlanDayMiss[] {
+  const old = dayMisses(before, targets);
+  return dayMisses(after, targets).filter((miss) => {
+    const was = old.find((m) => m.rule === miss.rule && m.direction === miss.direction);
+    return !was || (miss.amount ?? 0) > (was.amount ?? 0);
+  });
+}
+
 const gap = (value: number, target: number) => ({
   direction: value < target ? ('low' as const) : ('high' as const),
   amount: Math.max(1, Math.round(Math.abs(target - value))),

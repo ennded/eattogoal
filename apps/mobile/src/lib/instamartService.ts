@@ -8,7 +8,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { z } from 'zod';
 import { colors } from '../theme/tokens';
 import { API_BASE_PATH, HEALTH_TIMEOUT_MS } from '../config';
-import { ApiError, NetworkError, apiRequest, noContent } from './api';
+import { ApiError, NetworkError, apiRequest, noContent, waitProblem } from './api';
 import { formatGrams } from './groceryService';
 
 /** Where the API's Swiggy callback sends the browser back to (INSTAMART_APP_DEEP_LINK on the API). */
@@ -422,6 +422,14 @@ export function describeInstamartError(err: unknown): InstamartProblem {
       return make('down', 'Swiggy is not answering', err.message);
     case 'PREVIEW_EXPIRED':
       return make('expired', 'Prices may have changed', err.message);
+    case 'PREVIEW_OUTDATED':
+      return make('expired', 'Your meals changed', err.message);
+    case 'PLAN_REPLACED':
+      return make('plan', 'You have a newer plan', err.message);
+    case 'RATE_LIMITED': {
+      const { title, message } = waitProblem(err)!;
+      return make('other', title, message);
+    }
     case 'CART_NOT_EMPTY':
       return make('cartNotEmpty', 'Replace your Swiggy cart?', err.message);
     case 'FILL_IN_PROGRESS':

@@ -265,6 +265,8 @@ export default function InstamartScreen() {
   };
 
   const onOrdered = async (order: NewSwiggyOrder) => {
+    // The Plan tab warns before a change once groceries are ordered.
+    void queryClient.invalidateQueries({ queryKey: ['plan', userId] });
     if (!mounted.current) return;
     useInstamartStore.getState().setOrder({ id: order.id, payUrl: order.payUrl });
     if (order.payUrl && !(await openPayment(order.payUrl))) setToast('Could not open the payment page. Tap "Open payment again".');

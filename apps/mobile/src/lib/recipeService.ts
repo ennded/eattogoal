@@ -1,4 +1,4 @@
-import { recipeDetailResponseSchema, type MealType, type PlanMealResponse, type PlanResponse, type RecipeDetailResponse } from '@eat2goal/shared';
+import { recipeDetailResponseSchema, type CurrentPlanResponse, type MealType, type PlanMealResponse, type PlanResponse, type RecipeDetailResponse } from '@eat2goal/shared';
 import { ApiError, NetworkError, apiRequest } from './api';
 import { formatGrams } from './groceryService';
 
@@ -9,7 +9,7 @@ export function fetchRecipe(id: string): Promise<RecipeDetailResponse> {
 
 /** The meal of the plan that the recipe screen was opened from. Its portion and macros match the Plan card. */
 export function findPlanMeal(
-  plan: PlanResponse | null | undefined,
+  plan: Pick<PlanResponse, 'days'> | null | undefined,
   date: string | undefined,
   slot: string | undefined,
   recipeId: string,
@@ -17,6 +17,15 @@ export function findPlanMeal(
   const day = plan?.days.find((d) => d.date === date);
   const meal = day?.meals.find((m) => m.slot === (slot as MealType) && m.kind === 'recipe' && m.recipeId === recipeId);
   return day && meal ? { meal, weekday: day.weekday } : null;
+}
+
+/** The same, in everything the Plan tab shows: the draft, the approved plan next to it, and today's meals from before. */
+export function findShownMeal(current: CurrentPlanResponse | null | undefined, date: string | undefined, slot: string | undefined, recipeId: string) {
+  for (const days of [current?.pendingDraft?.days, current?.days, current?.today && [current.today]]) {
+    const found = days && findPlanMeal({ days }, date, slot, recipeId);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** A raw weight: the Grocery kg rule, with one decimal under 10 g so a pinch of salt is not "0 g". */

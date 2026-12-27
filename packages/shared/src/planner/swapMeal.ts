@@ -1,8 +1,8 @@
 import type { MealType } from '../schemas/enums.js';
 import { buildDay, SLOTS, type BuiltDay } from './buildDay.js';
 import { eatenRecipeSet, summarizeWeek, toWeekDay, type WeekContext, type WeekDay, type WeekSummary } from './buildWeek.js';
+import { bestInPlace, mealClashes, weekAround } from './changeDay.js';
 import { rejectReason, sideFits } from './filter.js';
-import { mainProteinSource } from './proteinSource.js';
 import { SOYA_LIMITS, hasSoya } from './soya.js';
 import type { PlannerRecipe } from './types.js';
 
@@ -22,9 +22,10 @@ export interface MealRef {
 /**
  * The meals that may no longer be served to this user: recipe not approved any more, or against the diet, an allergy,
  * the "I avoid" list or a "never". Protein sides follow the same diet, allergy and "I avoid" rules.
- * Budget and the 42-day dislike pause do not make a plan invalid. `skip` leaves out the recipe that is being swapped.
+ * Budget and the 42-day dislike pause do not make a plan invalid. A dish the user added may be in any meal. `skip` leaves
+ * out the recipe that is being swapped, or with `addedRecipeId` the added dish that is being removed.
  */
-export function findOutdatedMeals(days: WeekDay[], context: PlanContext, skip?: MealRef): MealRef[] {
+export function findOutdatedMeals(days: WeekDay[], context: PlanContext, skip?: MealRef & { addedRecipeId?: string }): MealRef[] {
   const recipes = new Map(context.recipes.map((r) => [r.id, r]));
   const sides = new Map((context.sides ?? []).map((s) => [s.id, s]));
   const outdated: MealRef[] = [];
@@ -36,12 +37,19 @@ export function findOutdatedMeals(days: WeekDay[], context: PlanContext, skip?: 
         const side = sides.get(meal.recipeId!);
         ok = side !== undefined && sideFits(side, context.profile);
       } else {
-        if (skip && skip.date === day.date && skip.slot === meal.slot) continue;
+        const skipped = skip && skip.date === day.date && skip.slot === meal.slot;
+        if (skipped && (meal.isAdded ? skip.addedRecipeId === meal.recipeId : !skip.addedRecipeId)) continue;
         const recipe = recipes.get(meal.recipeId!);
         const profile = { ...context.profile, dislikes: [] };
-        ok = recipe !== undefined && rejectReason(recipe, profile, meal.slot, { now: context.now, slotCalorieShare: 1, ignoreBudget: true }) === null;
+        ok = recipe !== undefined && rejectReason(recipe, profile, meal.isAdded ? recipe.mealTypes[0]! : meal.slot, { now: context.now, slotCalorieShare: 1, ignoreBudget: true }) === null;
       }
       if (!ok) outdated.push({ date: day.date, slot: meal.slot });
+    }
+    // Two dishes in one meal that a Jain user does not eat together. Only an added dish can cause it.
+    for (const slot of SLOTS) {
+      const skipped = skip?.date === day.date && skip.slot === slot;
+      const meals = day.meals.filter((m) => m.slot === slot);
+      if (!skipped && meals.some((m) => m.isAdded) && mealClashes(meals, context)) outdated.push({ date: day.date, slot });
     }
   }
   return outdated;
@@ -52,7 +60,6 @@ export type SwapResult =
   /** no_meal: nothing to swap there. treat: a treat meal has no recipe. no_option: nothing else fits. */
   | { ok: false; reason: 'no_meal' | 'treat' | 'no_option' };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const recipeIdsOf = (day: WeekDay | undefined) => (day?.meals ?? []).filter((m) => m.kind === 'recipe').map((m) => m.recipeId!);
 
 /**
@@ -60,16 +67,28 @@ const recipeIdsOf = (day: WeekDay | undefined) => (day?.meals ?? []).filter((m) 
  * - The other meals of the day stay, with the same portions. Only when no replacement meets the targets that way may
  *   their portions change. Protein sides may change, so the day still reaches its protein.
  * - It never uses a recipe of the day before or after, or one in `swappedAwayIds`, and keeps to 2 times a week.
- * - It never adds soya or tofu above `SOYA_LIMITS`.
+ * - It never adds soya or tofu above `SOYA_LIMITS`, and never leaves the day below the lowest safe calories.
+ * - On a day with a dish the user added, or with `onlyThisMeal`, only the asked meal changes (see `bestInPlace`).
  * - All hard rules of the planner apply. Only the budget may be relaxed, with a warning (see `buildDay`).
- * Every recipe of the day (except the swapped one) must be in `context.recipes`: check with `findOutdatedMeals` first.
+ * Without `onlyThisMeal`, every recipe of the day (except the swapped one) must be in `context.recipes`: check with `findOutdatedMeals` first.
  */
-export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, swappedAwayIds: string[] = []): SwapResult {
+export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, swappedAwayIds: string[] = [], onlyThisMeal = false): SwapResult {
   const index = days.findIndex((d) => d.date === ref.date);
   const day = days[index];
-  const current = day?.meals.find((m) => m.slot === ref.slot && m.kind !== 'side');
+  const current = day?.meals.find((m) => m.slot === ref.slot && m.kind !== 'side' && !m.isAdded);
   if (!day || !current) return { ok: false, reason: 'no_meal' };
   if (current.kind === 'treat') return { ok: false, reason: 'treat' };
+
+  const { used, neighbours, recentMeals, proteinSourcesThisWeek } = weekAround(days, index, context);
+  const exclude = [current.recipeId!, ...swappedAwayIds, ...neighbours];
+  const inPlace = (): SwapResult => {
+    const newDay = bestInPlace(days, context, ref, exclude);
+    if (!newDay) return { ok: false, reason: 'no_option' };
+    const newDays = days.map((d, i) => (i === index ? newDay : d));
+    return { ok: true, days: newDays, summary: summarizeWeek(newDays, context.profile), replacedRecipeId: current.recipeId! };
+  };
+  // The day builder knows one dish for each meal, so it would lose the added one.
+  if (onlyThisMeal || day.meals.some((m) => m.isAdded)) return inPlace();
 
   const recipesById = new Map(context.recipes.map((r) => [r.id, r]));
   const forced: Partial<Record<MealType, PlannerRecipe>> = {};
@@ -83,25 +102,7 @@ export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, sw
   }
   const treatSlots = SLOTS.filter((slot) => day.meals.some((m) => m.slot === slot && m.isTreat));
 
-  // How often each recipe is used this week, without the meal that goes away
-  const used = new Map<string, number>();
-  for (const id of days.flatMap(recipeIdsOf)) used.set(id, (used.get(id) ?? 0) + 1);
   const liked = new Set(context.likedRecipeIds ?? []);
-  const exclude = [current.recipeId!, ...swappedAwayIds, ...recipeIdsOf(days[index - 1]), ...recipeIdsOf(days[index + 1])];
-
-  const { now } = context;
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  const offset = Math.round((Date.parse(`${day.date}T00:00:00Z`) - today) / DAY_MS);
-  const earlier = days.slice(0, index);
-  const recentMeals = [
-    ...(context.recentMeals ?? []).map((m) => ({ recipeId: m.recipeId, daysAgo: m.daysAgo + offset })),
-    ...earlier.flatMap((d, i) => recipeIdsOf(d).map((recipeId) => ({ recipeId, daysAgo: index - i }))),
-  ];
-  const proteinSourcesThisWeek = earlier
-    .flatMap(recipeIdsOf)
-    .map((id) => recipesById.get(id))
-    .filter((r) => r !== undefined)
-    .map((r) => mainProteinSource(r, context.foods));
 
   const daysWithSoya = days.filter((d, i) => i !== index && recipeIdsOf(d).some((id) => hasSoya(recipesById.get(id) ?? { allergens: [] }))).length;
   // Another meal of this day has soya already: then the day counts anyway, and `buildDay` keeps the limits per day.
@@ -120,13 +121,14 @@ export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, sw
       );
       const pick = built.meals.find((m) => m.slot === ref.slot && m.kind === 'recipe');
       if (!pick) break;
-      if (best === null || built.misses < best.misses) best = built;
+      if (!built.failedRules.includes('floor') && (best === null || built.misses < best.misses)) best = built;
       if (built.checkPassed) break;
       tried.push(pick.recipeId);
     }
     if (best?.checkPassed) break;
   }
-  if (!best) return { ok: false, reason: 'no_option' };
+  // Every dish that was tried left the day below the lowest calories: look at all of them, one by one.
+  if (!best) return inPlace();
 
   const eaten = eatenRecipeSet(context);
   const newDay = toWeekDay(best, {

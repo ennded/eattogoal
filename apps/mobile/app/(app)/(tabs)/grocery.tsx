@@ -26,8 +26,8 @@ import {
   describeGroceryError,
   fetchGroceryList,
   formatGrams,
+  listForText,
   overOnlyByPacks,
-  people,
   setPantryAmount,
   topCostIds,
   unpricedText,
@@ -241,7 +241,7 @@ export default function GroceryScreen() {
                 : "Shops sell full packs, so this can differ from your plan's food cost."
             }
           >
-            <Text style={text.small}>{`For ${plan.days.length} days, ${people(data.householdSize)}`}</Text>
+            <Text style={text.small}>{listForText(plan.days.length, data)}</Text>
             {unpriced ? (
               <Text style={text.small} testID="unpriced-note">
                 {unpriced}

@@ -4,6 +4,7 @@ import {
   isNumberWarning,
   type MacroTargets,
   type PlanDayMiss,
+  type PlanDish,
   type PlanDayResponse,
   type PlanResponse,
   type TargetsResponse,
@@ -24,7 +25,7 @@ export function numbersChanged(plan: PlanResponse, targets: MacroTargets | undef
   return targetsChanged || (budgetInr != null && budgetInr !== builtWith.weeklyBudgetInr);
 }
 
-function missText({ rule, direction, amount }: PlanDayMiss): string {
+export function missText({ rule, direction, amount }: PlanDayMiss): string {
   switch (rule) {
     case 'protein':
       return amount !== undefined && direction === 'low' ? `is ${formatNumber(amount)} g short on protein` : 'is short on protein';
@@ -37,6 +38,23 @@ function missText({ rule, direction, amount }: PlanDayMiss): string {
     default:
       return 'does not fully meet your targets';
   }
+}
+
+/** "Today is 11 g short on protein." Only for too few calories or too little protein. Null when there is enough. */
+export function belowTargetText(day: PlanDayResponse, today: string): string | null {
+  const low = (day.misses ?? []).filter((m) => (m.rule === 'protein' && m.direction !== 'high') || (m.rule === 'calories' && m.direction === 'low'));
+  if (low.length === 0) return null;
+  return `${day.date === today ? 'Today' : WEEKDAY_LONG[day.weekday]} ${low.map(missText).join(', and ')}.`;
+}
+
+/** Why a dish goes against the goal, one sentence each. Empty: it does not. The dish may still be chosen. */
+export function dishWarnings({ misses, belowFloor, tooMuchSoya }: PlanDish, weekday: number): string[] {
+  const day = WEEKDAY_LONG[weekday];
+  return [
+    ...(belowFloor ? [`With this dish, ${day} is below the lowest calories we advise for you.`] : []),
+    ...(misses.length > 0 ? [`With this dish, ${day} ${misses.map(missText).join(', and ')}.`] : []),
+    ...(tooMuchSoya ? ['This is more soya than we suggest.'] : []),
+  ];
 }
 
 export interface PlanAdvice {

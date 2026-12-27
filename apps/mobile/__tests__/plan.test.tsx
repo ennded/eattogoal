@@ -1,15 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import PlanScreen from '../app/(app)/(tabs)/plan';
 import { indiaToday, weekLabel } from '../src/lib/planDates';
 import { useAuthStore } from '../src/stores/authStore';
 import { errorBody, jsonResponse, testUser } from '../test-utils/helpers';
 import { PLAN_ID, planBody, targetsBody } from '../test-utils/planBody';
+import { PlanFlow, planFlowRouter } from '../test-utils/PlanFlow';
+import { changedBody, previewBody } from '../test-utils/changeBody';
 
 const mockReplace = jest.fn();
 const mockNavigate = jest.fn();
-jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]), useRouter: () => ({ replace: mockReplace, navigate: mockNavigate }) }));
+const mockPush = jest.fn((to: unknown) => planFlowRouter.push(to));
+const mockBack = jest.fn(() => planFlowRouter.back());
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]), useRouter: () => ({ replace: mockReplace, navigate: mockNavigate, push: mockPush, back: mockBack, canGoBack: () => true }) }));
 
 type Answer = () => unknown;
 const noPlan: Answer = () => jsonResponse(404, errorBody('NO_PLAN', 'You have no plan yet'));
@@ -20,11 +23,13 @@ const offline: Answer = () => {
 
 const originalFetch = globalThis.fetch;
 /** Fake API. Each test sets the answers it needs, and may change them while it runs. */
-function setApi(answers: { current: Answer; build?: Answer; approve?: Answer; targets?: Answer }) {
+function setApi(answers: { current: Answer; build?: Answer; approve?: Answer; targets?: Answer; swap?: Answer }) {
   const fetchMock = jest.fn(async (url: string, init: RequestInit) => {
     const call = `${init.method} ${url.replace('http://10.0.2.2:4000/api/v1', '')}`;
     if (call === 'GET /plans/current') return answers.current();
     if (call === 'GET /profile/targets') return (answers.targets ?? (() => jsonResponse(200, targetsBody)))();
+    if (call === `GET /plans/${PLAN_ID}/grocery-preview`) return jsonResponse(200, previewBody(PLAN_ID));
+    if (call === `POST /plans/${PLAN_ID}/swap` && answers.swap) return answers.swap();
     if (call === 'POST /plans' && answers.build) return answers.build();
     if (call === `POST /plans/${PLAN_ID}/approve` && answers.approve) return answers.approve();
     throw new Error(`Unexpected call: ${call}`);
@@ -33,13 +38,19 @@ function setApi(answers: { current: Answer; build?: Answer; approve?: Answer; ta
   return { answers, calls: () => fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url.split('/api/v1')[1]}`) };
 }
 
+/** Approving is on the final list: Plan tab, "Review and approve", "Approve plan". */
+async function pressApprove() {
+  await fireEvent.press(await screen.findByText('Review and approve'));
+  await fireEvent.press(await screen.findByText('Approve plan'));
+}
+
 async function renderPlan() {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false, gcTime: 0 }, queries: { retryDelay: 0, gcTime: 0 } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <PlanScreen />
+      <PlanFlow />
     </QueryClientProvider>,
   );
 }
@@ -71,7 +82,7 @@ describe('Plan: loading and no plan', () => {
     expect(await screen.findByText('No plan yet')).toBeTruthy();
     await fireEvent.press(screen.getByText('Build my week'));
 
-    expect(await screen.findByText('Approve plan')).toBeTruthy();
+    expect(await screen.findByText('Review and approve')).toBeTruthy();
     expect(screen.getByText('Besan chilla 1')).toBeTruthy();
     expect(api.calls()).toContain('POST /plans');
   });
@@ -124,7 +135,7 @@ describe('Plan: draft', () => {
   };
 
   it.each([['jain', 'Jain'], ['veg', 'vegetarian'], ['vegan', 'vegan']])('%s: one dish that does not fit has a note and a swap button', async (diet, words) => {
-    setApi({ current: () => jsonResponse(200, dietPlan(['dinner'], {}, diet)) });
+    const api = setApi({ current: () => jsonResponse(200, dietPlan(['dinner'], {}, diet)), swap: () => jsonResponse(200, changedBody(planBody())) });
     await renderPlan();
     const dinner = within(await screen.findByTestId('meal-dinner'));
     expect(dinner.getByText(`Does not fit your ${words} diet. Swap it or make a new plan.`)).toBeTruthy();
@@ -134,16 +145,18 @@ describe('Plan: draft', () => {
       expect(screen.queryByTestId(`fix-${slot}`)).toBeNull();
     }
     await fireEvent.press(dinner.getByText('Swap this dish'));
-    expect(within(screen.getByTestId('swap-sheet')).getByText(/Does not fit your/)).toBeTruthy();
+    // One tap: the swap is sent at once, and the note is gone with the dish.
+    await waitFor(() => expect(screen.queryByText(/Does not fit your/)).toBeNull());
+    expect(api.calls()).toContain(`POST /plans/${PLAN_ID}/swap`);
   });
 
   it('two dishes that do not fit: a swap would be refused, so the button makes a new plan', async () => {
     const api = setApi({ current: () => jsonResponse(200, dietPlan(['lunch', 'dinner'])), build: () => jsonResponse(201, planBody()) });
     await renderPlan();
     await fireEvent.press(await screen.findByTestId('fix-lunch'));
-    expect(screen.queryByTestId('swap-sheet')).toBeNull();
     expect(screen.getByText('Make a new plan for your diet?')).toBeTruthy();
     expect(api.calls()).not.toContain('POST /plans');
+    expect(api.calls()).not.toContain(`POST /plans/${PLAN_ID}/swap`);
     await fireEvent.press(screen.getByTestId('remake-confirm'));
     await waitFor(() => expect(screen.queryByTestId('fix-lunch')).toBeNull());
     expect(api.calls()).toContain('POST /plans');
@@ -157,7 +170,7 @@ describe('Plan: draft', () => {
     expect(screen.getByText(/Your approved plan and grocery list stay active/)).toBeTruthy();
   });
 
-  it('a side that does not fit: a new plan, and an allergy warning comes before the diet note', async () => {
+  it('a side that does not fit has a Remove button, and an allergy warning comes before the diet note', async () => {
     const plan = dietPlan(['dinner']);
     Object.assign(plan.days[0]!.meals.find((m) => m.kind === 'side')!, { dietAlert: 'vegan' });
     Object.assign(plan.days[0]!.meals.find((m) => m.slot === 'dinner')!, { allergyAlert: ['gluten'] });
@@ -165,7 +178,8 @@ describe('Plan: draft', () => {
     await renderPlan();
     const snack = within(await screen.findByTestId('meal-snack'));
     expect(snack.getByText(/Does not fit your vegan diet/)).toBeTruthy();
-    expect(snack.getByText('Make a new plan')).toBeTruthy();
+    expect(snack.getByText('Remove')).toBeTruthy();
+    expect(snack.queryByText('Make a new plan')).toBeNull();
     const dinner = within(screen.getByTestId('meal-dinner'));
     expect(dinner.getByText(/Not safe for your allergy/)).toBeTruthy();
     expect(dinner.queryByText(/Does not fit your/)).toBeNull();
@@ -194,9 +208,12 @@ describe('Plan: draft', () => {
 
   it('Approve plan calls the API, gives a success haptic and shows Approved', async () => {
     const approved = planBody({ status: 'approved', approvedAt: '2026-12-07T06:00:00.000Z' });
-    const api = setApi({ current: () => jsonResponse(200, planBody()), approve: () => jsonResponse(200, approved) });
+    const api = setApi({ current: () => jsonResponse(200, planBody()), approve: () => {
+      api.answers.current = () => jsonResponse(200, approved);
+      return jsonResponse(200, approved);
+    } });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Approve plan'));
+    await pressApprove();
 
     expect(await screen.findByText('Approved')).toBeTruthy();
     expect(screen.queryByText('Approve plan')).toBeNull();
@@ -206,10 +223,13 @@ describe('Plan: draft', () => {
 
   it('Approve plan tells the Grocery tab to load its list again', async () => {
     const approved = planBody({ status: 'approved', approvedAt: '2026-12-07T06:00:00.000Z' });
-    setApi({ current: () => jsonResponse(200, planBody()), approve: () => jsonResponse(200, approved) });
+    const api = setApi({ current: () => jsonResponse(200, planBody()), approve: () => {
+      api.answers.current = () => jsonResponse(200, approved);
+      return jsonResponse(200, approved);
+    } });
     const invalidate = jest.spyOn(QueryClient.prototype, 'invalidateQueries');
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Approve plan'));
+    await pressApprove();
     await screen.findByText('Approved');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['grocery'] });
     invalidate.mockRestore();
@@ -236,7 +256,7 @@ describe('Plan: approved', () => {
     setApi({ current: () => jsonResponse(200, planBody()) });
     await renderPlan();
 
-    expect(await screen.findByText('Approve plan')).toBeTruthy();
+    expect(await screen.findByText('Review and approve')).toBeTruthy();
     expect(screen.queryByTestId('plan-grocery')).toBeNull();
   });
 
@@ -245,6 +265,7 @@ describe('Plan: approved', () => {
     await renderPlan();
     expect(await screen.findByText('Approved')).toBeTruthy();
     expect(screen.queryByText('Approve plan')).toBeNull();
+    expect(screen.queryByText('Review and approve')).toBeNull();
     expect(screen.queryByText('Draft')).toBeNull();
   });
 });
@@ -275,7 +296,7 @@ describe('Plan: 409 errors', () => {
     fresh.days[0]!.meals[0]!.name = 'Fresh poha';
     setApi({ current: () => jsonResponse(200, planBody()), approve: apiError(409, 'PLAN_OUTDATED'), build: () => jsonResponse(201, fresh) });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Approve plan'));
+    await pressApprove();
 
     expect(await screen.findByText('Your plan is out of date')).toBeTruthy();
     expect(screen.queryByText('Approve plan')).toBeNull();
@@ -289,7 +310,7 @@ describe('Plan: 409 errors', () => {
   it('PLAN_EXPIRED on approve offers a new plan', async () => {
     setApi({ current: () => jsonResponse(200, planBody()), approve: apiError(409, 'PLAN_EXPIRED') });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Approve plan'));
+    await pressApprove();
     expect(await screen.findByText('This plan is over')).toBeTruthy();
     expect(screen.getByText('Build a new plan')).toBeTruthy();
   });
@@ -297,7 +318,7 @@ describe('Plan: 409 errors', () => {
   it('PLAN_CHANGED on approve: Reload loads the plan again and clears the message', async () => {
     setApi({ current: () => jsonResponse(200, planBody()), approve: apiError(409, 'PLAN_CHANGED') });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Approve plan'));
+    await pressApprove();
     expect(await screen.findByText('Your plan was just changed')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Reload'));
@@ -348,7 +369,7 @@ describe('Plan: offline and server faults', () => {
   it('offline on approve: the plan stays and Approve can be tapped again', async () => {
     setApi({ current: () => jsonResponse(200, planBody()), approve: offline });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Approve plan'));
+    await pressApprove();
     expect(await screen.findByText("Can't reach Eat2Goal")).toBeTruthy();
     expect(screen.getByText('Besan chilla 1')).toBeTruthy();
     expect(screen.getByText('Approve plan')).toBeTruthy();

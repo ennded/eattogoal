@@ -199,6 +199,15 @@ describe('OtpScreen', () => {
     expect(await screen.findByText('0:35')).toBeTruthy();
   });
 
+  it('too many requests from this network: no code was sent, so the code screen does not open', async () => {
+    setFetch(async () => jsonResponse(429, { error: { code: 'RATE_LIMITED', message: 'Please wait a moment, then try again.', details: { retryAfterSeconds: 600 } } }));
+    await renderWithQuery(<LoginScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Phone number'), '9876543210');
+    await fireEvent.press(screen.getByText('Send code'));
+    expect(await screen.findByText('Please wait a moment, then try again.')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it('a server that still says no puts the countdown back', async () => {
     setFetch(async () => jsonResponse(429, { error: { code: 'TOO_MANY_REQUESTS', message: 'Please wait 42 seconds before asking for a new code', details: { retryAfterSeconds: 42 } } }));
     await renderWithQuery(<OtpScreen />);

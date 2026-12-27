@@ -11,10 +11,12 @@ import * as PlanRoute from '../app/(app)/(tabs)/plan';
 import * as GroceryRoute from '../app/(app)/(tabs)/grocery';
 import * as ProfileRoute from '../app/(app)/(tabs)/profile';
 import * as RecipeRoute from '../app/(app)/recipe/[id]';
+import * as PlanReviewRoute from '../app/(app)/plan-review';
 import * as TargetsRoute from '../app/(app)/targets';
 import { cookTimeText, ingredientAmount } from '../src/lib/recipeService';
 import { useAuthStore } from '../src/stores/authStore';
 import { errorBody, jsonResponse, profileBody, testUser } from '../test-utils/helpers';
+import { changedBody } from '../test-utils/changeBody';
 import { PLAN_ID, planBody, targetsBody } from '../test-utils/planBody';
 
 // The real layouts and router run here. Only the startup check, fonts and splash are replaced.
@@ -41,6 +43,7 @@ const routes = {
   '(app)/(tabs)/profile': ProfileRoute,
   '(app)/recipe/[id]': RecipeRoute,
   '(app)/targets': TargetsRoute,
+  '(app)/plan-review': PlanReviewRoute,
 };
 
 const RAJMA = '64b7f1f77bcf86cd79943901';
@@ -206,21 +209,30 @@ describe('Recipe: opened from Plan', () => {
     expect(screen.queryByTestId('recipe-time')).toBeNull();
   });
 
-  it('Swap still works: the Swap button opens the swap sheet, not the recipe', async () => {
+  it('Swap still works: the Swap button swaps the dish and does not open the recipe', async () => {
     const swapped = lunchPlan('Chole 1', RICE);
-    const api = setApi({ swap: ok(swapped) });
+    const api = setApi({ swap: () => {
+      api.answers.current = ok(swapped);
+      return jsonResponse(200, changedBody(swapped));
+    } });
     await renderRouter(routes, { initialUrl: '/plan' });
     await fireEvent.press(await screen.findByTestId('swap-lunch'));
-    expect(await screen.findByTestId('swap-sheet')).toBeTruthy();
-    expect(screen).toHavePathname('/plan');
-
-    api.answers.current = ok(swapped);
-    await fireEvent.press(screen.getByTestId('swap-confirm'));
     expect(await within(screen.getByTestId('meal-lunch')).findByText('Chole 1')).toBeTruthy();
+    expect(screen).toHavePathname('/plan');
     expect(api.calls().some((c) => c.startsWith('GET /recipes/'))).toBe(false);
 
     await fireEvent.press(screen.getByTestId('open-lunch'));
     await waitFor(() => expect(screen).toHavePathname(`/recipe/${RICE}`));
+  });
+
+  it('the final list opens from the Plan tab, and goes back to it', async () => {
+    setApi();
+    await renderRouter(routes, { initialUrl: '/plan' });
+    await fireEvent.press(await screen.findByTestId('plan-review'));
+    await waitFor(() => expect(screen).toHavePathname('/plan-review'));
+    expect(await screen.findByTestId('review-summary')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Back'));
+    await waitFor(() => expect(screen).toHavePathname('/plan'));
   });
 
   it('a treat meal does not open a recipe', async () => {

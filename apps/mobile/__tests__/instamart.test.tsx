@@ -420,6 +420,16 @@ describe('Swiggy cart: address and preview', () => {
     expect(api.fills).toHaveLength(0);
   });
 
+  it('the meals changed after the preview: nothing is filled, and it asks to check prices again', async () => {
+    setApi({ fills: [apiError(409, 'PREVIEW_OUTDATED', 'Your meals changed. Check the prices again.')] });
+    await renderFlow();
+    await toPreview();
+    await fireEvent.press(screen.getByTestId('instamart-fill'));
+    await fireEvent.press(screen.getByTestId('confirm-fill'));
+    expect(await screen.findByTestId('instamart-recheck')).toBeTruthy();
+    expect(screen.queryByTestId('fill-result')).toBeNull();
+  });
+
   it('the server says expired at fill time: no result, asks to check prices again', async () => {
     setApi({ fills: [apiError(410, 'PREVIEW_EXPIRED', 'This preview has expired. Make a new one, prices may have changed.')] });
     await renderFlow();

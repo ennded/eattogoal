@@ -23,6 +23,15 @@ export class ApiError extends Error {
   }
 }
 
+/** The request limit was hit: the title and message for any screen. Null for every other error. */
+export function waitProblem(err: unknown): { title: string; message: string } | null {
+  if (!(err instanceof ApiError) || err.status !== 429) return null;
+  const seconds = Number(err.details.retryAfterSeconds);
+  const minutes = Math.ceil(seconds / 60);
+  const when = !(seconds > 0) ? 'in a few minutes' : seconds < 60 ? 'in less than a minute' : minutes === 1 ? 'in 1 minute' : `in ${minutes} minutes`;
+  return { title: 'Please wait a moment', message: `The app was used a lot in a short time. Try again ${when}.` };
+}
+
 /** The server could not be reached, or did not answer in time. */
 export class NetworkError extends Error {
   constructor(message: string) {

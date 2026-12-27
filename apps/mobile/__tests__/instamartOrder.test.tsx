@@ -193,6 +193,15 @@ describe('ordering in the app', () => {
     await settle();
   });
 
+  it('the meals changed after the cart was filled: no bill, and it asks to check prices again', async () => {
+    setApi({ bills: [apiError(409, 'PREVIEW_OUTDATED', 'Your meals changed. Check the prices again.')] });
+    await toBill();
+    expect(await screen.findByText('Your meals changed')).toBeTruthy();
+    expect(screen.queryByTestId('place-order')).toBeNull();
+    expect(screen.getByTestId('bill-start-over')).toBeTruthy();
+    await settle();
+  });
+
   it('payment failed: says why and goes back to the bill', async () => {
     setApi({ orders: [ok({ ...waiting, payUrl: PAY_URL })], checks: [ok(orderBody({ status: 'failed', message: 'The payment did not go through.' }))] });
     await toBill();

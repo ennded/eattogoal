@@ -3,6 +3,7 @@ import { macroTargetsSchema } from '../nutrition/schema.js';
 import { leaveOutIdSchema } from '../nutrition/leaveOut.js';
 import { allergenSchema, mealTypeSchema, userDietTypeSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
+import { groceryListResponseSchema, groceryPreviewResponseSchema } from '../grocery/responses.js';
 import { planMealKindSchema, planStatusSchema } from './schema.js';
 
 // What the API answers. The API builds these objects, the apps read them with the same schemas.
@@ -35,6 +36,8 @@ export const planMealResponseSchema = z.object({
   isNewRecipe: z.boolean(),
   isTreat: z.boolean(),
   isPinned: z.boolean(),
+  /** An extra dish the user added to this meal. Missing on the planned dish. */
+  isAdded: z.boolean().optional(),
   /** Make the dish without these, because of this user's allergy. Missing: nothing to leave out. */
   leaveOut: z.array(leaveOutIdSchema).optional(),
   /** This user's allergens that are, or may be, in the dish and cannot be left out. Only on a plan older than the allergy. */
@@ -88,13 +91,64 @@ export const planResponseSchema = z.object({
   days: z.array(planDayResponseSchema).min(1),
   /** Missing on plans that were built before this was saved. */
   builtWith: planBuiltWithSchema.optional(),
+  /** An approved plan whose dishes can be changed from tomorrow on. Missing on plans that were approved before this existed. */
+  canChange: z.boolean().optional(),
 });
 export type PlanResponse = z.infer<typeof planResponseSchema>;
+
+/** POST /plans/:id/swap, /dishes, /dishes/remove and /undo: the plan and its grocery total, from the same moment. */
+export const changedPlanResponseSchema = planResponseSchema.extend({
+  /** Takes this change back. Missing when it cannot be taken back, for example because the old dish is not safe any more. */
+  undoId: objectIdString.optional(),
+  groceryPreview: groceryPreviewResponseSchema,
+  /** Approved plans only: the whole grocery list after the change. */
+  groceryList: groceryListResponseSchema.optional(),
+  /** Approved plans only: what someone who already shopped has to buy now, in raw grams. */
+  alsoBuy: z.array(z.object({ foodId: objectIdString, name: z.string(), grams: z.number() })).optional(),
+  /** Today's meals after an unsafe dish was swapped, when today is not a day of this plan. */
+  today: planDayResponseSchema.optional(),
+});
+export type ChangedPlanResponse = z.infer<typeof changedPlanResponseSchema>;
+
+/** One dish of GET /plans/:id/dishes, with the day as it would be. */
+export const planDishSchema = z.object({
+  recipeId: objectIdString,
+  name: z.string(),
+  homeMeasure: z.string(),
+  kcal: z.number(),
+  protein: z.number(),
+  carbs: z.number(),
+  fat: z.number(),
+  costInr: z.number(),
+  leaveOut: z.array(leaveOutIdSchema).optional(),
+  /** Set when the dish can never be chosen here. */
+  blocked: z
+    .object({
+      reason: z.enum(['allergen', 'diet', 'avoided_ingredient', 'never', 'in_meal', 'meal_full']),
+      /** The user's allergens in the dish, for reason "allergen". */
+      allergens: z.array(allergenSchema).optional(),
+    })
+    .optional(),
+  /** The day's totals with this dish. */
+  after: planTotalsSchema,
+  /** The targets this dish makes worse. It may still be chosen, with a warning. */
+  misses: z.array(planDayMissSchema),
+  /** The day would be below the lowest safe calories. */
+  belowFloor: z.boolean(),
+  tooMuchSoya: z.boolean(),
+});
+export type PlanDish = z.infer<typeof planDishSchema>;
+
+/** GET /plans/:id/dishes. */
+export const planDishesResponseSchema = z.object({ before: planTotalsSchema, dishes: z.array(planDishSchema) });
+export type PlanDishesResponse = z.infer<typeof planDishesResponseSchema>;
 
 /** GET /plans/current. */
 export const currentPlanResponseSchema = planResponseSchema.extend({
   /** A draft that will replace this approved plan when the user approves it. Until then this plan stays active. */
   pendingDraft: planResponseSchema.optional(),
+  /** Today's meals, when this plan starts later and took over from a plan that still covers today. */
+  today: planDayResponseSchema.optional(),
   /** Groceries for this plan were ordered in the app. "open": the order is not finished, or its result is not known. */
   groceryOrder: z.enum(['placed', 'open']).optional(),
 });

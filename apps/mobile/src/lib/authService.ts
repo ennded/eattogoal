@@ -12,9 +12,12 @@ import { useAuthStore } from '../stores/authStore';
 /** The API allows a new code only after 60 seconds. It also says so in its answers. */
 export const RESEND_SECONDS = 60;
 
-/** How long the server says to wait, when it refused to send because a code was sent a moment ago. Else null. */
+/**
+ * How long the server says to wait, when it refused to send because a code was sent a moment ago. Else null.
+ * RATE_LIMITED is the limit for all requests: no code was sent then, so the code screen must not open.
+ */
 export function retryAfterSeconds(err: unknown): number | null {
-  const seconds = err instanceof ApiError && err.status === 429 ? err.details.retryAfterSeconds : null;
+  const seconds = err instanceof ApiError && err.status === 429 && err.code !== 'RATE_LIMITED' ? err.details.retryAfterSeconds : null;
   return typeof seconds === 'number' && seconds > 0 ? seconds : null;
 }
 
@@ -69,8 +72,8 @@ export async function bootstrapSession(): Promise<void> {
     await refreshAccessToken();
   } catch (err) {
     if (useAuthStore.getState().status === 'signedIn') return;
-    const serverDown = err instanceof NetworkError || (err instanceof ApiError && err.status >= 500);
-    // Server unreachable: keep the saved session and let the user retry. Anything else: signed out.
+    const serverDown = err instanceof NetworkError || (err instanceof ApiError && (err.status >= 500 || err.status === 429));
+    // Server unreachable or too many requests: keep the saved session and let the user retry. Anything else: signed out.
     if (serverDown) setStatus('bootstrapError');
     else clearSession();
   }

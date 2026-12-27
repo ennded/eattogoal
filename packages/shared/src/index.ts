@@ -272,6 +272,10 @@ export {
   saveAvoidFoodsRequestSchema,
   createPlanRequestSchema,
   swapMealRequestSchema,
+  planDishRequestSchema,
+  removeDishRequestSchema,
+  planDishesQuerySchema,
+  undoPlanRequestSchema,
   approvePlanRequestSchema,
   recipeFeedbackRequestSchema,
 } from './plans/schema.js';
@@ -284,6 +288,9 @@ export {
   planDayResponseSchema,
   planBuiltWithSchema,
   planResponseSchema,
+  changedPlanResponseSchema,
+  planDishSchema,
+  planDishesResponseSchema,
   currentPlanResponseSchema,
   targetsResponseSchema,
 } from './plans/responses.js';
@@ -294,12 +301,15 @@ export type {
   PlanDayResponse,
   PlanBuiltWith,
   PlanResponse,
+  ChangedPlanResponse,
+  PlanDish,
+  PlanDishesResponse,
   CurrentPlanResponse,
   TargetsResponse,
 } from './plans/responses.js';
-export { dayMisses } from './plans/dayMisses.js';
+export { dayMisses, worseMisses } from './plans/dayMisses.js';
 
-export { sumNeeds, subtractPantry, choosePacks, buildGroceryList } from './grocery/groceryList.js';
+export { alsoBuy, mealNeeds, sumNeeds, totalNeeds, subtractPantry, choosePacks, buildGroceryList } from './grocery/groceryList.js';
 export type { FoodGrams, GroceryNeed, ShopItem, PackCount, GroceryLine, GroceryList } from './grocery/groceryList.js';
 export { MAX_PANTRY_ITEMS, MAX_PANTRY_GRAMS, pantryItemSchema, savePantryRequestSchema } from './grocery/schema.js';
 export type { PantryItem } from './grocery/schema.js';

@@ -1,3 +1,5 @@
+import type { MealType } from '@eat2goal/shared';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** India time is UTC+5:30, with no summer time. */
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -10,6 +12,14 @@ export function toIndiaClock(moment: Date): Date {
 /** UTC midnight of today's date in India. */
 export function indiaToday(now: Date): Date {
   return parseDay(dayText(toIndiaClock(now)));
+}
+
+/** The hour in India when each meal of the day is over. */
+const MEAL_OVER_HOUR: Record<MealType, number> = { breakfast: 11, lunch: 16, snack: 19, dinner: 24 };
+
+/** Is this meal of today still to come (or being eaten now)? */
+export function mealIsAhead(slot: MealType, now: Date): boolean {
+  return toIndiaClock(now).getUTCHours() < MEAL_OVER_HOUR[slot];
 }
 
 /** YYYY-MM-DD of a date stored as UTC midnight. */

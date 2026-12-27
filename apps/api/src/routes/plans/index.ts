@@ -1,38 +1,44 @@
 import { randomInt } from 'node:crypto';
 import { Router } from 'express';
-import mongoose, { type HydratedDocument, type Types } from 'mongoose';
+import type { Types } from 'mongoose';
 import {
-  PROTEIN_SHORT_WARNING,
   WEEK_DAYS,
   approvePlanRequestSchema,
   buildWeek,
   createPlanRequestSchema,
   createRng,
-  findOutdatedMeals,
-  isNumberWarning,
-  summarizeWeek,
-  swapMeal,
-  swapMealRequestSchema,
   type BuiltWeek,
   type CurrentPlanResponse,
-  type GroceryPreviewResponse,
-  type MealRef,
-  type PlanContext,
-  type WeekDay,
 } from '@eat2goal/shared';
-import { MealHistoryModel } from '../../models/MealHistory.js';
-import { MealPlanModel, type MealPlanDocument } from '../../models/MealPlan.js';
+import { MealPlanModel } from '../../models/MealPlan.js';
 import { ProfileModel } from '../../models/Profile.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
-import { loadGroceryList, planGrocery } from '../../services/grocery/groceryList.js';
 import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
 import { approvedOn, assertNotReplaced, groceryOrderOf, replacedPlanIds, sharesDaysWith } from '../../services/planner/activePlans.js';
 import { addDays, dayText, daysBetween, indiaToday, parseDay } from '../../services/planner/planDates.js';
-import { loadEligibleProfile, loadPlannerContext, notEligibleError } from '../../services/planner/plannerContext.js';
+import { loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
 import { parseBody } from '../admin/validateBody.js';
-import { toDayDocument, toPlanDto, toWeekDays } from './planMapping.js';
+import { addChangeRoutes } from './changes.js';
+import { writeHistory } from './planHistory.js';
+import {
+  alreadyApproved,
+  applyKeptDays,
+  assertNotOutOfScope,
+  assertNotOver,
+  assertUpToDate,
+  findOwnPlan,
+  groceryListBody,
+  groceryOnApproval,
+  groceryPreview,
+  isUsable,
+  loadKeptDays,
+  planBody,
+  savePlan,
+  type PlanDoc,
+} from './planHelpers.js';
+import { toDayDocument, toDayDto, toPlanDto } from './planMapping.js';
 
 /** A plan may start today or up to this many days ahead. */
 const MAX_DAYS_AHEAD = 7;
@@ -47,102 +53,9 @@ export interface PlansRouterOptions {
   now?: () => Date;
 }
 
-type PlanDoc = HydratedDocument<MealPlanDocument>;
-
-const planBody = async (userId: string, plan: PlanDoc) => toPlanDto(plan, await loadAllergyNotes(userId, [plan]));
-
-/** The user id is always part of the query, so another user's plan looks the same as no plan. */
-async function findOwnPlan(userId: string, planId: string): Promise<PlanDoc> {
-  const plan = await MealPlanModel.findOne({ _id: planId, userId });
-  if (!plan) throw new ApiError(404, 'NOT_FOUND', 'Plan not found');
-  return plan;
-}
-
-/** Someone who is out of scope gets the doctor message, never a plan (also not an older one). */
-async function assertNotOutOfScope(userId: string): Promise<void> {
-  if (await ProfileModel.exists({ userId, healthEligible: false })) throw notEligibleError();
-}
-
-const alreadyApproved = () => new ApiError(409, 'PLAN_ALREADY_APPROVED', 'You already approved a plan for these days.');
-
 /** `replaces` is the one approved plan that may be there: the user agreed to replace it. */
 async function assertNoApprovedOverlap(userId: string, weekStart: Date, replaces?: Types.ObjectId): Promise<void> {
   if ((await approvedOn(userId, weekStart)).some((id) => !replaces?.equals(id))) throw alreadyApproved();
-}
-
-function assertNotOver(plan: PlanDoc, today: Date): void {
-  if (addDays(plan.weekStart, WEEK_DAYS) <= today) throw new ApiError(409, 'PLAN_EXPIRED', 'This plan is over. Build a new plan.');
-}
-
-function assertUpToDate(plan: PlanDoc, context: PlanContext, skip?: MealRef): void {
-  if (findOutdatedMeals(toWeekDays(plan), context, skip).length > 0) {
-    throw new ApiError(409, 'PLAN_OUTDATED', 'Some meals no longer fit your profile. Build a new plan.');
-  }
-}
-
-/** Saves only if nobody changed the plan since it was read (see optimisticConcurrency on the model). */
-async function savePlan(plan: PlanDoc): Promise<void> {
-  try {
-    await plan.save();
-  } catch (err) {
-    // The unique index on `replaces`: another draft took over from the same approved plan first.
-    if ((err as { code?: number }).code === 11000) throw alreadyApproved();
-    if (err instanceof mongoose.Error.VersionError || err instanceof mongoose.Error.DocumentNotFoundError) {
-      throw new ApiError(409, 'PLAN_CHANGED', 'The plan was changed at the same time. Load it again and retry.');
-    }
-    throw err;
-  }
-}
-
-/**
- * One history row for each recipe meal. Running it again adds nothing. A plan that took over from another one replaces
- * the rows from the day it was approved: earlier days were eaten, so they stay as they are.
- */
-async function writeHistory(plan: PlanDoc): Promise<void> {
-  const from = plan.replaces ? indiaToday(plan.approvedAt!) : plan.weekStart;
-  if (plan.replaces) await MealHistoryModel.deleteMany({ userId: plan.userId, planId: plan.replaces, date: { $gte: from } });
-  const operations = plan.days.filter((day) => day.date >= from).flatMap((day) =>
-    day.meals
-      .filter((meal) => meal.kind === 'recipe')
-      .map((meal) => ({
-        updateOne: {
-          filter: { userId: plan.userId, date: day.date, slot: meal.slot, recipeId: meal.recipeId! },
-          update: { $setOnInsert: { planId: plan._id, portion: meal.portion } },
-          upsert: true,
-        },
-      })),
-  );
-  if (operations.length === 0) return;
-  try {
-    await MealHistoryModel.bulkWrite(operations, { ordered: false });
-  } catch (err) {
-    // Two approvals at the same moment: the row is already there, which is what we want.
-    if ((err as { code?: number }).code !== 11000) throw err;
-  }
-}
-
-/** A draft that is approved after its first day: the days that are over stay as the replaced plan had them. */
-async function keepPastDays(plan: PlanDoc, today: Date, context: PlanContext): Promise<void> {
-  if (!plan.replaces || plan.weekStart >= today) return;
-  const old = await MealPlanModel.findOne({ _id: plan.replaces, userId: plan.userId });
-  if (!old) return;
-  const oldDays = new Map(toWeekDays(old).map((day) => [day.date, day]));
-  const days = toWeekDays(plan).map((day) => (parseDay(day.date) < today ? (oldDays.get(day.date) ?? day) : day));
-  const { warnings, ...numbers } = summarizeWeek(days, context.profile);
-  plan.days = days.map(toDayDocument);
-  plan.summary = numbers;
-  plan.warnings = [...plan.warnings.filter((text) => !isNumberWarning(text)), ...warnings];
-}
-
-/**
- * What the user has to shop for if this draft is approved today. Approve and the preview both use it, so their totals
- * cannot differ. Changes `plan` in memory (see keepPastDays), it saves nothing.
- */
-async function groceryOnApproval(plan: PlanDoc, today: Date, context: PlanContext) {
-  await keepPastDays(plan, today, context);
-  // In place of another plan: food for days that are over was on that plan's list.
-  const shopDays = toWeekDays(plan).filter((day) => !plan.replaces || parseDay(day.date) >= today);
-  return { grocery: planGrocery(shopDays, context), firstDay: shopDays[0]?.date ?? dayText(plan.weekStart) };
 }
 
 interface CurrentPlan {
@@ -178,14 +91,6 @@ async function findCurrentPlan(userId: string, today: Date): Promise<CurrentPlan
   return { plan, pendingDraft };
 }
 
-/**
- * The day has all its meals and meets its targets, or is "a bit short" on protein inside the agreed limits. Only being
- * over the budget does not make a day unusable: the user is told about it.
- */
-const isUsable = (day: WeekDay) =>
-  !day.warnings.some((text) => text.startsWith('We could not find a')) &&
-  (day.checkPassed || day.warnings.includes(PROTEIN_SHORT_WARNING) || day.failedRules.every((rule) => rule === 'budget'));
-
 const noSafePlan = () =>
   new ApiError(
     409,
@@ -215,26 +120,36 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
   const router = Router();
   router.use(requireAuth(jwtSecret));
   router.param('id', validateObjectIdParam);
+  addChangeRoutes(router, now);
 
-  // POST /plans: builds a draft week
+  // POST /plans: builds a draft week. A first plan starts today. When an approved plan covers today, the new one starts
+  // tomorrow, so today's meals do not change.
   router.post('/', async (req, res, next) => {
     try {
       const userId = req.user!.sub;
       const body = parseBody(createPlanRequestSchema, req.body ?? {});
       const moment = now();
       const today = indiaToday(moment);
-      const weekStart = body.weekStart ? parseDay(body.weekStart) : today;
+      const current = await findCurrentPlan(userId, today);
+      const active = current?.plan.status === 'approved' && (current.plan.grocery || body.replaceApproved) ? current.plan : null;
+      const keepsToday = active !== null && (active.weekStart <= today || (await loadKeptDays(active, today)).size > 0);
+      const weekStart = body.weekStart ? parseDay(body.weekStart) : keepsToday ? addDays(today, 1) : today;
       if (weekStart < today || weekStart > addDays(today, MAX_DAYS_AHEAD)) {
         throw new ApiError(400, 'INVALID_WEEK_START', `weekStart must be today or up to ${MAX_DAYS_AHEAD} days ahead`);
       }
 
       const profile = await loadEligibleProfile(userId);
+      if (keepsToday && !body.replaceApproved && !body.weekStart) throw alreadyApproved();
+      if (keepsToday && body.replaceApproved && weekStart <= today) {
+        throw new ApiError(400, 'INVALID_WEEK_START', "Today's meals stay as they are: the new plan starts tomorrow or later");
+      }
       const approved = await approvedOn(userId, weekStart);
       // Two approved plans on these days: one draft cannot take over from both.
       if (approved.length > 1 || (approved.length === 1 && !body.replaceApproved)) throw alreadyApproved();
-      const current = await findCurrentPlan(userId, today);
-      // Also an approved plan that is too old for a grocery list: approving the new one must replace it.
-      const replaces = approved[0] ?? (body.replaceApproved && current?.plan.status === 'approved' && Math.abs(daysBetween(current.plan.weekStart, weekStart)) < WEEK_DAYS ? current.plan._id : undefined);
+      // The approved plan ends today and another one is approved for the next days: there is nothing left to replace.
+      if (approved[0] && active && !approved[0].equals(active._id)) throw alreadyApproved();
+      // Also an approved plan that is too old for a grocery list, or that ends today: approving the new one must replace it.
+      const replaces = approved[0] ?? (body.replaceApproved && current?.plan.status === 'approved' && Math.abs(daysBetween(current.plan.weekStart, weekStart)) <= WEEK_DAYS ? current.plan._id : undefined);
 
       const context = await loadPlannerContext(profile, moment, weekStart);
       const build = () => {
@@ -294,11 +209,21 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       const current = await findCurrentPlan(userId, indiaToday(now()));
       if (!current) throw new ApiError(404, 'NO_PLAN', 'You have no plan yet');
       const { plan, pendingDraft } = current;
+      const today = indiaToday(now());
+      if (pendingDraft && pendingDraft.weekStart <= today) {
+        // Show what approving it now would give: today and the days before stay as they are.
+        const profile = await ProfileModel.findOne({ userId }, { householdSize: 1, weeklyBudgetInr: 1 }).lean();
+        const { householdSize = 1, weeklyBudgetInr = 0 } = profile ?? {};
+        applyKeptDays(pendingDraft, await loadKeptDays(pendingDraft, today), { householdSize, weeklyBudgetInr });
+      }
+      const keptToday = plan.status === 'approved' && plan.weekStart > today ? (await loadKeptDays(plan, today)).get(dayText(today)) : undefined;
+      const todayDay = keptToday && toDayDocument(keptToday.day);
       const groceryOrder = plan.status === 'approved' ? await groceryOrderOf(userId, plan._id) : undefined;
-      const notes = await loadAllergyNotes(userId, pendingDraft ? [plan, pendingDraft] : [plan]);
+      const notes = await loadAllergyNotes(userId, [plan, ...(pendingDraft ? [pendingDraft] : []), ...(todayDay ? [{ days: [todayDay] }] : [])]);
       const body: CurrentPlanResponse = {
         ...toPlanDto(plan, notes),
         ...(pendingDraft ? { pendingDraft: toPlanDto(pendingDraft, notes) } : {}),
+        ...(todayDay ? { today: toDayDto(todayDay, keptToday.builtWith, notes) } : {}),
         ...(groceryOrder ? { groceryOrder } : {}),
       };
       res.json(body);
@@ -318,12 +243,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       if (!plan.grocery) {
         throw new ApiError(409, 'GROCERY_LIST_UNAVAILABLE', 'This plan is too old for a grocery list. Build a new plan.');
       }
-      res.json({
-        planId: plan._id.toString(),
-        weekStart: dayText(plan.weekStart),
-        householdSize: plan.grocery.householdSize,
-        ...(await loadGroceryList(userId, plan.grocery)),
-      });
+      res.json(await groceryListBody(userId, plan, plan.grocery));
     } catch (err) {
       next(err);
     }
@@ -340,66 +260,10 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       if (plan.status === 'approved') throw new ApiError(409, 'PLAN_APPROVED', 'This plan is approved. Load its grocery list.');
       assertNotOver(plan, today);
       const context = await loadPlannerContext(profile, moment, plan.weekStart);
-      assertUpToDate(plan, context);
-      const { grocery, firstDay } = await groceryOnApproval(plan, today, context);
-      const { totalCostInr, hasEstimates, unpricedCount } = await loadGroceryList(userId, grocery);
-      const body: GroceryPreviewResponse = {
-        planId: plan._id.toString(),
-        firstDay,
-        householdSize: grocery.householdSize,
-        totalCostInr,
-        hasEstimates,
-        unpricedCount,
-      };
-      res.json(body);
-    } catch (err) {
-      next(err);
-    }
-  });
-
-  // POST /plans/:id/swap: code picks the replacement
-  router.post('/:id/swap', async (req, res, next) => {
-    try {
-      const userId = req.user!.sub;
-      const ref = parseBody(swapMealRequestSchema, req.body);
-      const moment = now();
-      const profile = await loadEligibleProfile(userId);
-      const plan = await findOwnPlan(userId, req.params.id);
-      if (plan.status === 'approved') throw new ApiError(409, 'PLAN_APPROVED', 'An approved plan cannot be changed.');
-      assertNotOver(plan, indiaToday(moment));
-
-      const context = await loadPlannerContext(profile, moment, plan.weekStart);
-      assertUpToDate(plan, context, ref);
-
-      const swappedAwayIds = plan.swappedAway.map((s) => s.recipeId.toString());
-      const weekDays = toWeekDays(plan);
-      const noAlternative = () => new ApiError(409, 'NO_ALTERNATIVE', 'We could not find another recipe for this meal.');
-      const result = swapMeal(weekDays, context, ref, swappedAwayIds);
-      if (!result.ok) {
-        if (result.reason === 'no_meal') throw new ApiError(404, 'MEAL_NOT_FOUND', 'There is no meal on this day and slot');
-        if (result.reason === 'treat') throw new ApiError(400, 'TREAT_MEAL', 'A treat meal cannot be swapped');
-        throw noAlternative();
-      }
-
-      // With an allergy, a swap may not turn a good day into one that misses its targets. A meal that is not safe any more
-      // may always be swapped.
-      const before = weekDays.find((d) => d.date === ref.date)!;
-      const after = result.days.find((d) => d.date === ref.date)!;
-      if (context.profile.allergens.length > 0 && isUsable(before) && !isUsable(after) && findOutdatedMeals(weekDays, context).length === 0) {
-        throw noAlternative();
-      }
-
-      const { warnings, ...numbers } = result.summary;
-      plan.days = result.days.map(toDayDocument);
-      plan.summary = numbers;
-      plan.warnings = [...plan.warnings.filter((text) => !isNumberWarning(text)), ...warnings];
-      plan.swappedAway.push({
-        date: parseDay(ref.date),
-        slot: ref.slot,
-        recipeId: new mongoose.Types.ObjectId(result.replacedRecipeId),
-      });
-      await savePlan(plan);
-      res.json(await planBody(userId, plan));
+      const kept = await loadKeptDays(plan, today);
+      applyKeptDays(plan, kept, context.profile);
+      assertUpToDate(plan, context, kept);
+      res.json(await groceryPreview(userId, plan, kept, moment, context));
     } catch (err) {
       next(err);
     }
@@ -419,8 +283,11 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
         const today = indiaToday(moment);
         await assertNoApprovedOverlap(userId, plan.weekStart, plan.replaces);
         const context = await loadPlannerContext(profile, moment, plan.weekStart);
-        assertUpToDate(plan, context);
-        plan.grocery = (await groceryOnApproval(plan, today, context)).grocery;
+        const kept = await loadKeptDays(plan, today);
+        applyKeptDays(plan, kept, context.profile);
+        assertUpToDate(plan, context, kept);
+        plan.grocery = (await groceryOnApproval(plan, kept, moment, context)).grocery;
+        plan.lastChange = undefined;
         plan.status = 'approved';
         plan.approvedAt = moment;
         // One write: from here this plan and its grocery list are active, and the one it replaces is not.

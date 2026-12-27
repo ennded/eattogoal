@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,7 +6,6 @@ import * as Haptics from 'expo-haptics';
 import { CalendarDays, Check, CircleAlert, WifiOff } from 'lucide-react-native';
 import Animated, { FadeInLeft, FadeInRight } from 'react-native-reanimated';
 import {
-  leaveOutText,
   mealTypeSchema,
   type CurrentPlanResponse,
   type MacroTargets,
@@ -21,56 +20,52 @@ import { TabTitle } from '../../../src/components/TabTitle';
 import { Toast } from '../../../src/components/Toast';
 import { BudgetCard } from '../../../src/components/plan/BudgetCard';
 import { BudgetSheet } from '../../../src/components/plan/BudgetSheet';
+import { DishSheet } from '../../../src/components/plan/DishSheet';
 import { GroceryCompareCard } from '../../../src/components/plan/GroceryCompareCard';
 import { DayPicker } from '../../../src/components/plan/DayPicker';
 import { DayTotals } from '../../../src/components/plan/DayTotals';
 import { InfoCard } from '../../../src/components/plan/InfoCard';
 import { MealCard } from '../../../src/components/plan/MealCard';
+import { OrderAskSheet } from '../../../src/components/plan/OrderAskSheet';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../../src/components/plan/PlanSkeleton';
 import { RemakeSheet } from '../../../src/components/plan/RemakeSheet';
-import { SwapSheet } from '../../../src/components/plan/SwapSheet';
+import { ReviewDayCard } from '../../../src/components/plan/ReviewDayCard';
 import { formatRs } from '../../../src/lib/budgetRules';
+import { formatGrams } from '../../../src/lib/groceryService';
 import { numbersChanged, otherWarnings, planAdvice } from '../../../src/lib/planAdvice';
 import { indiaToday, weekLabel } from '../../../src/lib/planDates';
 import {
-  approvePlan,
   buildPlan,
+  dayRights,
   deleteDraft,
   describePlanError,
   fetchCurrentPlan,
   fetchTargets,
-  findMainMeal,
+  isUnfit,
   redirectForPlanError,
   shouldRetry,
   shownPlan,
-  swapErrorKind,
-  swapMealSafely,
+  todayBefore,
   withPlan,
-  type PlanProblem,
+  type DayRights,
 } from '../../../src/lib/planService';
 import { fetchProfile } from '../../../src/lib/profileService';
 import { useAndroidBack } from '../../../src/lib/useAndroidBack';
+import { usePlanChanges } from '../../../src/lib/usePlanChanges';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../../src/theme/tokens';
 
 const EDGES = ['top', 'left', 'right'] as const;
 const ICON = { size: 40, color: colors.primary, strokeWidth: 2 } as const;
-/** The toast sits just above the pinned footer (button plus the short note above it). */
-const TOAST_ABOVE_FOOTER = 124;
-
-interface SwapTarget {
-  date: string;
-  slot: MealType;
-  /** The meal as the user saw it when they tapped Swap. */
-  meal: PlanMealResponse;
-}
+/** The toast sits just above the pinned footer button. */
+const TOAST_ABOVE_FOOTER = 92;
 
 const successHaptic = () => {
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 };
 
-/** The week plan (mockup 15): build it, look at each day, swap a meal, approve it. */
+/** The week plan (mockup 15): build it, look at each day, change a dish. Approving is on the final list. */
 export default function PlanScreen() {
   // The first main screen: Android back leaves the app. It never goes back to About you, Goals or the login.
   useAndroidBack(BackHandler.exitApp);
@@ -106,109 +101,25 @@ export default function PlanScreen() {
   });
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [remake, setRemake] = useState<null | 'new' | 'cheaper' | 'diet'>(null);
-  const approve = useMutation({
-    mutationFn: approvePlan,
-    onSuccess: (next) => {
-      showPlan(next);
-      // The Grocery tab shows the list of the approved plan: load it again.
-      void queryClient.invalidateQueries({ queryKey: ['grocery'] });
-      successHaptic();
-    },
-  });
-
-  // Swap. The sheet may be closed while a swap runs: the card keeps its spinner until the answer comes.
-  const [swapTarget, setSwapTarget] = useState<SwapTarget | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [swapError, setSwapError] = useState<unknown>(null);
-  /** A swap failure that changed the plan under us. Shown above the plan, which is loaded again. */
-  const [swapNotice, setSwapNotice] = useState<PlanProblem | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
-  // Set before mutate, so a second tap in the same frame sends nothing.
-  const swapLock = useRef(false);
-
-  const endSwap = () => {
-    setSwapTarget(null);
-    setSheetOpen(false);
-    setSwapError(null);
-  };
-  const swap = useMutation({
-    mutationFn: ({ planId, target, recheck }: { planId: string; target: SwapTarget; recheck: boolean }) =>
-      swapMealSafely(planId, { date: target.date, slot: target.slot }, target.meal, recheck),
-    onSuccess: (outcome, { target }) => {
-      // A swap changes the grocery total of a waiting draft.
-      void queryClient.invalidateQueries({ queryKey: ['grocery', userId] });
-      if (outcome.swapped && outcome.plan) showPlan(outcome.plan);
-      else queryClient.setQueryData(planKey, outcome.plan);
-      const shown = shownPlan(outcome.plan);
-      const now = shown ? findMainMeal(shown, target) : undefined;
-      if (outcome.swapped) setToast(now ? `Meal swapped to ${now.name}${now.leaveOut?.length ? `. ${leaveOutText(now.leaveOut)}` : ''}` : 'Meal swapped');
-      else setToast(now ? `This meal was already swapped to ${now.name}` : 'Your plan was updated');
-      successHaptic();
-      endSwap();
-    },
-    onError: (err) => {
-      const kind = swapErrorKind(err);
-      if (kind === 'reload') {
-        setSwapNotice(describePlanError(err, 'swap'));
-        endSwap();
-        void current.refetch();
-      } else if (kind === 'redirect') {
-        endSwap();
-      } else {
-        // Shown in the sheet, which opens again if the user closed it while waiting.
-        setSwapError(err);
-        setSheetOpen(true);
-      }
-    },
-    onSettled: () => {
-      swapLock.current = false;
-    },
-  });
-  const busy = swap.isPending || approve.isPending || build.isPending || discard.isPending;
-
-  const openSwap = (date: string, slot: MealType, meal: PlanMealResponse) => {
-    if (busy || swapLock.current) return;
-    swap.reset();
-    approve.reset();
-    build.reset();
-    setSwapNotice(null);
-    setSwapError(null);
-    setSwapTarget({ date, slot, meal });
-    setSheetOpen(true);
-  };
-  const sendSwap = (recheck: boolean) => {
-    if (!plan || !swapTarget || swapLock.current) return;
-    swapLock.current = true;
-    swap.mutate({ planId: plan.id, target: swapTarget, recheck });
-  };
-  const closeSheet = () => {
-    setSheetOpen(false);
-    if (!swap.isPending) endSwap();
-  };
+  const changes = usePlanChanges(current.data, () => void current.refetch());
+  const busy = changes.pending || build.isPending || discard.isPending;
 
   const startBuild = () => {
-    approve.reset();
-    setSwapNotice(null);
+    changes.clear();
     build.mutate();
-  };
-  const startApprove = (planId: string) => {
-    setSwapNotice(null);
-    discard.reset();
-    approve.mutate(planId);
   };
   const reload = async () => {
     await current.refetch();
-    approve.reset();
     build.reset();
     discard.reset();
-    setSwapNotice(null);
+    changes.clear();
   };
   const askRemake = (kind: 'new' | 'cheaper' | 'diet') => {
     build.reset();
-    approve.reset();
     discard.reset();
-    setSwapNotice(null);
+    changes.clear();
     setRemake(kind);
   };
 
@@ -216,8 +127,7 @@ export default function PlanScreen() {
   const redirect =
     redirectForPlanError(current.isFetching ? null : current.error, 'load') ??
     redirectForPlanError(build.error, 'build') ??
-    redirectForPlanError(approve.error, 'approve') ??
-    redirectForPlanError(swap.error, 'swap');
+    redirectForPlanError(changes.error, 'swap');
   useEffect(() => {
     if (redirect) router.replace(redirect);
   }, [redirect, router]);
@@ -233,11 +143,9 @@ export default function PlanScreen() {
 
   const actionProblem = build.error
     ? describePlanError(build.error, 'build')
-    : approve.error
-      ? describePlanError(approve.error, 'approve')
-      : discard.error
-        ? { ...describePlanError(discard.error, 'load'), title: "We couldn't remove the new plan" }
-        : swapNotice;
+    : discard.error
+      ? { ...describePlanError(discard.error, 'load'), title: "We couldn't remove the new plan" }
+      : changes.notice;
   const loadProblem = current.error ? describePlanError(current.error, 'load') : null;
   const problem = actionProblem ?? loadProblem;
 
@@ -282,30 +190,24 @@ export default function PlanScreen() {
   }
 
   const isDraft = plan.status === 'draft';
+  const openRecipe = (date: string, slot: MealType, meal: PlanMealResponse) => router.push({ pathname: '/recipe/[id]', params: { id: meal.recipeId!, date, slot } });
   const budget = profile.data?.weeklyBudgetInr;
   const people = profile.data?.householdSize;
   const changed = numbersChanged(plan, targets.data?.targets, budget);
-  const advice = planAdvice(plan, targets.data, changed, indiaToday());
-  // One main button: what fixes the problem, else Approve on a draft, else the next step (the grocery list).
-  // The API refuses swaps once a plan is approved.
+  const today = indiaToday();
+  const advice = planAdvice(plan, targets.data, changed, today);
+  const todayDay = todayBefore(current.data, today);
+  // One main button: what fixes the problem, else the final list of a draft (Approve is there), else the grocery list.
   let footer = isDraft ? (
-    <>
-      <Text style={styles.footnote} testID="swap-footnote">
-        {"You can't swap meals after you approve."}
-      </Text>
-      <Button
-        title="Approve plan"
-        onPress={() => startApprove(plan.id)}
-        loading={approve.isPending}
-        disabled={swap.isPending || discard.isPending}
-        testID="plan-approve"
-      />
-    </>
+    <Button title="Review and approve" onPress={() => router.push('/plan-review')} disabled={busy} testID="plan-review" />
   ) : (
     <Button title="See grocery list" onPress={() => router.navigate('/grocery')} testID="plan-grocery" />
   );
   if (actionProblem?.fix === 'reload') footer = reloadButton('Reload');
-  else if (build.isPending || build.isError || actionProblem?.fix === 'rebuild') footer = buildButton('Build a new plan');
+  else if (changes.notice?.fix === 'rebuild' && !build.isPending && plan.status === 'approved' && plan.days.at(-1)!.date >= today) {
+    // An approved plan that still runs: the new one waits as a draft next to it.
+    footer = <Button title="Make a new plan" onPress={() => askRemake('new')} disabled={busy} testID="plan-remake-notice" />;
+  } else if (build.isPending || build.isError || actionProblem?.fix === 'rebuild') footer = buildButton('Build a new plan');
 
   return (
     <View style={styles.flex}>
@@ -325,6 +227,11 @@ export default function PlanScreen() {
 
         {problem ? <PlanNotice problem={problem}>{actionProblem ? null : reloadButton('Try again', 'secondary')}</PlanNotice> : null}
 
+        {changes.alsoBuy.length > 0 ? (
+          <InfoCard title="Also buy" lines={['For the meals you changed. It is on your grocery list too.', ...changes.alsoBuy.map((i) => `${i.name}: ${formatGrams(i.grams)}`)]} testID="plan-also-buy">
+            <Button title="OK, hide this" variant="secondary" onPress={changes.hideAlsoBuy} testID="also-buy-hide" />
+          </InfoCard>
+        ) : null}
         {waiting ? (
           <GroceryCompareCard
             planId={current.data!.id}
@@ -347,14 +254,30 @@ export default function PlanScreen() {
           </InfoCard>
         ) : null}
 
+        {todayDay ? (
+          <ReviewDayCard
+            day={todayDay}
+            title="Today"
+            note={waiting ? 'Stays the same. The new plan starts after today.' : 'From your earlier plan. Your new plan starts tomorrow.'}
+            onSwap={dayRights(current.data!, today, today) === 'unfit' ? changes.swap : undefined}
+            onRemove={dayRights(current.data!, today, today) === 'unfit' ? changes.remove : undefined}
+            onlyUnfit
+            changing={changes.changing?.startsWith(today) ? (changes.changing.split(':')[1] as MealType) : null}
+            disabled={busy}
+            onOpen={openRecipe}
+            openHint="See how to cook it"
+            testID="plan-today"
+          />
+        ) : null}
         <PlanWeek
           plan={plan}
+          current={current.data!}
           targets={targets.data?.targets}
-          onSwap={isDraft ? openSwap : undefined}
-          swapping={swap.isPending && swapTarget ? `${swapTarget.date}:${swapTarget.slot}` : null}
-          swapDisabled={busy}
-          onOpen={(date, slot, meal) => router.push({ pathname: '/recipe/[id]', params: { id: meal.recipeId!, date, slot } })}
+          changes={changes}
+          disabled={busy}
+          onOpen={openRecipe}
           onNewPlan={() => askRemake('diet')}
+          onReplaceOld={() => askRemake('new')}
         />
 
         {advice ? (
@@ -387,7 +310,11 @@ export default function PlanScreen() {
         <Text style={styles.disclaimer}>General wellness guidance, not medical advice.</Text>
       </Screen>
 
-      {toast ? <Toast message={toast} bottom={footer ? TOAST_ABOVE_FOOTER : spacing.md} onHide={hideToast} /> : null}
+      {changes.toast ? (
+        <Toast {...changes.toast} bottom={TOAST_ABOVE_FOOTER} />
+      ) : toast ? (
+        <Toast message={toast} bottom={TOAST_ABOVE_FOOTER} onHide={hideToast} />
+      ) : null}
 
       {budgetOpen && budget != null && people != null ? (
         <BudgetSheet
@@ -419,47 +346,42 @@ export default function PlanScreen() {
         />
       ) : null}
 
-      {swapTarget && sheetOpen ? (
-        <SwapSheet
-          slot={swapTarget.slot}
-          meal={swapTarget.meal}
-          pending={swap.isPending}
-          problem={swapError ? describePlanError(swapError, 'swap') : null}
-          errorKind={swapError ? swapErrorKind(swapError) : null}
-          onSwap={() => sendSwap(false)}
-          onRetry={() => sendSwap(true)}
-          onClose={closeSheet}
-        />
-      ) : null}
+      {changes.sheet ? <DishSheet plan={changes.sheet.plan} userId={userId} state={changes.sheet} /> : null}
+      {changes.orderAsk ? <OrderAskSheet {...changes.orderAsk} /> : null}
     </View>
   );
 }
 
 interface PlanWeekProps {
+  /** The plan on screen: the draft that waits, else the plan itself. */
   plan: PlanResponse;
+  current: CurrentPlanResponse;
   targets: MacroTargets | undefined;
-  /** Given on a draft plan only. */
-  onSwap?: (date: string, slot: MealType, meal: PlanMealResponse) => void;
-  /** "date:slot" of the meal being swapped. */
-  swapping: string | null;
-  /** Another action runs, so the Swap buttons wait. */
-  swapDisabled: boolean;
+  changes: ReturnType<typeof usePlanChanges>;
+  /** Another action runs, so the buttons wait. */
+  disabled: boolean;
   /** Opens the recipe of a meal. */
   onOpen: (date: string, slot: MealType, meal: PlanMealResponse) => void;
   /** Asks to make a new plan, for a dish that does not fit the diet. */
   onNewPlan: () => void;
+  /** Asks to make a new plan, because this one was approved before meals could be changed. */
+  onReplaceOld: () => void;
 }
 
 /** Day picker, day totals and the 4 meals of the chosen day. Opens on today, else on the first day. */
-function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled, onOpen, onNewPlan }: PlanWeekProps) {
+function PlanWeek({ plan, current, targets, changes, disabled, onOpen, onNewPlan, onReplaceOld }: PlanWeekProps) {
   const [picked, setPicked] = useState<{ date: string; forward: boolean } | null>(null);
   const today = indiaToday();
   const day = plan.days.find((d) => d.date === picked?.date) ?? plan.days.find((d) => d.date === today) ?? plan.days[0];
   if (!day) return null;
+  const isLocked = (date: string) => current.status === 'approved' && date <= today;
+  const rights = dayRights(current, day.date, today);
+  const can = rights === 'all' || rights === 'unfit' ? changes : undefined;
+  const onlyUnfit = rights === 'unfit';
 
   // The API refuses a swap while another dish does not fit either, and it never swaps a side.
-  const unfit = plan.days.flatMap((d) => d.meals).filter((meal) => meal.dietAlert || meal.allergyAlert?.length);
-  const swapFixes = unfit.length === 1 && unfit[0]!.kind === 'recipe';
+  const unfit = plan.days.filter((d) => !isLocked(d.date)).flatMap((d) => d.meals).filter((meal) => meal.dietAlert || meal.allergyAlert?.length);
+  const swapFixes = unfit.length === 1 && isUnfit(unfit[0]!) && !unfit[0]!.isAdded;
 
   // A later day slides in from the right, an earlier one from the left. No animation on the first view.
   const entering = picked ? (picked.forward ? FadeInRight : FadeInLeft).duration(220) : undefined;
@@ -468,14 +390,25 @@ function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled, onOpen, onNew
       <DayPicker days={plan.days} selected={day.date} onSelect={(date) => setPicked({ date, forward: date >= day.date })} />
       <Animated.View key={day.date} entering={entering} style={styles.day}>
         <DayTotals day={day} targets={targets} />
+        {rights === 'old' ? (
+          <InfoCard title="Want to change a meal?" lines={['This plan was approved before meals could be changed. Make a new plan, and change any meal there.']} testID="plan-too-old">
+            <Button title="Make a new plan" variant="secondary" onPress={onReplaceOld} disabled={disabled} testID="plan-too-old-new" />
+          </InfoCard>
+        ) : (
+          <LockedNote rights={rights} isToday={day.date === today} waiting={current.pendingDraft !== undefined} />
+        )}
         {mealTypeSchema.options.map((slot) => (
           <MealCard
             key={slot}
             slot={slot}
             meals={day.meals.filter((meal) => meal.slot === slot)}
-            onSwap={onSwap ? (meal) => onSwap(day.date, slot, meal) : undefined}
-            swapping={swapping === `${day.date}:${slot}`}
-            swapDisabled={swapDisabled}
+            onSwap={can ? (meal) => can.swap(day.date, slot, meal) : undefined}
+            onOptions={can ? () => can.openOptions(day.date, slot) : undefined}
+            onAdd={can && !onlyUnfit ? () => can.openAdd(day.date, slot) : undefined}
+            onRemove={can ? (meal) => can.remove(day.date, slot, meal) : undefined}
+            onlyUnfit={onlyUnfit}
+            swapping={changes.changing === `${day.date}:${slot}`}
+            swapDisabled={disabled}
             onOpen={(meal) => onOpen(day.date, slot, meal)}
             onNewPlan={onNewPlan}
             swapFixes={swapFixes}
@@ -483,6 +416,24 @@ function PlanWeek({ plan, targets, onSwap, swapping, swapDisabled, onOpen, onNew
         ))}
       </Animated.View>
     </>
+  );
+}
+
+/** Why a day of an approved plan has no buttons, or only one. */
+function LockedNote({ rights, isToday, waiting }: { rights: DayRights; isToday: boolean; waiting: boolean }) {
+  if (rights === 'all') return null;
+  const note =
+    rights === 'unfit'
+      ? 'Today you can only change food that is not right for you.'
+      : waiting
+        ? 'This day stays as it is in your approved plan.'
+        : isToday
+          ? 'Today stays as it is. You can change meals from tomorrow on.'
+          : 'This day is over, so it stays as it is.';
+  return (
+    <Text style={text.small} testID="day-note">
+      {note}
+    </Text>
   );
 }
 
@@ -495,6 +446,5 @@ const styles = StyleSheet.create({
   badgeApproved: { backgroundColor: colors.primaryTint },
   badgeText: { fontFamily: fontFamily.bold, fontSize: fontSize.caption },
   day: { gap: 10 },
-  footnote: { fontFamily: fontFamily.medium, fontSize: fontSize.caption, color: colors.inkSoft, textAlign: 'center' },
   disclaimer: { fontFamily: fontFamily.regular, fontSize: fontSize.caption, color: colors.inkSoft, textAlign: 'center' },
 });
