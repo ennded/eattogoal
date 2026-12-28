@@ -45,6 +45,8 @@ export const groceryListResponseSchema = z.object({
   hasEstimates: z.boolean(),
   /** Foods to buy that have no price, so the total is too low by these. */
   unpricedCount: z.number().int().nonnegative(),
+  /** The user checked the food at home during this plan, so the list has only the meals after that. */
+  mealsLeftOnly: z.boolean().optional(),
 });
 export type GroceryListResponse = z.infer<typeof groceryListResponseSchema>;
 
@@ -81,3 +83,20 @@ export const pantryStaplesResponseSchema = z.object({
 });
 export type PantryStaplesResponse = z.infer<typeof pantryStaplesResponseSchema>;
 export type PantryStaple = PantryStaplesResponse['items'][number];
+
+/** GET /pantry/estimate: what should be left at home now. Nothing is saved until the user confirms it. */
+export const pantryEstimateResponseSchema = z.object({
+  /** The time of the estimate. Goes back with PUT /pantry/confirm. */
+  asOf: z.iso.datetime(),
+  /** Meals were eaten since the food at home was last checked: ask "Is this still right?". */
+  due: z.boolean(),
+  /** `due`, and it was not checked today either: a new grocery list may be wrong. */
+  unchecked: z.boolean(),
+  /** `bought`: part of the amount comes from the grocery list. We do not know what the user really bought. */
+  items: z.array(z.object({ foodId: objectIdString, name: z.string(), grams: z.number().positive(), bought: z.boolean() })),
+  /** Fresh food of this week that should still be good. Only in the middle of a plan, and it counts only when the user says so. */
+  fridge: z.array(z.object({ foodId: objectIdString, name: z.string(), grams: z.number().positive() })),
+  /** Names of food that is left out because it spoils. */
+  notCounted: z.array(z.string()),
+});
+export type PantryEstimateResponse = z.infer<typeof pantryEstimateResponseSchema>;

@@ -4,6 +4,7 @@ import { FoodModel } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
 import type { PlanGrocery } from '../../models/MealPlan.js';
 import { PantryModel } from '../../models/Pantry.js';
+import { mealIsOver } from '../planner/planDates.js';
 
 /** What the dishes are made of. */
 export interface GrocerySources {
@@ -60,10 +61,28 @@ export function changeGrocery(grocery: PlanGrocery, day: WeekDay, slots: MealTyp
   };
 }
 
+/**
+ * The part of an approved plan's list that is not counted yet: after the user confirmed the food at home, only the meals from
+ * then on. A plan that was approved later was made with those amounts, so all of it counts.
+ */
+export function uncountedPart(grocery: PlanGrocery, approvedAt: Date | undefined, countedAt: Date | undefined): { grocery: PlanGrocery; counted: boolean } {
+  if (!grocery.byMeal?.length || !approvedAt || !countedAt || countedAt <= approvedAt) return { grocery, counted: false };
+  const names = new Map(grocery.needs.map((n) => [n.foodId.toString(), n.name]));
+  const byMeal = grocery.byMeal.filter((row) => !mealIsOver(row.date, row.slot, countedAt));
+  return {
+    counted: true,
+    grocery: { ...grocery, byMeal, needs: addUp(byMeal).map((n) => ({ ...toRow(n), name: names.get(n.foodId)! })) },
+  };
+}
+
+/** The needs of the meals that are over. */
+export const usedNeeds = (byMeal: MealRows, now: Date): FoodGrams[] => addUp(byMeal.filter((row) => mealIsOver(row.date, row.slot, now)));
+
 /** The user's food at home and the shop items for these foods, as they are now. */
-export async function loadShop(userId: string, foodIds: (string | Types.ObjectId)[]): Promise<{ pantry: FoodGrams[]; items: ShopItem[] }> {
+export async function loadShop(userId: string, foodIds: (string | Types.ObjectId)[]): Promise<{ pantry: FoodGrams[]; countedAt?: Date; items: ShopItem[] }> {
   const [pantry, items] = await Promise.all([PantryModel.findOne({ userId }).lean(), GroceryItemModel.find({ foodIds: { $in: foodIds } }).lean()]);
   return {
+    ...(pantry?.countedAt ? { countedAt: pantry.countedAt } : {}),
     pantry: (pantry?.items ?? []).map((i) => ({ foodId: i.foodId.toString(), grams: i.grams })),
     items: items.map((item) => ({
       id: item._id.toString(),
@@ -77,17 +96,22 @@ export async function loadShop(userId: string, foodIds: (string | Types.ObjectId
   };
 }
 
-/** Saved needs minus the user's pantry as it is now, in packs and prices as they are now. */
-export async function loadGroceryList(userId: string, grocery: Pick<PlanGrocery, 'needs'>): Promise<GroceryList> {
-  const [{ pantry, items }, foods] = await Promise.all([
-    loadShop(userId, grocery.needs.map((n) => n.foodId)),
-    FoodModel.find({ _id: { $in: grocery.needs.map((n) => n.foodId) } }, { name: 1, displayName: 1, certifiedGlutenFree: 1 }).lean(),
+/**
+ * Saved needs minus the user's pantry as it is now, in packs and prices as they are now. `approvedAt`: of an approved plan.
+ * `mealsLeftOnly`: the food at home was checked after that, so the list has only the meals from then on.
+ */
+export async function loadGroceryList(userId: string, saved: PlanGrocery, approvedAt?: Date): Promise<GroceryList & { mealsLeftOnly?: true }> {
+  const [{ pantry, items, countedAt }, foods] = await Promise.all([
+    loadShop(userId, saved.needs.map((n) => n.foodId)),
+    FoodModel.find({ _id: { $in: saved.needs.map((n) => n.foodId) } }, { name: 1, displayName: 1, certifiedGlutenFree: 1 }).lean(),
   ]);
   // The name as it is now: an older plan was saved with the older name.
   const shown = new Map(foods.map((f) => [f._id.toString(), shownFoodName(f)]));
-  return buildGroceryList(
+  const { grocery, counted } = uncountedPart(saved, approvedAt, countedAt);
+  const list = buildGroceryList(
     grocery.needs.map((n) => ({ foodId: n.foodId.toString(), name: shown.get(n.foodId.toString()) ?? n.name, grams: n.rawGrams })),
     pantry,
     items,
   );
+  return counted ? { ...list, mealsLeftOnly: true } : list;
 }

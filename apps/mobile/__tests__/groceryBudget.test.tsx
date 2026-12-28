@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import type { ChangedPlanResponse, CurrentPlanResponse, PantryStaple } from '@eat2goal/shared';
 import { fewerGrams, moreGrams } from '../src/lib/staples';
 import { useAuthStore } from '../src/stores/authStore';
+import { NO_ESTIMATE } from '../test-utils/estimateBody';
 import { changedBody, previewBody } from '../test-utils/changeBody';
 import { errorBody, jsonResponse, profileBody, testUser } from '../test-utils/helpers';
 import { PLAN_ID, planBody, targetsBody } from '../test-utils/planBody';
@@ -50,6 +51,8 @@ beforeEach(() => {
         return jsonResponse(200, profileBody({ weeklyBudgetInr: server.budget, householdSize: 1 }));
       case 'GET /pantry/staples':
         return jsonResponse(200, { items: staples() });
+      case 'GET /pantry/estimate':
+        return jsonResponse(200, NO_ESTIMATE);
       case 'GET /pantry':
         return jsonResponse(200, { items: server.pantry });
       case 'PUT /pantry':

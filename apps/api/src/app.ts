@@ -120,7 +120,7 @@ export function createApp(opts: AppOptions): Express {
     createProfileRouter({ jwtSecret, goalParser, now }),
   );
   app.use('/api/v1/plans', createPlansRouter({ jwtSecret, now }));
-  app.use('/api/v1/pantry', createPantryRouter({ jwtSecret }));
+  app.use('/api/v1/pantry', createPantryRouter({ jwtSecret, now }));
   app.use('/api/v1/foods', createFoodsRouter({ jwtSecret }));
   app.use('/api/v1/recipes', createRecipesRouter({ jwtSecret }));
   app.use(

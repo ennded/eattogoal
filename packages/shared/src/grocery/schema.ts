@@ -23,3 +23,6 @@ export const savePantryRequestSchema = z.strictObject({
       message: 'The pantry has a food twice',
     }),
 });
+
+/** PUT /pantry/confirm: the user checked the estimate. `asOf` is the time of the estimate, so its meals are counted once. */
+export const confirmPantryRequestSchema = savePantryRequestSchema.extend({ asOf: z.iso.datetime() });

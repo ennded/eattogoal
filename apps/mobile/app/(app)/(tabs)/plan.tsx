@@ -32,6 +32,7 @@ import { OrderAskSheet } from '../../../src/components/plan/OrderAskSheet';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../../src/components/plan/PlanSkeleton';
 import { RemakeSheet } from '../../../src/components/plan/RemakeSheet';
+import { UncheckedHomeCard, useHomeEstimate } from '../../../src/components/plan/UncheckedHomeCard';
 import { ReviewDayCard } from '../../../src/components/plan/ReviewDayCard';
 import { fetchGroceryList, fetchGroceryPreview, formatGrams, isLowestFound } from '../../../src/lib/groceryService';
 import { numbersChanged, otherWarnings, planAdvice } from '../../../src/lib/planAdvice';
@@ -98,6 +99,8 @@ export default function PlanScreen() {
     enabled: Boolean(plan),
   });
 
+  const estimate = useHomeEstimate(plan?.status === 'draft').data;
+
   const showPlan = (next: PlanResponse) =>
     queryClient.setQueryData<CurrentPlanResponse | null>(planKey, (now) => withPlan(now, next));
   // A draft that is out of date next to an approved plan: its new version waits there too.
@@ -161,7 +164,11 @@ export default function PlanScreen() {
       if (first) startBuild();
       else askRemake('home');
     };
-    return <FoodAtHome firstPlan={first} onDone={goOn} onSkip={goOn} onBack={() => setHomeOpen(false)} />;
+    const skip = (unchecked: boolean) => {
+      if (unchecked) setToast('Your saved amounts are kept. The grocery list may be wrong.');
+      goOn();
+    };
+    return <FoodAtHome firstPlan={first} onDone={goOn} onSkip={first ? skip : undefined} onBack={() => setHomeOpen(false)} />;
   }
 
   const actionProblem = build.error
@@ -288,6 +295,7 @@ export default function PlanScreen() {
             />
           </GroceryCompareCard>
         ) : null}
+        {isDraft && estimate?.unchecked ? <UncheckedHomeCard disabled={busy} onCheck={() => setHomeOpen(true)} /> : null}
         {lowWeight}
         {changed && !lowWeight ? (
           <InfoCard title="Your numbers changed" lines={['This plan was made with your old calories, protein or budget.']} testID="plan-changed">

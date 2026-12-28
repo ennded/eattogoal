@@ -6,6 +6,7 @@ import { useAuthStore } from '../src/stores/authStore';
 import { errorBody, jsonResponse, testUser } from '../test-utils/helpers';
 import { PLAN_ID, planBody, targetsBody } from '../test-utils/planBody';
 import { PlanFlow, planFlowRouter } from '../test-utils/PlanFlow';
+import { NO_ESTIMATE } from '../test-utils/estimateBody';
 import { changedBody, previewBody } from '../test-utils/changeBody';
 
 const mockReplace = jest.fn();
@@ -28,6 +29,7 @@ function setApi(answers: { current: Answer; build?: Answer; approve?: Answer; ta
     const call = `${init.method} ${url.replace('http://10.0.2.2:4000/api/v1', '')}`;
     if (call === 'GET /plans/current') return answers.current();
     if (call === 'GET /profile/targets') return (answers.targets ?? (() => jsonResponse(200, targetsBody)))();
+    if (call === 'GET /pantry/estimate') return jsonResponse(200, NO_ESTIMATE);
     if (call === 'GET /pantry/staples') return jsonResponse(200, { items: [] });
     if (call === `GET /plans/${PLAN_ID}/grocery-preview`) return jsonResponse(200, previewBody(PLAN_ID));
     if (call === `POST /plans/${PLAN_ID}/swap` && answers.swap) return answers.swap();

@@ -2,10 +2,12 @@ import {
   MAX_PANTRY_GRAMS,
   groceryListResponseSchema,
   groceryPreviewResponseSchema,
+  pantryEstimateResponseSchema,
   pantryResponseSchema,
   type GroceryLineResponse,
   type GroceryListResponse,
   type GroceryPreviewResponse,
+  type PantryEstimateResponse,
   type PantryResponse,
   type PlanResponse,
 } from '@eat2goal/shared';
@@ -56,6 +58,18 @@ let queue: Promise<unknown> = Promise.resolve();
 /** Sets how many raw grams of some foods are at home, in one save. Waits for any save that is still running. */
 export function setPantryAmounts(changes: { foodId: string; grams: number }[]): Promise<PantryResponse> {
   const run = queue.then(() => writeAmounts(changes));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+/** GET /pantry/estimate: what should be left at home now. */
+export function fetchEstimate(): Promise<PantryEstimateResponse> {
+  return apiRequest('/pantry/estimate', pantryEstimateResponseSchema);
+}
+
+/** Saves the amounts the user checked. The time of the estimate goes with them, so sending it twice counts nothing twice. */
+export function confirmPantry(asOf: string, items: { foodId: string; grams: number }[]): Promise<PantryResponse> {
+  const run = queue.then(() => apiRequest('/pantry/confirm', pantryResponseSchema, { method: 'PUT', body: { asOf, items } }));
   queue = run.catch(() => undefined);
   return run;
 }
@@ -190,6 +204,7 @@ export function compareTotals(old: GroceryListResponse, next: GroceryPreviewResp
   if (old.weekStart !== next.firstDay) {
     lines.push(`The old list starts on ${dateLabel(old.weekStart)}, the new one on ${dateLabel(next.firstDay)}, so they cover different days.`);
   }
+  if (old.mealsLeftOnly) lines.push('You checked your food at home, so the old list has only the meals still to come.');
   if (old.householdSize !== next.householdSize) {
     lines.push(`The old list is for ${people(old.householdSize)}, the new one for ${people(next.householdSize)}.`);
   }
@@ -201,7 +216,8 @@ export function compareTotals(old: GroceryListResponse, next: GroceryPreviewResp
 export const people = (n: number) => (n === 1 ? '1 person' : `${n} people`);
 
 /** "For 7 days, 2 people". After a new plan the list also has what is left of the day before it starts. */
-export function listForText(days: number, list: Pick<GroceryListResponse, 'householdSize' | 'restOfDay'>): string {
+export function listForText(days: number, list: Pick<GroceryListResponse, 'householdSize' | 'restOfDay' | 'mealsLeftOnly'>): string {
+  if (list.mealsLeftOnly) return `For the meals still to come, ${people(list.householdSize)}`;
   return `For ${days} days${list.restOfDay ? ` and the rest of ${dateLabel(list.restOfDay)}` : ''}, ${people(list.householdSize)}`;
 }
 
