@@ -9,10 +9,14 @@ export interface FoodWeight {
   names: string[];
   /** Grams in one cup, tbsp, tsp, piece, small, medium, large, clove... */
   grams: Record<string, number>;
-  /** Suggested grams that nobody has approved. Only used with `useSuggestions`. */
-  ask?: Record<string, number>;
-  /** The amount is always a question, for the reason given here. */
-  alwaysAsk?: string;
+  /** Accepted kitchen estimates, not from a source. Used when `grams` has no weight, and always reported. */
+  estimates?: Record<string, number>;
+  /** The weight is shared equally by these foods, for a paste or a mix. Missing: all of it is `food`. */
+  splitInto?: string[];
+  /** Decided: this is left out of the dish. */
+  leaveOut?: boolean;
+  /** We have no nutrition for this food yet, for the reason given here. Dishes with it wait. */
+  waiting?: string;
   /** Use this size, whatever size the recipe says. */
   alwaysSize?: string;
 }
@@ -21,6 +25,8 @@ export interface IngredientAmount {
   food: string;
   /** For the whole recipe. */
   grams: number;
+  /** The weight is a kitchen estimate, such as "1 inch = 6 g". */
+  estimate?: string;
 }
 
 export interface AmountProblem {
@@ -30,12 +36,14 @@ export interface AmountProblem {
   food?: string;
   unit?: string;
   reason: string;
-  /** Suggested grams for one unit. Not approved. */
-  suggestion?: number;
+  /** The food has no nutrition data yet. */
+  waiting?: boolean;
 }
 
 export type ParsedIngredient =
-  | { kind: 'amount'; amount: IngredientAmount }
+  /** More than one for a paste or a mix. */
+  | { kind: 'amount'; amounts: IngredientAmount[] }
+  | { kind: 'leftOut'; text: string }
   /** Not in the numbers. `food` is missing when the table does not know it. */
   | { kind: 'optional'; text: string; food?: string }
   | { kind: 'problem'; problem: AmountProblem };
@@ -92,7 +100,7 @@ function choose(options: Option[]): Option {
   return { name: chosen.name, amount: chosen.amount ?? options.slice(options.indexOf(chosen)).find((o) => o.amount)?.amount };
 }
 
-export function parseIngredient(text: string, weights: readonly FoodWeight[], useSuggestions = false): ParsedIngredient {
+export function parseIngredient(text: string, weights: readonly FoodWeight[]): ParsedIngredient {
   const lower = text.toLowerCase().trim();
   const inBrackets = /\((\d+(?:\.\d+)?) g\)/.exec(lower)?.[1];
   const plain = lower.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
@@ -110,16 +118,23 @@ export function parseIngredient(text: string, weights: readonly FoodWeight[], us
     const garnish = weight ?? weights.find((w) => w.names.includes(name.replace(/ to garnish$/, '')));
     return { kind: 'optional', text, ...(garnish ? { food: garnish.food } : {}) };
   }
-  const problem = (reason: string, unit?: string, suggestion?: number): ParsedIngredient => ({
+  const problem = (reason: string, unit?: string, waiting?: boolean): ParsedIngredient => ({
     kind: 'problem',
-    problem: { text, reason, ...(weight ? { food: weight.food } : {}), ...(unit ? { unit } : {}), ...(suggestion === undefined ? {} : { suggestion }) },
+    problem: { text, reason, ...(weight ? { food: weight.food } : {}), ...(unit ? { unit } : {}), ...(waiting ? { waiting } : {}) },
   });
   if (!weight) return problem('food is not in the weight table');
-  if (weight.alwaysAsk && !useSuggestions) return problem(weight.alwaysAsk);
-  if (inBrackets) return { kind: 'amount', amount: { food: weight.food, grams: Number(inBrackets) } };
+  if (weight.leaveOut) return { kind: 'leftOut', text };
+  if (weight.waiting) return problem(weight.waiting, undefined, true);
+  const foods = weight.splitInto ?? [weight.food];
+  const result = (total: number, estimate?: string): ParsedIngredient => ({
+    kind: 'amount',
+    amounts: foods.map((food) => ({ food, grams: total / foods.length, ...(estimate ? { estimate } : {}) })),
+  });
+  if (inBrackets) return result(Number(inBrackets));
   if (!chosen.amount) return problem('no amount');
 
   let grams = 0;
+  let estimate: string | undefined;
   for (const part of chosen.amount.split(' + ')) {
     const match = /^(\d+(?:\.\d+)?)(?:-(\d+(?:\.\d+)?))?(?: (.*))?$/.exec(part.trim());
     if (!match) return problem('amount is not clear');
@@ -127,12 +142,15 @@ export function parseIngredient(text: string, weights: readonly FoodWeight[], us
     let unit = UNIT_NAMES[written] ?? written;
     if (unit === 'piece' && size) unit = size;
     if (weight.alwaysSize && (unit === 'piece' || unit.split('-').every((u) => SIZES.includes(u)))) unit = weight.alwaysSize;
-    const suggestion = weight.ask && gramsPerUnit(weight.ask, unit);
-    const each = gramsPerUnit(weight.grams, unit) ?? (useSuggestions ? suggestion : undefined);
-    if (each === undefined) return problem(`no weight for "${unit}"`, unit, suggestion);
+    let each = gramsPerUnit(weight.grams, unit);
+    if (each === undefined && weight.estimates) {
+      each = gramsPerUnit(weight.estimates, unit);
+      if (each !== undefined) estimate = `1 ${unit} ${name} = ${Math.round(each * 10) / 10} g`;
+    }
+    if (each === undefined) return problem(`no weight for "${unit}"`, unit);
     grams += middle(Number(match[1]), match[2] === undefined ? undefined : Number(match[2])) * each;
   }
-  return { kind: 'amount', amount: { food: weight.food, grams } };
+  return result(grams, estimate);
 }
 
 /**

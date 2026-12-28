@@ -16,7 +16,18 @@ export const SEASONING_ALLERGENS = {
   chaat_masala: ['gluten'],
   /** Maharashtrian masala: has sesame, usually hing, sometimes mustard. */
   goda_masala: ['gluten', 'mustard', 'sesame'],
+  /** Bengali five spices: one of them is mustard. */
+  panch_phoron: ['mustard'],
+  /** Ready-made powder: usually has hing, sometimes mustard. */
+  bisi_bele_bath_powder: ['gluten', 'mustard'],
+  /** Indore masala for poha: usually has hing. */
+  jeeravan_masala: ['gluten'],
+  /** Ver: usually made with mustard oil. */
+  kashmiri_masala: ['mustard'],
 } as const satisfies Record<string, readonly Allergen[]>;
+
+/** Masala that usually has onion or garlic in it, so the dish is never Jain-safe. Kashmiri ver has garlic and shallots. */
+export const SEASONINGS_WITH_ONION_OR_GARLIC: readonly string[] = ['kashmiri_masala'] satisfies (keyof typeof SEASONING_ALLERGENS)[];
 
 export const seasoningIdSchema = z.enum(
   Object.keys(SEASONING_ALLERGENS) as [keyof typeof SEASONING_ALLERGENS, ...Array<keyof typeof SEASONING_ALLERGENS>],

@@ -94,7 +94,7 @@ function SeasoningsEditor({ value, onChange }: { value: RecipeSeasonings; onChan
         <div className="grid grid-cols-2 gap-2">
           {seasoningIdSchema.options.map((id) => {
             const saved = value.find((s) => s.id === id);
-            const name = id.replace('_', ' ');
+            const name = id.replaceAll('_', ' ');
             return (
               <label key={id} className="flex flex-col gap-1 text-sm text-ink-soft">
                 <span className="capitalize">

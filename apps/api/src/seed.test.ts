@@ -126,15 +126,15 @@ describe('importSampleData: the shipped sample data', () => {
   it('imports every food, portion measure, grocery item and recipe with nothing skipped', async () => {
     const summary = await importSampleData(sampleData());
     expect(summary.skipped).toEqual([]);
-    expect(summary.inserted).toEqual({ foods: 38, portionMeasures: 6, groceryItems: 38, recipes: 139 });
+    expect(summary.inserted).toEqual({ foods: 81, portionMeasures: 6, groceryItems: 81, recipes: 139 });
   });
 
   it('every grocery item is a mock price, and every food has one', async () => {
     await importSampleData(sampleData());
     const items = await GroceryItemModel.find();
-    expect(items).toHaveLength(38);
+    expect(items).toHaveLength(81);
     expect(items.every((item) => item.priceSource === 'mock')).toBe(true);
-    expect(await GroceryItemModel.countDocuments({ priceSource: 'mock' })).toBe(38);
+    expect(await GroceryItemModel.countDocuments({ priceSource: 'mock' })).toBe(81);
     const foods = await FoodModel.find();
     const priced = new Set(items.flatMap((item) => item.foodIds.map((id) => id.toString())));
     for (const food of foods) expect(priced.has(food._id.toString()), food.name).toBe(true);

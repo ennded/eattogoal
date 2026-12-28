@@ -1,6 +1,6 @@
 import { DIET_TYPE_RANK, type Allergen, type DietType, type FoodCategory } from '../schemas/enums.js';
 import type { Per100g } from '../schemas/food.js';
-import type { RecipeSeasonings } from '../schemas/seasonings.js';
+import { SEASONINGS_WITH_ONION_OR_GARLIC, type RecipeSeasonings } from '../schemas/seasonings.js';
 import { foodAllergens, seasoningAllergens } from './allergens.js';
 import { mixesCurdAndPulse } from './curdAndPulse.js';
 import { isJainExcludedFood } from './jainGuard.js';
@@ -58,7 +58,7 @@ export function computeRecipeNutrition(
   let fat = 0;
   let fibre = 0;
   let dietRank = DIET_TYPE_RANK.vegan;
-  let jainSafe = true;
+  let jainSafe = !recipe.seasonings?.some((s) => SEASONINGS_WITH_ONION_OR_GARLIC.includes(s.id));
   const allergens = new Set<Allergen>();
   if (recipe.seasonings !== undefined) {
     const hidden = seasoningAllergens(recipe.seasonings);

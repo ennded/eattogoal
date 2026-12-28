@@ -13,14 +13,16 @@ const WEIGHTS: FoodWeight[] = [
   { food: 'Butter', names: ['butter'], grams: { tbsp: 14 } },
   { food: 'Coconut', names: ['fresh coconut'], grams: { cup: 80 } },
   { food: 'Coconut Milk', names: ['coconut milk'], grams: { cup: 236.6 } },
-  { food: 'Ginger', names: ['ginger'], grams: { tsp: 2 }, ask: { inch: 6 } },
-  { food: 'Brinjal', names: ['brinjal', 'brinjals'], grams: { cup: 82 }, ask: { small: 60, large: 350 } },
-  { food: 'Chicken', names: ['chicken'], grams: {}, alwaysAsk: 'bone is not said' },
+  { food: 'Ginger', names: ['ginger'], grams: { tsp: 2 }, estimates: { inch: 6 } },
+  { food: 'Brinjal', names: ['brinjal', 'brinjals'], grams: { cup: 82 }, estimates: { small: 60, large: 350 } },
+  { food: 'Ginger', names: ['ginger-garlic paste'], grams: {}, estimates: { tbsp: 15 }, splitInto: ['Ginger', 'Garlic'] },
+  { food: 'Sev', names: ['sev'], grams: {}, leaveOut: true },
+  { food: 'Kulith', names: ['kulith flour'], grams: {}, estimates: { cup: 90 }, waiting: 'no nutrition data' },
 ];
-const grams = (text: string, suggestions = false) => {
-  const parsed = parseIngredient(text, WEIGHTS, suggestions);
+const grams = (text: string) => {
+  const parsed = parseIngredient(text, WEIGHTS);
   if (parsed.kind !== 'amount') throw new Error(`${text}: ${JSON.stringify(parsed)}`);
-  return { food: parsed.amount.food, grams: Math.round(parsed.amount.grams * 100) / 100 };
+  return { food: parsed.amounts[0]!.food, grams: Math.round(parsed.amounts[0]!.grams * 100) / 100 };
 };
 
 describe('parseIngredient', () => {
@@ -74,23 +76,29 @@ describe('parseIngredient', () => {
   });
 
   it('never guesses: an unknown weight, food or amount is a problem', () => {
-    expect(parseIngredient('ginger 1 inch', WEIGHTS)).toEqual({
-      kind: 'problem',
-      problem: { text: 'ginger 1 inch', food: 'Ginger', unit: 'inch', reason: 'no weight for "inch"', suggestion: 6 },
-    });
-    expect(parseIngredient('large brinjal 1', WEIGHTS)).toMatchObject({ problem: { unit: 'large', suggestion: 350 } });
-    expect(parseIngredient('curd 1 bunch', WEIGHTS)).toMatchObject({ kind: 'problem', problem: { reason: 'no weight for "bunch"' } });
+    expect(parseIngredient('curd 1 bunch', WEIGHTS)).toEqual({ kind: 'problem', problem: { text: 'curd 1 bunch', food: 'Curd', unit: 'bunch', reason: 'no weight for "bunch"' } });
+    expect(parseIngredient('ginger 1 bunch', WEIGHTS)).toMatchObject({ kind: 'problem', problem: { reason: 'no weight for "bunch"' } });
     expect(parseIngredient('curd 1 small-huge', WEIGHTS).kind).toBe('problem');
     expect(parseIngredient('mystery leaf 1 cup', WEIGHTS)).toMatchObject({ kind: 'problem', problem: { reason: 'food is not in the weight table' } });
     expect(parseIngredient('curd', WEIGHTS)).toMatchObject({ problem: { reason: 'no amount' } });
     expect(parseIngredient('curd 1 cup + some', WEIGHTS)).toMatchObject({ problem: { reason: 'amount is not clear' } });
-    expect(parseIngredient('chicken 500 g', WEIGHTS)).toMatchObject({ problem: { reason: 'bone is not said' } });
     expect(parseIngredient('onion 100 ml', [{ food: 'Onion', names: ['onion'], grams: {} }]).kind).toBe('problem');
   });
 
-  it('uses a suggestion only when asked to', () => {
-    expect(grams('ginger 2 inch', true)).toEqual({ food: 'Ginger', grams: 12 });
-    expect(grams('chicken 500 g', true)).toEqual({ food: 'Chicken', grams: 500 });
+  it('says when the weight is a kitchen estimate', () => {
+    expect(parseIngredient('ginger 2 inch', WEIGHTS)).toEqual({ kind: 'amount', amounts: [{ food: 'Ginger', grams: 12, estimate: '1 inch ginger = 6 g' }] });
+    expect(parseIngredient('large brinjal 1', WEIGHTS)).toMatchObject({ amounts: [{ grams: 350, estimate: '1 large brinjal = 350 g' }] });
+    expect(parseIngredient('ginger 2 tsp', WEIGHTS)).toEqual({ kind: 'amount', amounts: [{ food: 'Ginger', grams: 4 }] });
+  });
+
+  it('shares the weight of a paste between its foods', () => {
+    const estimate = '1 tbsp ginger-garlic paste = 15 g';
+    expect(parseIngredient('ginger-garlic paste 2 tbsp', WEIGHTS)).toEqual({ kind: 'amount', amounts: [{ food: 'Ginger', grams: 15, estimate }, { food: 'Garlic', grams: 15, estimate }] });
+  });
+
+  it('knows what is left out, and which food has no data yet', () => {
+    expect(parseIngredient('sev 1 cup', WEIGHTS)).toEqual({ kind: 'leftOut', text: 'sev 1 cup' });
+    expect(parseIngredient('kulith flour 1 cup', WEIGHTS)).toEqual({ kind: 'problem', problem: { text: 'kulith flour 1 cup', food: 'Kulith', reason: 'no nutrition data', waiting: true } });
   });
 });
 

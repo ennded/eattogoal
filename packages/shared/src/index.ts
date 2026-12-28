@@ -73,7 +73,7 @@ export type {
   RecipeStatus,
 } from './schemas/enums.js';
 
-export { SEASONING_ALLERGENS, seasoningIdSchema, recipeSeasoningSchema, recipeSeasoningsSchema } from './schemas/seasonings.js';
+export { SEASONING_ALLERGENS, SEASONINGS_WITH_ONION_OR_GARLIC, seasoningIdSchema, recipeSeasoningSchema, recipeSeasoningsSchema } from './schemas/seasonings.js';
 export type { SeasoningId, RecipeSeasoning, RecipeSeasonings } from './schemas/seasonings.js';
 
 export { per100gSchema, foodInputSchema, foodUpdateSchema, foodSchema, shownFoodName } from './schemas/food.js';

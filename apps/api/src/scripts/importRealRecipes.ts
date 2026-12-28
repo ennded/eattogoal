@@ -2,20 +2,23 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { parseIngredient, parseServings, type AmountProblem, type FoodWeight } from '@eat2goal/shared';
+import { jainExclusionFor, parseIngredient, parseServings, type AmountProblem, type FoodNutritionSource, type FoodWeight } from '@eat2goal/shared';
 import { readDataFile } from './checkRecipes.js';
+import { dishSafety, fileAllergens, type DishSafety } from './realRecipeSafety.js';
 
 /**
  * Preview of the home recipes in data/real-recipes.json (only the ones marked "Ready to use"): which are ready, which
- * need an answer, which foods we do not have, and which we may have already. It reads files only: no database, no
+ * wait for data or an answer, which foods we do not have, and which we may have already. It reads files only: no database, no
  * internet, and it saves nothing.
  *
  *   npm run import-real-recipes --workspace=@eat2goal/api
- *   npm run import-real-recipes --workspace=@eat2goal/api -- --grams   also the grams per person of each ready dish
+ *   npm run import-real-recipes --workspace=@eat2goal/api -- --grams   also the grams per person, allergens and Jain
  */
 const USE_TAG = 'Ready to use';
 /** A starting amount. The planner may change the portion. */
 export const PIECES_PER_PERSON = { bhakri: 2, roti: 2, ball: 1, pesarattu: 3 };
+/** Decided by the owner: too many unclear or hard-to-buy items. */
+export const LEFT_OUT = ['Avial', 'Labra', 'Machha Mahura', 'Sarson ka Saag', 'Poita Bhat with Aloo Pitika'];
 
 export const realRecipeSchema = z.object({
   localName: z.string().min(1),
@@ -25,6 +28,8 @@ export const realRecipeSchema = z.object({
   sourceServings: z.string(),
   mainIngredients: z.array(z.string()),
   spices: z.array(z.string()),
+  diet: z.enum(['veg', 'egg', 'non-veg']),
+  allergyWords: z.array(z.string()),
   useTag: z.string(),
   sourceName: z.string().min(1),
   sourceUrl: z.url(),
@@ -40,12 +45,14 @@ export interface ConvertedDish {
   /** Not in the numbers. Counted for allergens and Jain later. */
   optional: { text: string; food?: string }[];
   problems: AmountProblem[];
+  /** Weights that are kitchen estimates. */
+  estimates: string[];
   /** Portions that look too big or too small. Nothing is changed. */
   odd: string[];
 }
 
-/** Ginger and garlic are sometimes listed with the spices, but they decide if a dish is Jain-safe. */
-const isRootSpice = (text: string) => /ginger|garlic/i.test(text) && !/dry ginger/i.test(text);
+/** Ginger, garlic or onion is sometimes listed with the spices, but it decides if a dish is Jain-safe. */
+const isRootSpice = (text: string) => jainExclusionFor(text) !== null;
 
 const FATS = /\b(oil|ghee|butter|cream)\b/i;
 const GRAINS_AND_PULSES = /rice|poha|flour|dal\b|moong|masoor|urad|chana|chickpeas|rajma|chawli|bajra$|peas$|soya/i;
@@ -69,20 +76,26 @@ function oddPortions(ingredients: ConvertedDish['ingredients']): string[] {
   return odd;
 }
 
-export function convertDish(recipe: RealRecipe, weights: readonly FoodWeight[], useSuggestions = false): ConvertedDish {
+export function convertDish(recipe: RealRecipe, weights: readonly FoodWeight[]): ConvertedDish {
   const people = parseServings(recipe.sourceServings, PIECES_PER_PERSON);
   const grams = new Map<string, number>();
   const optional: ConvertedDish['optional'] = [];
   const problems: AmountProblem[] = [];
+  const estimates = new Set<string>();
   if (people === null) problems.push({ text: `serves ${recipe.sourceServings}`, reason: 'number of people is not clear' });
   for (const text of [...recipe.mainIngredients, ...recipe.spices.filter(isRootSpice)]) {
-    const parsed = parseIngredient(text, weights, useSuggestions);
+    const parsed = parseIngredient(text, weights);
     if (parsed.kind === 'optional') optional.push(parsed);
     else if (parsed.kind === 'problem') problems.push(parsed.problem);
-    else grams.set(parsed.amount.food, (grams.get(parsed.amount.food) ?? 0) + parsed.amount.grams);
+    else if (parsed.kind === 'amount') {
+      for (const { food, grams: more, estimate } of parsed.amounts) {
+        grams.set(food, (grams.get(food) ?? 0) + more);
+        if (estimate) estimates.add(estimate);
+      }
+    }
   }
   const ingredients = people === null ? [] : [...grams].map(([food, total]) => ({ food, rawGrams: Math.round((total / people) * 10) / 10 }));
-  return { recipe, people, ingredients, optional, problems, odd: problems.length === 0 ? oddPortions(ingredients) : [] };
+  return { recipe, people, ingredients, optional, problems, estimates: [...estimates], odd: problems.length === 0 ? oddPortions(ingredients) : [] };
 }
 
 /** Words that say what is served with a dish, or nothing about it. */
@@ -111,13 +124,15 @@ export function findDuplicates(name: string, ourNames: readonly string[]): strin
 export interface Preview {
   ready: ConvertedDish[];
   needInput: ConvertedDish[];
+  /** A food in the dish has no nutrition data yet. */
+  waiting: ConvertedDish[];
   /** Foods we do not have, with the dishes that use them. */
   missingFoods: { food: string; dishes: string[]; fdcId?: number }[];
   duplicates: { dish: string; ours: string[] }[];
 }
 
 export function preview(recipes: RealRecipe[], weights: readonly (FoodWeight & { fdcId?: number })[], ourFoods: readonly string[], ourDishes: readonly string[]): Preview {
-  const dishes = recipes.filter((r) => r.useTag === USE_TAG).map((r) => convertDish(r, weights));
+  const dishes = recipes.filter((r) => r.useTag === USE_TAG && !LEFT_OUT.includes(r.localName)).map((r) => convertDish(r, weights));
   const missing = new Map<string, string[]>();
   for (const { recipe, ingredients, problems } of dishes) {
     for (const food of new Set([...ingredients.map((i) => i.food), ...problems.flatMap((p) => p.food ?? [])])) {
@@ -126,7 +141,8 @@ export function preview(recipes: RealRecipe[], weights: readonly (FoodWeight & {
   }
   return {
     ready: dishes.filter((d) => d.problems.length === 0),
-    needInput: dishes.filter((d) => d.problems.length > 0),
+    needInput: dishes.filter((d) => d.problems.some((p) => !p.waiting)),
+    waiting: dishes.filter((d) => d.problems.length > 0 && d.problems.every((p) => p.waiting)),
     missingFoods: [...missing]
       .map(([food, names]) => {
         const fdcId = weights.find((w) => w.food === food && w.fdcId)?.fdcId;
@@ -140,26 +156,39 @@ export function preview(recipes: RealRecipe[], weights: readonly (FoodWeight & {
   };
 }
 
-const problemText = (p: AmountProblem) => `"${p.text}" (${p.reason}${p.suggestion === undefined ? '' : `, suggestion ${Math.round(p.suggestion * 10) / 10} g each`})`;
+const problemText = (p: AmountProblem) => `"${p.text}" (${p.reason})`;
 
 async function main(): Promise<void> {
   const file = new URL('../../../../data/real-recipes.json', import.meta.url);
   const recipes = realRecipeSchema.array().parse(JSON.parse(await readFile(file, 'utf-8')));
   const { weights } = await readDataFile<{ weights: (FoodWeight & { fdcId?: number })[] }>('usdaWeights');
-  const foods = await readDataFile<{ name: string }[]>('foods');
+  const foods = await readDataFile<FoodNutritionSource[]>('foods');
   const ours = await readDataFile<{ name: string; hidden?: boolean }[]>('recipes');
   const result = preview(recipes, weights, foods.map((f) => f.name), ours.map((r) => r.name));
   const hidden = new Set(ours.filter((r) => r.hidden).map((r) => r.name));
   const list = (title: string, lines: string[]) => console.log(`\n${title}: ${lines.length}\n${lines.map((l) => `  ${l}`).join('\n')}`);
   const grams = process.argv.includes('--grams');
+  const foodsByName = Object.fromEntries(foods.map((f) => [f.name, f]));
+  const safety = new Map<ConvertedDish, DishSafety>(result.ready.map((d) => [d, dishSafety(d, foodsByName)]));
+  const safetyText = (s: DishSafety) => `${s.dietType}, allergens: ${s.allergens.join(', ') || 'none'}, ${s.notJain.length === 0 ? 'Jain-safe' : `not Jain (${s.notJain.join(', ')})`}`;
 
-  list('Ready', result.ready.map((d) => `${d.recipe.localName}${d.odd.length > 0 ? ` [odd portion: ${d.odd.join(', ')}]` : ''}${grams ? `: ${d.ingredients.map((i) => `${i.food} ${i.rawGrams}`).join(', ')}` : ''}`));
+  list('Ready', result.ready.map((d) => `${d.recipe.localName}${d.odd.length > 0 ? ` [odd portion: ${d.odd.join(', ')}]` : ''}${grams ? `: ${d.ingredients.map((i) => `${i.food} ${i.rawGrams}`).join(', ')} | ${safetyText(safety.get(d)!)}` : ''}`));
+  list('Waiting for data', result.waiting.map((d) => `${d.recipe.localName}: ${d.problems.map(problemText).join('; ')}`));
   list('Needs my input', result.needInput.map((d) => `${d.recipe.localName}: ${d.problems.map(problemText).join('; ')}`));
   list('Missing foods', result.missingFoods.map((f) => `${f.food}: ${f.dishes.length} ${f.dishes.length === 1 ? 'dish' : 'dishes'}, ${f.fdcId ? `USDA ${f.fdcId}` : 'no USDA match'}`));
   list('Duplicates', result.duplicates.map((d) => `${d.dish} = ${d.ours.map((name) => `${name}${hidden.has(name) ? ' [already hidden]' : ''}`).join('; ')}`));
-  const withSuggestions = result.needInput.map((d) => convertDish(d.recipe, weights, true));
-  list('Still open if every suggestion is accepted', withSuggestions.filter((d) => d.problems.length > 0).map((d) => `${d.recipe.localName}: ${d.problems.map(problemText).join('; ')}`));
-  list('Odd portions if every suggestion is accepted', withSuggestions.filter((d) => d.odd.length > 0).map((d) => `${d.recipe.localName}: ${d.odd.join(', ')}`));
+  list('Estimated weights for a dietitian to check', [...new Set(result.ready.flatMap((d) => d.estimates))].sort());
+  list(
+    'Allergens that differ from the file (ours are used)',
+    [...safety].flatMap(([dish, { allergens }]) => {
+      const file = fileAllergens(dish.recipe.allergyWords);
+      const more = allergens.filter((a) => !file.includes(a));
+      const less = file.filter((a) => !allergens.includes(a));
+      return more.length + less.length === 0 ? [] : [`${dish.recipe.localName}:${more.map((a) => ` +${a}`).join('')}${less.map((a) => ` -${a}`).join('')}`];
+    }),
+  );
+  const DIET = { veg: ['vegan', 'veg'], egg: ['egg'], 'non-veg': ['nonveg'] };
+  list('Diet that differs from the file', [...safety].filter(([d, s]) => !DIET[d.recipe.diet].includes(s.dietType)).map(([d, s]) => `${d.recipe.localName}: ${s.dietType}, the file says ${d.recipe.diet}`));
   console.log('\nNothing was saved.');
 }
 

@@ -2,7 +2,7 @@
  * Jain safety guard. A food whose NAME matches this list can never be Jain-safe,
  * even if somebody set its `jainSafe` flag to true by mistake.
  *
- * The list: onion, garlic, potato, sweet potato, carrot, beetroot, radish, ginger,
+ * The list: onion (also shallots, spring onions, leeks and chives), garlic, potato, sweet potato, carrot, beetroot, radish, ginger,
  * turmeric root, yam, arbi, mushroom, honey. Each entry also has common Indian names.
  */
 interface JainRule {
@@ -14,15 +14,15 @@ interface JainRule {
 }
 
 export const JAIN_EXCLUDED_FOODS: readonly JainRule[] = [
-  { label: 'onion', match: /\bonions?\b|\bpyaaz\b|\bpyaz\b|\bkanda\b/, except: /onion seeds?|kalonji|nigella/ },
-  { label: 'garlic', match: /\bgarlic\b|\blehsun\b|\blasun\b/ },
+  { label: 'onion', match: /\bonions?\b|\bpyaaz\b|\bpyaz\b|\bkanda\b|\bshallots?\b|\bscallions?\b|\bleeks?\b|\bchives?\b/, except: /onion seeds?|kalonji|nigella/ },
+  { label: 'garlic', match: /\bgarlic\b|\blehsun\b|\blahsun\b|\blasun\b/ },
   { label: 'potato', match: /\bpotato(es)?\b|\baloo\b|\balu\b/ },
   { label: 'sweet potato', match: /sweet potato(es)?|\bshakarkand(i)?\b/ },
   { label: 'carrot', match: /\bcarrots?\b|\bgajar\b/ },
   { label: 'beetroot', match: /\bbeetroots?\b|\bbeets?\b|\bchukandar\b/ },
   { label: 'radish', match: /\bradish(es)?\b|\bmooli\b|\bdaikon\b/ },
   // Fresh ginger is out. Dry ginger (sonth) is allowed in Jain food.
-  { label: 'ginger', match: /\bginger\b|\badrak\b/, except: /\bdry\b|\bdried\b|\bsonth\b|\bsaunth\b/ },
+  { label: 'ginger', match: /\bginger\b|\badrak\b|\baadrak\b/, except: /\bdry\b|\bdried\b|\bsonth\b|\bsaunth\b/ },
   // Fresh turmeric root only. Plain turmeric (haldi powder) is a normal Jain spice.
   { label: 'turmeric root', match: /fresh turmeric|raw turmeric|turmeric root|\bkachi haldi\b|\bamba haldi\b/ },
   { label: 'yam', match: /\byam\b|\bsuran\b|\bjimikand\b|elephant foot/ },

@@ -6,13 +6,14 @@ import { convertDish, findDuplicates, preview, type RealRecipe } from './importR
 // Mock dishes and weights.
 const dish = (over: Partial<RealRecipe>): RealRecipe => ({
   localName: 'Test Dal', englishName: 'Test', state: 'Punjab', region: 'North', sourceServings: '4', mainIngredients: ['toor dal 200 g'],
-  spices: [], useTag: 'Ready to use', sourceName: 'Mock kitchen', sourceUrl: 'https://example.com/dal', ...over,
+  spices: [], useTag: 'Ready to use', diet: 'veg', allergyWords: [], sourceName: 'Mock kitchen', sourceUrl: 'https://example.com/dal', ...over,
 });
 const WEIGHTS: (FoodWeight & { fdcId?: number })[] = [
   { food: 'Toor Dal', names: ['toor dal'], grams: { cup: 200 }, fdcId: 1 },
   { food: 'Sunflower Oil', names: ['oil'], grams: { tbsp: 14 } },
   { food: 'Garlic', names: ['garlic'], grams: { clove: 3 }, fdcId: 2 },
-  { food: 'Ginger', names: ['ginger'], grams: { tsp: 2 }, ask: { inch: 6 } },
+  { food: 'Ginger', names: ['ginger'], grams: { tsp: 2 }, estimates: { inch: 6 } },
+  { food: 'Methi', names: ['methi'], grams: {}, waiting: 'no data' },
   { food: 'Curd', names: ['curd'], grams: { cup: 240 } },
 ];
 
@@ -31,7 +32,9 @@ describe('convertDish', () => {
   it('also reads ginger and garlic from the spices, but not dry ginger', () => {
     const result = convertDish(dish({ spices: ['garlic 4 cloves', 'ginger 1 inch', 'dry ginger powder 1 tsp', 'turmeric 1 tsp'] }), WEIGHTS);
     expect(result.ingredients).toContainEqual({ food: 'Garlic', rawGrams: 3 });
-    expect(result.problems.map((p) => p.text)).toEqual(['ginger 1 inch']);
+    expect(result.ingredients).toContainEqual({ food: 'Ginger', rawGrams: 1.5 });
+    expect(result.estimates).toEqual(['1 inch ginger = 6 g']);
+    expect(result.ingredients).toHaveLength(3);
   });
 
   it('asks when the number of people is not clear', () => {
@@ -67,14 +70,17 @@ describe('preview', () => {
     const result = preview(
       [
         dish({ localName: 'Garlic Dal', mainIngredients: ['toor dal 200 g', 'garlic 4 cloves'] }),
-        dish({ localName: 'Ginger Dal', mainIngredients: ['toor dal 200 g', 'ginger 1 inch'] }),
+        dish({ localName: 'Ginger Dal', mainIngredients: ['toor dal 200 g', 'ginger 1 bunch'] }),
+        dish({ localName: 'Methi Dal', mainIngredients: ['toor dal 200 g', 'methi 1 bunch'] }),
+        dish({ localName: 'Avial' }),
         dish({ localName: 'Other', useTag: 'Not for daily plans' }),
       ],
       WEIGHTS, ['Toor Dal'], ['Garlic Dal with Roti'],
     );
     expect(result.ready.map((d) => d.recipe.localName)).toEqual(['Garlic Dal']);
     expect(result.needInput.map((d) => d.recipe.localName)).toEqual(['Ginger Dal']);
-    expect(result.missingFoods).toEqual([{ food: 'Garlic', dishes: ['Garlic Dal'], fdcId: 2 }, { food: 'Ginger', dishes: ['Ginger Dal'] }]);
+    expect(result.waiting.map((d) => d.recipe.localName)).toEqual(['Methi Dal']);
+    expect(result.missingFoods).toEqual([{ food: 'Garlic', dishes: ['Garlic Dal'], fdcId: 2 }, { food: 'Ginger', dishes: ['Ginger Dal'] }, { food: 'Methi', dishes: ['Methi Dal'] }]);
     expect(result.duplicates).toEqual([{ dish: 'Garlic Dal', ours: ['Garlic Dal with Roti'] }]);
   });
 });
