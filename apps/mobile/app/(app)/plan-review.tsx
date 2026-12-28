@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,13 +10,16 @@ import { Button } from '../../src/components/Button';
 import { CenterMessage } from '../../src/components/CenterMessage';
 import { Screen } from '../../src/components/Screen';
 import { Toast } from '../../src/components/Toast';
+import { BudgetSheet } from '../../src/components/plan/BudgetSheet';
 import { DishSheet } from '../../src/components/plan/DishSheet';
+import { FoodAtHome } from '../../src/components/plan/FoodAtHome';
 import { PlanNotice } from '../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../src/components/plan/PlanSkeleton';
+import { RemakeSheet } from '../../src/components/plan/RemakeSheet';
 import { ReviewDayCard } from '../../src/components/plan/ReviewDayCard';
 import { formatRs } from '../../src/lib/budgetRules';
 import { formatNumber } from '../../src/lib/format';
-import { fetchGroceryPreview, unpricedText } from '../../src/lib/groceryService';
+import { fetchGroceryPreview, isLowestFound, overBudgetInr, unpricedText } from '../../src/lib/groceryService';
 import { dateLabel, indiaToday, weekLabel } from '../../src/lib/planDates';
 import { approvePlan, buildPlan, describePlanError, fetchCurrentPlan, redirectForPlanError, shouldRetry, shownPlan, withPlan } from '../../src/lib/planService';
 import { fetchProfile } from '../../src/lib/profileService';
@@ -33,14 +36,18 @@ interface CostsProps {
   grocery: GroceryPreviewResponse | undefined;
   failed: boolean;
   budget: number | null | undefined;
+  disabled: boolean;
+  onRaise: () => void;
+  onHome: () => void;
 }
 
 /** The week in numbers: daily average, plan cost, and the grocery total against the budget. */
-function WeekSummary({ plan, grocery, failed, budget }: CostsProps) {
+function WeekSummary({ plan, grocery, failed, budget, disabled, onRaise, onHome }: CostsProps) {
   const { averages, estimatedGroceryCostInr } = plan.summary;
   const missed = plan.days.filter((day) => (day.misses?.length ?? 0) > 0 || !day.checkPassed).length;
   const total = grocery ? Math.round(grocery.totalCostInr) : null;
   const over = total !== null && budget != null && budget > 0 ? total - budget : null;
+  const lowest = grocery !== undefined && budget != null && isLowestFound(plan, grocery.totalCostInr, budget);
   const unpriced = grocery ? unpricedText(grocery.unpricedCount) : null;
   return (
     <View style={styles.card} testID="review-summary">
@@ -59,9 +66,18 @@ function WeekSummary({ plan, grocery, failed, budget }: CostsProps) {
           {total !== null && budget != null && budget > 0 ? <Text style={styles.of}>{` of ${formatRs(budget)}`}</Text> : null}
         </Text>
       </View>
-      {over !== null ? (
-        <Text style={[styles.verdict, { color: over > 0 ? colors.accentText : colors.proteinText }]} testID="review-budget">
-          {over > 0 ? `About ${formatRs(over)} over your weekly budget. Shops sell full packs.` : 'Within your weekly budget'}
+      {over !== null && over > 0 ? (
+        <View style={styles.overBox}>
+          <Text style={styles.overText} testID="review-budget">
+            {`About ${formatRs(over)} over your weekly budget. Shops sell full packs.`}
+          </Text>
+          {lowest ? <Text style={text.small} testID="review-no-fit">{`No plan fits your budget yet. Lowest total we found: ${formatRs(total!)}.`}</Text> : null}
+          <Button title="Raise budget" variant="secondary" onPress={onRaise} disabled={disabled} testID="review-raise" />
+          <Button title="Mark food at home" variant="secondary" onPress={onHome} disabled={disabled} testID="review-home" />
+        </View>
+      ) : over !== null ? (
+        <Text style={[styles.verdict, { color: colors.proteinText }]} testID="review-budget">
+          Within your weekly budget
         </Text>
       ) : null}
       {grocery?.restOfDay ? <Text style={text.small}>{`With what you still need on ${dateLabel(grocery.restOfDay)}.`}</Text> : null}
@@ -114,6 +130,9 @@ export default function PlanReviewScreen() {
     },
   });
   const busy = changes.pending || approve.isPending || build.isPending;
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [homeOpen, setHomeOpen] = useState(false);
+  const [remake, setRemake] = useState<null | 'new' | 'home'>(null);
 
   const redirect =
     redirectForPlanError(current.isFetching ? null : current.error, 'load') ??
@@ -157,6 +176,12 @@ export default function PlanReviewScreen() {
     );
   }
 
+  if (homeOpen) {
+    const close = () => setHomeOpen(false);
+    return <FoodAtHome onDone={() => { close(); setRemake('home'); }} onBack={close} />;
+  }
+
+  const over = overBudgetInr(grocery.data?.totalCostInr ?? 0, profile.data?.weeklyBudgetInr);
   const problem = build.error ? describePlanError(build.error, 'build') : approve.error ? describePlanError(approve.error, 'approve') : changes.notice;
   const reload = async () => {
     await Promise.all([current.refetch(), grocery.refetch()]);
@@ -173,6 +198,11 @@ export default function PlanReviewScreen() {
   // One main button: what fixes the problem, else Approve.
   let footer = (
     <>
+      {over > 0 ? (
+        <Text style={[styles.verdict, styles.center, { color: colors.accentText }]} testID="approve-over">
+          {`Groceries are about ${formatRs(over)} over your budget. You can still approve.`}
+        </Text>
+      ) : null}
       <Text style={styles.footnote} testID="swap-footnote">
         After you approve, you can change meals from tomorrow on.
       </Text>
@@ -189,7 +219,7 @@ export default function PlanReviewScreen() {
       <Screen header={header} footer={footer} gap={12} paddingTop={spacing.xs}>
         <Text style={text.small}>{`${weekLabel(plan.days)}. Tap a dish for more options, or the arrows to swap it.`}</Text>
         {problem ? <PlanNotice problem={problem} /> : null}
-        <WeekSummary plan={plan} grocery={grocery.data} failed={grocery.isError} budget={profile.data?.weeklyBudgetInr} />
+        <WeekSummary plan={plan} grocery={grocery.data} failed={grocery.isError} budget={profile.data?.weeklyBudgetInr} disabled={busy} onRaise={() => setBudgetOpen(true)} onHome={() => setHomeOpen(true)} />
         {plan.days.map((day) => {
           const locked = waiting && day.date <= today;
           return (
@@ -210,6 +240,31 @@ export default function PlanReviewScreen() {
         <Text style={styles.footnote}>General wellness guidance, not medical advice.</Text>
       </Screen>
       {changes.toast ? <Toast {...changes.toast} bottom={TOAST_ABOVE_FOOTER} /> : null}
+      {budgetOpen && profile.data?.weeklyBudgetInr != null && profile.data.householdSize != null ? (
+        <BudgetSheet
+          budgetInr={profile.data.weeklyBudgetInr}
+          householdSize={profile.data.householdSize}
+          treatMealsPerWeek={profile.data.treatMealsPerWeek ?? 0}
+          onSaved={(saved) => {
+            queryClient.setQueryData(['profile', userId], saved);
+            setBudgetOpen(false);
+            setRemake('new');
+          }}
+          onClose={() => setBudgetOpen(false)}
+        />
+      ) : null}
+      {remake && current.data ? (
+        <RemakeSheet
+          current={current.data}
+          forHome={remake === 'home'}
+          onDone={() => {
+            approve.reset();
+            changes.clear();
+            setRemake(null);
+          }}
+          onClose={() => setRemake(null)}
+        />
+      ) : null}
       {changes.sheet ? <DishSheet plan={changes.sheet.plan} userId={userId} state={changes.sheet} /> : null}
     </View>
   );
@@ -223,5 +278,8 @@ const styles = StyleSheet.create({
   value: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.ink },
   of: { fontFamily: fontFamily.medium, fontSize: fontSize.small, color: colors.inkSoft },
   verdict: { fontFamily: fontFamily.bold, fontSize: fontSize.small },
+  overBox: { gap: spacing.xs, backgroundColor: colors.accentTint, borderRadius: radius.input, padding: spacing.sm },
+  overText: { fontFamily: fontFamily.extrabold, fontSize: fontSize.body, color: colors.accentText },
+  center: { textAlign: 'center' },
   footnote: { fontFamily: fontFamily.medium, fontSize: fontSize.caption, color: colors.inkSoft, textAlign: 'center' },
 });

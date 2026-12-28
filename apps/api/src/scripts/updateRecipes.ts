@@ -32,6 +32,7 @@ import { readDataFile, type FileRecipe } from './checkRecipes.js';
  * - grocery items: adds new ones (mock prices).
  * - recipes: renames (the id, the status and the grams stay), records the masala where nothing is recorded, computes
  *   the numbers, allergens and Jain flag again, and adds new dishes as DRAFT for a person to approve.
+ * - hidden dishes: marked as hidden, unless an admin already chose for that dish. Saved plans keep them.
  * It never deletes anything.
  *
  *   npm run update-recipes --workspace=@eat2goal/api              shows what would change, writes nothing
@@ -113,6 +114,10 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
       if (plainSeasonings(saved.seasonings) === null && fileSeasonings !== null) {
         changes.push(`masala recorded: ${fileSeasonings.map((s) => (s.sure ? s.id : `${s.id} (not sure)`)).join(', ') || 'none'}`);
         saved.seasonings = fileSeasonings;
+      }
+      if (row.hidden && saved.hidden === undefined) {
+        changes.push('hidden: not planned or suggested any more');
+        saved.hidden = true;
       }
       const before = saved.computed;
       const next = await computeRecipeComputedFields(

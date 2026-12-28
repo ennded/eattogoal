@@ -63,6 +63,8 @@ export const recipeInputSchema = z.object({
   cookMinutes: cookMinutesSchema.nullable().default(null),
   /** Masala and tempering that can hide an allergen. null: not recorded yet (see recipeSeasoningsSchema). */
   seasonings: recipeSeasoningsSchema.default(null),
+  /** Not planned or suggested any more. Plans that already have the dish still open it. */
+  hidden: z.boolean().optional(),
 });
 export type RecipeInput = z.infer<typeof recipeInputSchema>;
 

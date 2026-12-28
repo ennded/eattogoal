@@ -24,6 +24,8 @@ export interface RecipeDocument {
   cookMinutes: number | null;
   /** Masala and tempering that can hide an allergen. null or missing: not recorded, so it counts as having all of them. */
   seasonings?: RecipeSeasonings;
+  /** Not planned or suggested any more. Plans that already have the dish still open it. Missing: not hidden. */
+  hidden?: boolean;
   computed: {
     nutrition: {
       kcal: number;
@@ -62,6 +64,7 @@ const recipeSchema = new Schema<RecipeDocument>(
     cookMinutes: { type: Number, default: null },
     // Not a plain array: null (not recorded) and [] (none) mean different things.
     seasonings: { type: [{ _id: false, id: { type: String, required: true }, sure: { type: Boolean, required: true } }], default: null },
+    hidden: { type: Boolean },
     computed: {
       nutrition: {
         kcal: { type: Number, required: true, default: 0 },

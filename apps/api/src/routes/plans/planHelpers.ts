@@ -4,8 +4,10 @@ import {
   WEEK_DAYS,
   findOutdatedMeals,
   isNumberWarning,
+  mealNeeds,
   shownFoodName,
   summarizeWeek,
+  type FoodGrams,
   type GroceryListResponse,
   type GroceryPreviewResponse,
   type MealRef,
@@ -114,7 +116,7 @@ export async function loadKeptDays(plan: Pick<MealPlanDocument, 'userId' | 'week
 }
 
 /** Puts the kept days in a plan that started before it was approved. Changes `plan` in memory only. */
-export function applyKeptDays(plan: PlanDoc, kept: KeptDays, profile: { householdSize: number; weeklyBudgetInr: number }): void {
+export function applyKeptDays(plan: PlanDoc, kept: KeptDays, profile: { householdSize: number; weeklyBudgetInr: number; budgetByList?: boolean }): void {
   const now = toWeekDays(plan);
   if (!now.some((day) => kept.has(day.date))) return;
   const days = now.map((day) => kept.get(day.date)?.day ?? day);
@@ -152,8 +154,20 @@ async function restOfToday(userId: string, today: WeekDay, moment: Date, context
   return { day: { ...today, meals }, sources };
 }
 
+/**
+ * What is still needed for today's meals of the plan that a new one takes over from. It is on the new list too (see
+ * `groceryOnApproval`), so it counts when a new week is fitted to the budget.
+ */
+export async function restOfTodayNeeds(plan: Pick<MealPlanDocument, 'userId' | 'weekStart' | 'replaces'>, moment: Date, context: PlanContext): Promise<FoodGrams[]> {
+  const today = indiaToday(moment);
+  const keptToday = plan.replaces && (await loadKeptDays(plan, today)).get(dayText(today))?.day;
+  if (!keptToday) return [];
+  const { day, sources } = await restOfToday(plan.userId.toString(), keptToday, moment, context);
+  return mealNeeds(day.meals, { recipes: sources.recipes, sides: context.sides ?? [] }, context.profile.householdSize);
+}
+
 /** What a grocery list needs to know. */
-export type ListContext = GrocerySources & { profile: { householdSize: number } };
+export type ListContext = GrocerySources & { profile: { householdSize: number; weeklyBudgetInr: number } };
 
 /**
  * What the user has to shop for if this draft is approved now. Approve, the preview and every change use it, so their
@@ -188,6 +202,7 @@ export async function groceryPreview(userId: string, plan: PlanDoc, kept: KeptDa
     totalCostInr,
     hasEstimates,
     unpricedCount,
+    budgetInr: context.profile.weeklyBudgetInr,
   };
 }
 

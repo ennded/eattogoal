@@ -125,7 +125,7 @@ async function approvedUser(extra: Record<string, unknown> = {}) {
 }
 /** Puts a dish with milk in this meal of a draft, so a later milk allergy hits it. */
 async function withMilk(user: Awaited<ReturnType<typeof newUser>>, plan: Json, date: string, slot: string): Promise<string> {
-  const has = (await RecipeModel.find({ 'computed.allergens': 'milk', 'computed.dietType': 'veg' })).filter((r) => (r.mealTypes as string[]).includes(slot)).map((r) => r.id as string);
+  const has = (await RecipeModel.find({ 'computed.allergens': 'milk', 'computed.dietType': 'veg', hidden: { $ne: true } })).filter((r) => (r.mealTypes as string[]).includes(slot)).map((r) => r.id as string);
   const now = mainOf(plan, date, slot).recipeId;
   if (has.includes(now)) return now;
   await user.ok('post', `/plans/${plan.id}/swap`, { date, slot, recipeId: has[0] });

@@ -1,6 +1,7 @@
 [
   {
     "name": "Dal Tadka (Tempered Lentils)",
+    "hidden": true,
     "previousName": "Dal Tadka",
     "ingredients": [
       { "foodName": "Toor Dal", "rawGrams": 53 },
@@ -38,6 +39,7 @@
   },
   {
     "name": "Palak Paneer (Spinach with Cottage Cheese)",
+    "hidden": true,
     "previousName": "Palak Paneer",
     "ingredients": [
       { "foodName": "Spinach", "rawGrams": 150 },
@@ -57,6 +59,7 @@
   },
   {
     "name": "Chicken Curry",
+    "hidden": true,
     "ingredients": [
       { "foodName": "Chicken Breast", "rawGrams": 205 },
       { "foodName": "Onion", "rawGrams": 30 },
@@ -308,6 +311,7 @@
   },
   {
     "name": "Atta Halwa with Doodh (Sweet Wheat Pudding, Milk)",
+    "hidden": true,
     "previousName": "Atta Halwa with Milk",
     "ingredients": [
       { "foodName": "Wheat Flour (Atta)", "rawGrams": 50 },
@@ -344,6 +348,7 @@
   },
   {
     "name": "Meetha Dahi with Kela (Sweet Curd, Banana, Peanuts)",
+    "hidden": true,
     "previousName": "Sweet Curd with Banana and Peanuts",
     "ingredients": [
       { "foodName": "Curd", "rawGrams": 200 },
@@ -1110,6 +1115,7 @@
   },
   {
     "name": "Meethi Lassi (Sweet Curd Drink)",
+    "hidden": true,
     "previousName": "Sweet Lassi",
     "ingredients": [
       { "foodName": "Curd", "rawGrams": 150 },
@@ -1188,6 +1194,7 @@
   },
   {
     "name": "Meetha Doodh (Warm Sweet Milk)",
+    "hidden": true,
     "previousName": "Warm Sweet Milk",
     "ingredients": [
       { "foodName": "Milk", "rawGrams": 250 },
@@ -1216,6 +1223,7 @@
   },
   {
     "name": "Atta Ladoo (Sweet Wheat Balls)",
+    "hidden": true,
     "previousName": "Atta Ladoo",
     "ingredients": [
       { "foodName": "Wheat Flour (Atta)", "rawGrams": 30 },
@@ -1231,6 +1239,7 @@
   },
   {
     "name": "Shengdana Chikki (Peanut Brittle)",
+    "hidden": true,
     "previousName": "Peanut Chikki",
     "ingredients": [
       { "foodName": "Peanuts", "rawGrams": 30 },

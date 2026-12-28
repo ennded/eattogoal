@@ -121,6 +121,8 @@ export interface MealPlanDocument {
   keptDay?: PlanDayDocument;
   /** The targets and budget this plan was built with. Missing on older plans. */
   builtWith?: PlanBuiltWith;
+  /** The grocery total when the plan was made, and the budget it was made for. Missing on older plans. */
+  groceryAtBuild?: { totalInr: number; budgetInr: number };
   /**
    * The approved plan this one takes over from. It counts only when THIS plan is approved: so approving is one write that
    * switches the plan and its grocery list together, and there are never two active plans, or none.
@@ -273,6 +275,7 @@ const mealPlanSchema = new Schema<MealPlanDocument>(
     grocery: { type: grocerySchema },
     keptDay: { type: daySchema },
     builtWith: { type: new Schema<PlanBuiltWith>({ calories: num, protein: num, carbs: num, fat: num, weeklyBudgetInr: num }, { _id: false }) },
+    groceryAtBuild: { type: new Schema({ totalInr: num, budgetInr: num }, { _id: false }) },
     replaces: { type: Schema.Types.ObjectId, ref: 'MealPlan' },
   },
   // optimisticConcurrency: a save fails if the plan changed since it was read, so two swaps cannot overwrite each other.

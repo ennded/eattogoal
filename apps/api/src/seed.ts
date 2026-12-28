@@ -49,6 +49,7 @@ interface RawRecipe {
   /** The name before a rename. A saved recipe with it is renamed, so its id (and every plan that uses it) stays. */
   previousName?: string;
   seasonings?: unknown;
+  hidden?: boolean;
   ingredients?: { foodName: string; rawGrams: number }[];
   mealTypes?: string[];
   regions?: string[];
@@ -249,6 +250,7 @@ export async function importSampleData(
       },
       status: recipeStatus,
       seasonings: row.seasonings,
+      hidden: row.hidden,
     };
 
     const result = recipeInputSchema.safeParse(candidate);

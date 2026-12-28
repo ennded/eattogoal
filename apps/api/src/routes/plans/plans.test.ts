@@ -225,8 +225,8 @@ describe('POST /plans', () => {
 
   it('follows pins, "I avoid", typed dislikes and "never"', async () => {
     const [paneer, potato] = await Promise.all([foodId('Paneer'), foodId('Potato')]);
-    const lunch = (await RecipeModel.findOne({ mealTypes: 'lunch', 'computed.dietType': { $in: ['veg', 'vegan'] }, 'ingredients.foodId': { $nin: [paneer, potato] } }))!;
-    const never = (await RecipeModel.findOne({ mealTypes: 'dinner', _id: { $ne: lunch._id }, 'computed.dietType': { $in: ['veg', 'vegan'] } }))!;
+    const lunch = (await RecipeModel.findOne({ hidden: { $ne: true }, mealTypes: 'lunch', 'computed.dietType': { $in: ['veg', 'vegan'] }, 'ingredients.foodId': { $nin: [paneer, potato] } }))!;
+    const never = (await RecipeModel.findOne({ hidden: { $ne: true }, mealTypes: 'dinner', _id: { $ne: lunch._id }, 'computed.dietType': { $in: ['veg', 'vegan'] } }))!;
     const user = await newUser({ dislikes: ['  pOTATO ', 'boring food'] });
     expect((await user.call('put', '/profile/avoid-foods', { avoidFoodIds: [paneer] })).status).toBe(200);
     expect((await user.call('put', '/profile/pinned-meals', { pinnedMeals: [{ recipeId: lunch.id, weekday: 2, slot: 'lunch' }] })).status).toBe(200);
@@ -813,7 +813,7 @@ describe('POST /recipes/:id/feedback', () => {
 describe('PUT /profile/pinned-meals and /profile/avoid-foods', () => {
   it('replace the whole list of this user only', async () => {
     const [user, other] = [await newUser(), await newUser()];
-    const recipe = (await RecipeModel.findOne({ mealTypes: 'lunch' }))!;
+    const recipe = (await RecipeModel.findOne({ hidden: { $ne: true }, mealTypes: 'lunch' }))!;
     const pin = { recipeId: recipe.id as string, weekday: 0, slot: 'lunch' };
     expect((await user.call('put', '/profile/pinned-meals', { pinnedMeals: [pin] })).body.pinnedMeals).toEqual([pin]);
     const avoid = [await foodId('Onion')];
@@ -824,7 +824,7 @@ describe('PUT /profile/pinned-meals and /profile/avoid-foods', () => {
 
   it('reject what does not exist or does not fit', async () => {
     const user = await newUser();
-    const recipe = (await RecipeModel.findOne({ mealTypes: ['lunch'] })) ?? (await RecipeModel.findOne({ mealTypes: { $ne: 'breakfast' } }))!;
+    const recipe = (await RecipeModel.findOne({ hidden: { $ne: true }, mealTypes: ['lunch'] })) ?? (await RecipeModel.findOne({ hidden: { $ne: true }, mealTypes: { $ne: 'breakfast' } }))!;
     const pin = (extra: object) => user.call('put', '/profile/pinned-meals', { pinnedMeals: [{ recipeId: recipe.id, weekday: 0, slot: recipe.mealTypes[0], ...extra }] });
     expectError(await pin({ slot: 'breakfast' }), 400, 'WRONG_SLOT');
     expectError(await pin({ recipeId: new Types.ObjectId().toString() }), 400, 'UNKNOWN_RECIPE');

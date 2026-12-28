@@ -20,6 +20,7 @@ import { TabTitle } from '../../../src/components/TabTitle';
 import { Toast } from '../../../src/components/Toast';
 import { BudgetCard } from '../../../src/components/plan/BudgetCard';
 import { BudgetSheet } from '../../../src/components/plan/BudgetSheet';
+import { FoodAtHome } from '../../../src/components/plan/FoodAtHome';
 import { DishSheet } from '../../../src/components/plan/DishSheet';
 import { GroceryCompareCard } from '../../../src/components/plan/GroceryCompareCard';
 import { DayPicker } from '../../../src/components/plan/DayPicker';
@@ -32,8 +33,7 @@ import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../../src/components/plan/PlanSkeleton';
 import { RemakeSheet } from '../../../src/components/plan/RemakeSheet';
 import { ReviewDayCard } from '../../../src/components/plan/ReviewDayCard';
-import { formatRs } from '../../../src/lib/budgetRules';
-import { formatGrams } from '../../../src/lib/groceryService';
+import { fetchGroceryList, fetchGroceryPreview, formatGrams, isLowestFound } from '../../../src/lib/groceryService';
 import { numbersChanged, otherWarnings, planAdvice } from '../../../src/lib/planAdvice';
 import { indiaToday, weekLabel } from '../../../src/lib/planDates';
 import {
@@ -89,6 +89,15 @@ export default function PlanScreen() {
   // The budget. If it does not load, only the budget card is hidden. The Grocery tab uses the same answer.
   const profile = useQuery({ queryKey: ['profile', userId], queryFn: fetchProfile, retry: shouldRetry, enabled: Boolean(plan) });
 
+  // What the user really pays: full packs, minus food at home. The same answers as the final list and the Grocery tab.
+  const isApproved = plan?.status === 'approved';
+  const groceries = useQuery<{ totalCostInr: number }>({
+    queryKey: isApproved ? ['grocery', userId, plan?.id] : ['grocery', userId, 'preview', plan?.id],
+    queryFn: () => (isApproved ? fetchGroceryList(plan!.id) : fetchGroceryPreview(plan!.id)),
+    retry: shouldRetry,
+    enabled: Boolean(plan),
+  });
+
   const showPlan = (next: PlanResponse) =>
     queryClient.setQueryData<CurrentPlanResponse | null>(planKey, (now) => withPlan(now, next));
   // A draft that is out of date next to an approved plan: its new version waits there too.
@@ -102,7 +111,9 @@ export default function PlanScreen() {
     },
   });
   const [budgetOpen, setBudgetOpen] = useState(false);
-  const [remake, setRemake] = useState<null | 'new' | 'cheaper' | 'diet'>(null);
+  const [remake, setRemake] = useState<null | 'new' | 'cheaper' | 'diet' | 'home'>(null);
+  /** "What do you have at home?": before the first plan, or from the budget card. */
+  const [homeOpen, setHomeOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
   const changes = usePlanChanges(current.data, () => void current.refetch());
@@ -118,7 +129,7 @@ export default function PlanScreen() {
     discard.reset();
     changes.clear();
   };
-  const askRemake = (kind: 'new' | 'cheaper' | 'diet') => {
+  const askRemake = (kind: 'new' | 'cheaper' | 'diet' | 'home') => {
     build.reset();
     discard.reset();
     changes.clear();
@@ -143,6 +154,16 @@ export default function PlanScreen() {
     );
   }
 
+  if (homeOpen) {
+    const first = !plan;
+    const goOn = () => {
+      setHomeOpen(false);
+      if (first) startBuild();
+      else askRemake('home');
+    };
+    return <FoodAtHome firstPlan={first} onDone={goOn} onSkip={goOn} onBack={() => setHomeOpen(false)} />;
+  }
+
   const actionProblem = build.error
     ? describePlanError(build.error, 'build')
     : discard.error
@@ -151,8 +172,8 @@ export default function PlanScreen() {
   const loadProblem = current.error ? describePlanError(current.error, 'load') : null;
   const problem = actionProblem ?? loadProblem;
 
-  const buildButton = (title: string) => (
-    <Button title={title} onPress={startBuild} loading={build.isPending} testID="plan-build" />
+  const buildButton = (title: string, onPress = startBuild) => (
+    <Button title={title} onPress={onPress} loading={build.isPending} testID="plan-build" />
   );
   const reloadButton = (title: string, variant?: 'secondary') => (
     <Button title={title} variant={variant} onPress={() => void reload()} loading={current.isFetching} testID="plan-reload" />
@@ -192,7 +213,7 @@ export default function PlanScreen() {
   if (plan === null) {
     const reloadHelps = actionProblem ? actionProblem.fix === 'reload' : loadProblem !== null;
     return (
-      <Screen edges={EDGES} footer={reloadHelps ? reloadButton('Reload') : buildButton(actionProblem ? 'Try again' : 'Build my week')}>
+      <Screen edges={EDGES} footer={reloadHelps ? reloadButton('Reload') : actionProblem ? buildButton('Try again') : buildButton('Build my week', () => setHomeOpen(true))}>
         <TabTitle>Your plan</TabTitle>
         {lowWeight ?? (problem ? <PlanNotice problem={problem} /> : null)}
         <CenterMessage
@@ -307,13 +328,22 @@ export default function PlanScreen() {
             ) : null}
           </InfoCard>
         ) : null}
-        {budget != null && budget > 0 ? (
+        {budget != null && budget > 0 && !groceries.isPending ? (
           <BudgetCard
-            costInr={plan.summary.estimatedGroceryCostInr}
+            // Without the grocery total (it did not load, or the plan is too old for a list) the food cost is shown, as such.
+            {...(groceries.data
+              ? {
+                  costInr: groceries.data.totalCostInr,
+                  label: 'Estimated grocery total',
+                  note: 'Full packs from the shop, without the food you have at home.',
+                  lowestFound: isLowestFound(plan, groceries.data.totalCostInr, budget),
+                }
+              : { costInr: plan.summary.estimatedGroceryCostInr })}
             budgetInr={budget}
             disabled={busy}
             onChange={() => setBudgetOpen(true)}
             onCheaper={() => askRemake('cheaper')}
+            onHome={() => setHomeOpen(true)}
           />
         ) : null}
 
@@ -355,10 +385,9 @@ export default function PlanScreen() {
           current={current.data}
           cheaper={remake === 'cheaper'}
           forDiet={remake === 'diet'}
-          onDone={(next) => {
-            const saved = plan.summary.estimatedGroceryCostInr - next.summary.estimatedGroceryCostInr;
-            // Next to an approved plan the card compares the grocery totals: a lower food cost does not make those lower.
-            setToast(remake === 'cheaper' && saved > 0 && current.data?.status !== 'approved' ? `New plan ready, about ${formatRs(saved)} cheaper` : 'New plan ready. Check it, then approve.');
+          forHome={remake === 'home'}
+          onDone={() => {
+            setToast(`${remake === 'cheaper' ? 'Cheaper' : 'New'} plan ready. Check it, then approve.`);
             setRemake(null);
             successHaptic();
           }}

@@ -124,7 +124,7 @@ export function dishOptions(days: WeekDay[], context: PlanContext, ref: MealRef,
   if (change === 'swap' && !day.meals.some((m) => m.slot === ref.slot && m.kind === 'recipe' && !m.isAdded)) return [];
 
   const inSlot = (recipe: PlannerRecipe) => recipe.mealTypes.includes(ref.slot);
-  const candidates = recipes.filter((r) => r.status === 'approved' && (change === 'add' || inSlot(r)));
+  const candidates = recipes.filter((r) => r.status === 'approved' && !r.hidden && (change === 'add' || inSlot(r)));
   const forDay = dayContext(context, day);
   const { recentMeals, proteinSourcesThisWeek } = weekAround(days, index, context);
   const staying = day.meals.filter((m) => m.kind === 'recipe' && !(change === 'swap' && m.slot === ref.slot && !m.isAdded));

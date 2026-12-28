@@ -4,6 +4,7 @@ import request from 'supertest';
 import pino from 'pino';
 import { Types } from 'mongoose';
 import { createApp } from '../../app.js';
+import { FoodModel } from '../../models/Food.js';
 import { InstamartOrderModel } from '../../models/Instamart.js';
 import { MealHistoryModel } from '../../models/MealHistory.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
@@ -435,9 +436,12 @@ describe('groceries already ordered', () => {
 describe('a cheaper plan', () => {
   it('costs less, and keeps the diet, the allergies and the targets', async () => {
     const user = await newUser({ allergens: ['peanut'] });
+    const total = async (planId: string) => (await user.ok('get', `/plans/${planId}/grocery-preview`)).totalCostInr;
     const first = await user.ok('post', '/plans');
+    const before = await total(first.id);
     const cheaper = await user.ok('post', '/plans', { cheaper: true });
-    expect(cheaper.summary.estimatedGroceryCostInr).toBeLessThan(first.summary.estimatedGroceryCostInr);
+    // Cheaper means the grocery list the user pays for: full packs
+    expect(await total(cheaper.id)).toBeLessThan(before);
     expect(cheaper.builtWith).toEqual(first.builtWith);
     const failing = (plan: Json) => plan.days.filter((d: Json) => !d.checkPassed).length;
     expect(failing(cheaper)).toBeLessThanOrEqual(failing(first));
@@ -451,7 +455,8 @@ describe('a cheaper plan', () => {
   it('says so when nothing is cheaper, and keeps the plan', async () => {
     const user = await newUser();
     const plan = await user.ok('post', '/plans');
-    await MealPlanModel.updateOne({ _id: plan.id }, { 'summary.averages.costInr': 1 });
+    // Everything is at home already, so the list costs Rs 0 and no plan can cost less
+    await PantryModel.create({ userId: user.id, items: (await FoodModel.find().lean()).map((f) => ({ foodId: f._id, grams: 90_000 })) });
     expectError(await user.call('post', '/plans', { cheaper: true }), 409, 'NO_CHEAPER_PLAN');
     expect((await user.current()).id).toBe(plan.id);
   });

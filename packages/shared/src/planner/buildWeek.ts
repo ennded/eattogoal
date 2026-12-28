@@ -96,6 +96,8 @@ export interface BuiltWeek {
   newMealCount: number;
   treatCount: number;
   warnings: string[];
+  /** How far the days are from their targets, added up. 0 = every day meets them all. */
+  misses: number;
 }
 
 interface Cell {
@@ -159,13 +161,13 @@ export type WeekSummary = Pick<BuiltWeek, 'averages' | 'estimatedGroceryCostInr'
 const isShortDay = (day: Pick<WeekDay, 'checkPassed' | 'warnings'>) => !day.checkPassed && day.warnings.includes(PROTEIN_SHORT_WARNING);
 
 /** The week's numbers and the warnings that follow from them. Used after building a week and after swapping a meal. */
-export function summarizeWeek(days: WeekDay[], profile: Pick<PlannerProfile, 'householdSize' | 'weeklyBudgetInr'>): WeekSummary {
+export function summarizeWeek(days: WeekDay[], profile: Pick<PlannerProfile, 'householdSize' | 'weeklyBudgetInr' | 'budgetByList'>): WeekSummary {
   const warnings: string[] = [];
   const sum = (pick: (day: WeekDay) => number) => days.reduce((s, day) => s + pick(day), 0);
   const people = Math.max(1, profile.householdSize);
   const estimatedGroceryCostInr = Math.round(sum((day) => day.totals.costInr) * people);
   if (days.some((day) => day.warnings.includes(BUDGET_WARNING))) warnings.push(BUDGET_WARNING);
-  if (estimatedGroceryCostInr > profile.weeklyBudgetInr) {
+  if (!profile.budgetByList && estimatedGroceryCostInr > profile.weeklyBudgetInr) {
     warnings.push(`This week may cost about Rs ${estimatedGroceryCostInr}, over your budget of Rs ${profile.weeklyBudgetInr}`);
   }
   const short = days.filter(isShortDay).length;
@@ -329,6 +331,10 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
     }
     const fits = filterRecipes([recipe], context.profile, pin.slot, { ...pinOptions, slotCalorieShare: slotCalorieShare(split, pin.slot) }).length === 1;
     if (!fits) {
+      if (recipe.hidden) {
+        warn(`Pinned ${recipe.name} on ${WEEKDAY_NAMES[pin.weekday]} was left out because we no longer suggest it`);
+        continue;
+      }
       warn(`Pinned ${recipe.name} on ${WEEKDAY_NAMES[pin.weekday]} was left out because it no longer fits your diet, allergies or dislikes`);
       continue;
     }
@@ -499,5 +505,5 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
   // ---- 5. Week numbers and warnings ----
   const { warnings: numberWarnings, ...numbers } = summarizeWeek(days, context.profile);
   numberWarnings.forEach(warn);
-  return { week: { weekStart: context.weekStart, days, ...numbers, warnings }, misses };
+  return { week: { weekStart: context.weekStart, days, ...numbers, warnings, misses }, misses };
 }

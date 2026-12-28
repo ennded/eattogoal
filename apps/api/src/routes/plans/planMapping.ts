@@ -91,6 +91,7 @@ export function toPlanDto(plan: HydratedDocument<MealPlanDocument>, notes: Reado
     },
     days: plan.days.map((day) => toDayDto(day, plan.builtWith, notes)),
     ...(plan.builtWith ? { builtWith: plainBuiltWith(plan.builtWith) } : {}),
+    ...(plan.groceryAtBuild ? { groceryAtBuild: { totalInr: plan.groceryAtBuild.totalInr, budgetInr: plan.groceryAtBuild.budgetInr } } : {}),
     ...(plan.status === 'approved' && plan.grocery?.byMeal?.length ? { canChange: true } : {}),
   };
 }

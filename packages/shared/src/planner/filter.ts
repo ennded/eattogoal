@@ -18,6 +18,8 @@ export interface FilterOptions {
   portion?: number;
   /** Skip ONLY the budget rule. Used as a fallback when nothing fits the budget. All other rules stay on. */
   ignoreBudget?: boolean;
+  /** Accept a hidden dish. Only to check a plan that already has it. */
+  allowHidden?: boolean;
 }
 
 /** This slot's share of the day's calories, taken from `mealSplit`. */
@@ -34,6 +36,7 @@ export function perMealBudget(profile: PlannerProfile, slotShare: number): numbe
 
 export type RejectReason =
   | 'not_approved'
+  | 'hidden'
   | 'wrong_slot'
   | 'diet'
   | 'allergen'
@@ -89,13 +92,14 @@ export function rejectReason(
   options: FilterOptions,
 ): RejectReason | null {
   if (recipe.status !== 'approved') return 'not_approved';
+  if (recipe.hidden && !options.allowHidden) return 'hidden';
   if (!recipe.mealTypes.includes(slot)) return 'wrong_slot';
   if (!dietFits(recipe, profile)) return 'diet';
   if (recipe.allergens.some((a) => profile.allergens.includes(a))) return 'allergen';
   if (recipe.ingredients.some((i) => profile.avoidFoodIds.includes(i.foodId))) return 'avoided_ingredient';
   if (profile.neverRecipeIds.includes(recipe.id)) return 'never';
   if (dislikedRecently(recipe.id, profile, options.now)) return 'recent_dislike';
-  if (options.ignoreBudget) return null;
+  if (options.ignoreBudget || profile.budgetByList) return null;
   const portion = options.portion ?? 1;
   if (recipe.costPerServing * portion > perMealBudget(profile, options.slotCalorieShare)) return 'over_budget';
   return null;

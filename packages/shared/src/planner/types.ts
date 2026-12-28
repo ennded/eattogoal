@@ -15,6 +15,8 @@ export interface PlannerRecipe {
   styles: RecipeStyle[];
   tags: string[];
   status: RecipeStatus;
+  /** Never planned, suggested or found any more. Plans that already have it keep it. */
+  hidden?: boolean;
   dietType: DietType;
   jainSafe: boolean;
   allergens: Allergen[];
@@ -45,6 +47,11 @@ export interface PlannerProfile {
   /** Recipes the user disliked, with dates. */
   dislikes: RecipeDislike[];
   weeklyBudgetInr: number;
+  /**
+   * The budget is compared with the grocery list (full packs, minus food at home, see `fitWeekToBudget`), so the rules that
+   * compare it with the grams used are off.
+   */
+  budgetByList?: boolean;
   householdSize: number;
   foodStyle?: RecipeStyle;
   region?: Region;

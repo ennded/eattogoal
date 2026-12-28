@@ -41,7 +41,7 @@ export function findOutdatedMeals(days: WeekDay[], context: PlanContext, skip?: 
         if (skipped && (meal.isAdded ? skip.addedRecipeId === meal.recipeId : !skip.addedRecipeId)) continue;
         const recipe = recipes.get(meal.recipeId!);
         const profile = { ...context.profile, dislikes: [] };
-        ok = recipe !== undefined && rejectReason(recipe, profile, meal.isAdded ? recipe.mealTypes[0]! : meal.slot, { now: context.now, slotCalorieShare: 1, ignoreBudget: true }) === null;
+        ok = recipe !== undefined && rejectReason(recipe, profile, meal.isAdded ? recipe.mealTypes[0]! : meal.slot, { now: context.now, slotCalorieShare: 1, ignoreBudget: true, allowHidden: true }) === null;
       }
       if (!ok) outdated.push({ date: day.date, slot: meal.slot });
     }

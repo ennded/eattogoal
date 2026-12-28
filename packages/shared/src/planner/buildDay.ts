@@ -199,8 +199,9 @@ function effectiveTargets(context: DayContext) {
   };
 }
 
-/** What one person's day may cost: a day's share of the weekly budget, plus 20% slack. */
+/** What one person's day may cost: a day's share of the weekly budget, plus 20% slack. No limit when the grocery list is the limit. */
 function dayBudget(context: DayContext): number {
+  if (context.profile.budgetByList) return Infinity;
   return (context.profile.weeklyBudgetInr / (7 * Math.max(1, context.profile.householdSize))) * BUDGET_SLACK;
 }
 
