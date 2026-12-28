@@ -156,7 +156,7 @@ describe('delete account from the app', () => {
     expect(raviRows).toHaveLength(BY_USER_ID.length + 1);
 
     const info = await asha.call('get', '/account/deletion');
-    expect(deletionInfoSchema.parse(info.body)).toEqual({ available: true, waitMessage: null, note: null });
+    expect(deletionInfoSchema.parse(info.body)).toEqual({ available: true, method: 'phone', waitMessage: null, note: null });
     const done = await asha.remove();
     expect(done.status).toBe(200);
     expect(deletionResultSchema.parse(done.body)).toEqual({ status: 'deleted', note: null });
@@ -253,13 +253,12 @@ describe('delete account from the app', () => {
     expect((await user.call('post', '/account/deletion/confirm', { code: right })).status).toBe(400);
   });
 
-  it('a Google-only account is told that it is not available yet, and gets no code', async () => {
+  it('a Google-only account is told to use Google, and gets no code', async () => {
     const user = await UserModel.create({ googleId: 'google-only', role: 'user', tokenVersion: 0 });
     const bearer = { Authorization: `Bearer ${signAccessToken(user._id.toString(), 'user', JWT_SECRET)}` };
-    expect((await request(app).get('/api/v1/account/deletion').set(bearer)).body.available).toBe(false);
+    expect((await request(app).get('/api/v1/account/deletion').set(bearer)).body).toMatchObject({ available: true, method: 'google' });
     const refused = await request(app).post('/api/v1/account/deletion/otp').set(bearer);
-    expectError(refused, 409, 'DELETION_NOT_AVAILABLE');
-    expect(refused.body.error.message).toMatch(/not available yet/);
+    expectError(refused, 409, 'DELETION_NEEDS_GOOGLE');
     expect(sms).toEqual([]);
     expect(await UserModel.countDocuments()).toBe(1);
   });
@@ -398,7 +397,7 @@ describe('a Swiggy order in progress (rule 6)', () => {
     const user = await fullUser();
     for (const status of ['placed', 'failed', 'cancelled', 'cart_changed']) await order(user.id, { status });
     await order(user.id, { status: 'placing', sentAt: undefined, startedAt: new Date(clock.getTime() - 3 * 60_000) });
-    expect((await user.call('get', '/account/deletion')).body).toEqual({ available: true, waitMessage: null, note: null });
+    expect((await user.call('get', '/account/deletion')).body).toEqual({ available: true, method: 'phone', waitMessage: null, note: null });
   });
 
   it('asks Swiggy first: an order that is finished by now does not block', async () => {

@@ -8,13 +8,23 @@ import { BlockSkeleton } from '../../src/components/BlockSkeleton';
 import { Button } from '../../src/components/Button';
 import { CenterMessage } from '../../src/components/CenterMessage';
 import { DevOtpBanner } from '../../src/components/DevOtpBanner';
+import { GoogleButton } from '../../src/components/GoogleButton';
 import { OTP_LENGTH, OtpBoxes } from '../../src/components/OtpBoxes';
 import { InfoCard } from '../../src/components/plan/InfoCard';
 import { useGoBack } from '../../src/components/profile/EditScreen';
 import { Screen } from '../../src/components/Screen';
-import { confirmDeletion, fetchDeletionInfo, leaveDeletedAccount, retryDeletion, sendDeletionCode } from '../../src/lib/accountService';
+import {
+  askGoogleToDelete,
+  confirmDeletion,
+  confirmGoogleDeletion,
+  fetchDeletionInfo,
+  leaveDeletedAccount,
+  retryDeletion,
+  sendDeletionCode,
+} from '../../src/lib/accountService';
 import { NetworkError, waitProblem } from '../../src/lib/api';
 import { RESEND_SECONDS, retryAfterSeconds } from '../../src/lib/authService';
+import { isGoogleEnabled } from '../../src/lib/googleSignIn';
 import { formatE164 } from '../../src/lib/phone';
 import { useAndroidBack } from '../../src/lib/useAndroidBack';
 import { useCountdown } from '../../src/lib/useCountdown';
@@ -46,7 +56,7 @@ function DataList({ title, rows }: { title: string; rows: readonly string[] }) {
   );
 }
 
-/** Delete account: what is deleted, a code by SMS, and the result. */
+/** Delete account: what is deleted, a code by SMS (or Google again), and the result. */
 export default function DeleteAccountScreen() {
   const [codeSent, setCodeSent] = useState(false);
   const [devOtp, setDevOtp] = useState<string>();
@@ -69,6 +79,11 @@ export default function DeleteAccountScreen() {
     },
   });
 
+  // For a Google login: the token of the new sign-in, until the last button is pressed.
+  const [idToken, setIdToken] = useState<string | null>(null);
+  const [googleError, setGoogleError] = useState<unknown>(null);
+  const google = useMutation({ mutationFn: askGoogleToDelete, onMutate: () => setGoogleError(null), onSuccess: setIdToken, onError: setGoogleError });
+
   if (result) return <ResultStep result={result} onResult={setResult} />;
   if (codeSent) {
     return (
@@ -85,10 +100,31 @@ export default function DeleteAccountScreen() {
       />
     );
   }
-  return <InfoStep onSend={() => send.mutate()} sending={send.isPending} error={send.error} />;
+  if (idToken) {
+    return (
+      <GoogleStep
+        idToken={idToken}
+        onBack={() => setIdToken(null)}
+        // Each Google sign-in counts for one try: start again, and say why.
+        onError={(err) => {
+          setGoogleError(err);
+          setIdToken(null);
+        }}
+        onResult={setResult}
+      />
+    );
+  }
+  return (
+    <InfoStep
+      onSend={() => send.mutate()}
+      onGoogle={() => google.mutate()}
+      sending={send.isPending || google.isPending}
+      error={send.error ?? googleError}
+    />
+  );
 }
 
-function InfoStep({ onSend, sending, error }: { onSend: () => void; sending: boolean; error: unknown }) {
+function InfoStep({ onSend, onGoogle, sending, error }: { onSend: () => void; onGoogle: () => void; sending: boolean; error: unknown }) {
   const goBack = useGoBack();
   const phone = useAuthStore((s) => s.user?.phone);
   const userId = useAuthStore((s) => s.user?.id);
@@ -116,7 +152,8 @@ function InfoStep({ onSend, sending, error }: { onSend: () => void; sending: boo
     );
   }
 
-  const { available, waitMessage, note } = info.data;
+  const { method, waitMessage, note } = info.data;
+  const available = info.data.available && (method === 'phone' || isGoogleEnabled());
   const footer = !available ? (
     <Button title="Back" variant="secondary" onPress={goBack} testID="delete-cancel" />
   ) : waitMessage ? (
@@ -127,8 +164,17 @@ function InfoStep({ onSend, sending, error }: { onSend: () => void; sending: boo
   ) : (
     <>
       <ErrorText error={error} />
-      <Text style={[text.small, styles.center]}>{`Next, we send a code to ${phone ? formatE164(phone) : 'your phone'}. Nothing is deleted before you type it.`}</Text>
-      <Button title="Send code to delete" onPress={onSend} loading={sending} style={styles.danger} testID="delete-send" />
+      {method === 'google' ? (
+        <>
+          <Text style={[text.small, styles.center]}>Next, sign in again with the Google account you use for Eat2Goal. Nothing is deleted before the last step.</Text>
+          <GoogleButton onPress={onGoogle} loading={sending} testID="delete-google" />
+        </>
+      ) : (
+        <>
+          <Text style={[text.small, styles.center]}>{`Next, we send a code to ${phone ? formatE164(phone) : 'your phone'}. Nothing is deleted before you type it.`}</Text>
+          <Button title="Send code to delete" onPress={onSend} loading={sending} style={styles.danger} testID="delete-send" />
+        </>
+      )}
       <Button title="Keep my account" variant="secondary" onPress={goBack} disabled={sending} testID="delete-cancel" />
     </>
   );
@@ -138,8 +184,8 @@ function InfoStep({ onSend, sending, error }: { onSend: () => void; sending: boo
       {!available ? (
         <InfoCard
           testID="delete-not-available"
-          title="Not available yet"
-          lines={['You log in with Google. Deleting such an account in the app is not available yet. We are working on it.']}
+          title="Not available right now"
+          lines={['You log in with Google, and Google login is off at the moment. Please try again later. Nothing was deleted.']}
         />
       ) : null}
       {available && waitMessage ? <InfoCard testID="delete-wait" title="Your Swiggy order comes first" lines={[waitMessage]} /> : null}
@@ -150,6 +196,29 @@ function InfoStep({ onSend, sending, error }: { onSend: () => void; sending: boo
       {available && note ? <InfoCard testID="delete-note" title="Check your last Swiggy order" lines={[note]} /> : null}
       <DataList title="What we delete" rows={DELETED_DATA} />
       <DataList title="What stays" rows={KEPT_DATA} />
+    </Screen>
+  );
+}
+
+function GoogleStep({ idToken, onBack, onError, onResult }: { idToken: string; onBack: () => void; onError: (err: unknown) => void; onResult: (result: DeletionResult) => void }) {
+  const confirm = useMutation({ mutationFn: () => confirmGoogleDeletion(idToken), onSuccess: onResult, onError });
+  return (
+    <Screen
+      // Not while it is being deleted: leaving now would hide the result.
+      header={<BackHeader title="Delete account" onBack={() => (confirm.isPending ? undefined : onBack())} />}
+      footer={
+        <>
+          <Button title="Delete my account for ever" onPress={() => confirm.mutate()} loading={confirm.isPending} style={styles.danger} testID="delete-confirm" />
+          <Button title="Keep my account" variant="secondary" onPress={onBack} disabled={confirm.isPending} testID="delete-cancel" />
+        </>
+      }
+    >
+      <View style={{ gap: 6 }}>
+        <Text style={text.title} accessibilityRole="header">
+          Delete your account?
+        </Text>
+        <Text style={text.body}>{`You signed in with Google again. ${DELETION_IS_PERMANENT}`}</Text>
+      </View>
     </Screen>
   );
 }
@@ -246,7 +315,7 @@ function ResultStep({ result, onResult }: { result: DeletionResult; onResult: (r
       <CenterMessage
         icon={<CircleAlert {...ICON} />}
         title="Not finished yet"
-        message="Your account is closed, but some data is still being deleted. Try again now, or close the app: we go on by ourselves. You don't need a new code."
+        message="Your account is closed, but some data is still being deleted. Try again now, or close the app: we go on by ourselves. You don't need to confirm again."
       />
     </Screen>
   );

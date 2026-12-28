@@ -18,7 +18,12 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ replace: jest.fn(), push: mockPush, canGoBack: () => true, back: mockBack, dismissTo: jest.fn() }),
 }));
 
+const mockGoogle = { configure: jest.fn(), checkPlayServices: jest.fn(), presentExplicitSignIn: jest.fn(), signOut: jest.fn() };
+jest.mock('react-native-nitro-google-signin', () => ({ GoogleOneTapSignIn: mockGoogle }));
+
 const INFO = 'GET /account/deletion';
+const GOOGLE_START = 'POST /account/deletion/google/start';
+const GOOGLE_CONFIRM = 'POST /account/deletion/google/confirm';
 const SEND = 'POST /account/deletion/otp';
 const CONFIRM = 'POST /account/deletion/confirm';
 const RETRY = 'POST /account/deletion/retry';
@@ -46,6 +51,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  delete process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
   client.clear();
 });
 
@@ -134,11 +140,68 @@ describe('Delete account', () => {
     expect(screen.getByTestId('delete-note')).toHaveTextContent(/could not confirm/);
   });
 
-  it('a Google-only account sees "not available yet"', async () => {
-    answers[INFO] = () => jsonResponse(200, { available: false, waitMessage: null, note: null });
-    await open(DeleteAccountScreen);
-    expect(await screen.findByTestId('delete-not-available')).toHaveTextContent(/Not available yet.*Google/);
-    expect(screen.queryByTestId('delete-send')).toBeNull();
+  describe('a Google-only account', () => {
+    beforeEach(() => {
+      process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = 'web-id';
+      useAuthStore.setState({ user: { ...testUser, phone: undefined, googleId: 'g-1' } });
+      mockGoogle.checkPlayServices.mockResolvedValue(undefined);
+      mockGoogle.signOut.mockResolvedValue(undefined);
+      mockGoogle.presentExplicitSignIn.mockResolvedValue({ type: 'success', data: { idToken: 'google-token' } });
+      answers[INFO] = () => jsonResponse(200, { available: true, method: 'google', waitMessage: null, note: null });
+      answers[GOOGLE_START] = () => jsonResponse(200, { nonce: 'nonce-1' });
+      answers[GOOGLE_CONFIRM] = () => jsonResponse(200, { status: 'deleted', note: null });
+    });
+
+    it('signs in with Google again, then a last button deletes. No code is asked for', async () => {
+      await open(DeleteAccountScreen);
+      await press('delete-google');
+      expect(await screen.findByTestId('delete-confirm')).toBeTruthy();
+      expect(mockGoogle.configure).toHaveBeenCalledWith({ webClientId: 'web-id', nonce: 'nonce-1' });
+      expect(calls(GOOGLE_CONFIRM)).toEqual([]);
+      await press('delete-confirm');
+      expect(await screen.findByText('Your account is deleted')).toBeTruthy();
+      expect(calls(GOOGLE_CONFIRM).map((c) => c.body)).toEqual([{ idToken: 'google-token' }]);
+      expect(calls(SEND)).toEqual([]);
+      expect(await getRefreshToken()).toBeNull();
+    });
+
+    it('the wrong Google account: says so, stays logged in, and the next try gets a new challenge', async () => {
+      answers[GOOGLE_CONFIRM] = () => jsonResponse(403, errorBody('GOOGLE_ACCOUNT_MISMATCH', 'That is a different Google account. Nothing was deleted.'));
+      await open(DeleteAccountScreen);
+      await press('delete-google');
+      await press('delete-confirm');
+      expect(await screen.findByTestId('delete-error')).toHaveTextContent(/different Google account/);
+      expect(await getRefreshToken()).toBe('refresh-1');
+      expect(useAuthStore.getState().status).toBe('signedIn');
+      await press('delete-google');
+      await screen.findByTestId('delete-confirm');
+      expect(calls(GOOGLE_START)).toHaveLength(2);
+    });
+
+    it('cancel in the Google window, or "Keep my account" after it, deletes nothing', async () => {
+      mockGoogle.presentExplicitSignIn.mockResolvedValueOnce({ type: 'cancelled', data: null });
+      await open(DeleteAccountScreen);
+      await press('delete-google');
+      await waitFor(() => expect(mockGoogle.presentExplicitSignIn).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.getByTestId('delete-google').props.accessibilityState.busy).toBe(false));
+      expect(screen.queryByTestId('delete-error')).toBeNull();
+      await press('delete-google');
+      await screen.findByTestId('delete-confirm');
+      await press('delete-cancel');
+      expect(await screen.findByTestId('delete-google')).toBeTruthy();
+      expect(calls(GOOGLE_CONFIRM)).toEqual([]);
+    });
+
+    it.each([
+      ['the server', () => (answers[INFO] = () => jsonResponse(200, { available: false, method: 'google', waitMessage: null, note: null }))],
+      ['the app', () => delete process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID],
+    ])('Google login is off in %s: says so, without a button', async (_name, set) => {
+      set();
+      await open(DeleteAccountScreen);
+      expect(await screen.findByTestId('delete-not-available')).toHaveTextContent(/Not available right now.*Google/);
+      expect(screen.queryByTestId('delete-google')).toBeNull();
+      expect(screen.queryByTestId('delete-send')).toBeNull();
+    });
   });
 
   it('offline: nothing was deleted, and it can be loaded again', async () => {

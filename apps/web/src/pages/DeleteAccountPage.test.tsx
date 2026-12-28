@@ -48,7 +48,7 @@ describe('/delete-account', () => {
     expect(screen.getByText(/This is permanent/)).toBeInTheDocument();
     expect(screen.getByText('What we delete')).toBeInTheDocument();
     expect(screen.getByText('What stays')).toBeInTheDocument();
-    expect(screen.getByText(/log in with Google.*not available yet/)).toBeInTheDocument();
+    expect(screen.getByText(/log in with Google/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /send code to delete/i })).toBeDisabled();
     expect(document.title).toBe('Delete your Eat2Goal account');
     expect(requests).toEqual([]);

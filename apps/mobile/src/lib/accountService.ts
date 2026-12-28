@@ -1,6 +1,7 @@
-import { deletionInfoSchema, deletionResultSchema, type DeletionInfo, type DeletionResult } from '@eat2goal/shared';
+import { deletionChallengeSchema, deletionInfoSchema, deletionResultSchema, type DeletionInfo, type DeletionResult } from '@eat2goal/shared';
 import { apiRequest } from './api';
 import { otpSendResponseSchema, type OtpSendResponse } from './authSchemas';
+import { askGoogle } from './googleSignIn';
 import { queryClient } from './queryClient';
 import { clearOtpRequest, clearRefreshToken } from './secureStore';
 import { useAuthStore } from '../stores/authStore';
@@ -27,6 +28,16 @@ async function closed(result: DeletionResult): Promise<DeletionResult> {
 
 export async function confirmDeletion(code: string): Promise<DeletionResult> {
   return closed(await apiRequest('/account/deletion/confirm', deletionResultSchema, { method: 'POST', body: { code }, timeoutMs: DELETION_TIMEOUT_MS }));
+}
+
+/** Asks the user to sign in with Google again, with a one-time value from the server. Null: the user closed the window. */
+export async function askGoogleToDelete(): Promise<string | null> {
+  const { nonce } = await apiRequest('/account/deletion/google/start', deletionChallengeSchema, { method: 'POST', timeoutMs: DELETION_TIMEOUT_MS });
+  return askGoogle(nonce);
+}
+
+export async function confirmGoogleDeletion(idToken: string): Promise<DeletionResult> {
+  return closed(await apiRequest('/account/deletion/google/confirm', deletionResultSchema, { method: 'POST', body: { idToken }, timeoutMs: DELETION_TIMEOUT_MS }));
 }
 
 /** Goes on after a failure, without a new code. */

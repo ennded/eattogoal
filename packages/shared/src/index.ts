@@ -39,12 +39,13 @@ export {
   DELETED_DATA,
   KEPT_DATA,
   DELETION_IS_PERMANENT,
+  deletionChallengeSchema,
   deletionCodeSchema,
   deletionRetrySchema,
   deletionInfoSchema,
   deletionResultSchema,
 } from './account/schema.js';
-export type { DeletionInfo, DeletionResult } from './account/schema.js';
+export type { DeletionChallenge, DeletionInfo, DeletionResult } from './account/schema.js';
 
 export { objectIdString } from './schemas/ids.js';
 
