@@ -23,13 +23,14 @@ export interface PantryDraft {
 }
 
 interface PantrySheetProps {
-  line: GroceryLineResponse;
+  /** `neededGrams` missing: the amount is not about one plan. */
+  line: Pick<GroceryLineResponse, 'name' | 'pantryGrams'> & Partial<Pick<GroceryLineResponse, 'neededGrams'>>;
   pending: boolean;
   /** The last save error. The typed amount stays in the field. */
   error: unknown;
   /** Typed earlier and not saved: closing the sheet (or Android back) must not lose it. */
   draft?: PantryDraft;
-  onDraft: (draft: PantryDraft) => void;
+  onDraft?: (draft: PantryDraft) => void;
   onSave: (grams: number) => void;
   onClose: () => void;
 }
@@ -38,7 +39,7 @@ const UNITS: AmountUnit[] = ['g', 'kg'];
 
 /** "I have this": how much of the food is already at home, in g or kg. 0 takes it off the pantry. */
 export function PantrySheet({ line, pending, error, draft, onDraft, onSave, onClose }: PantrySheetProps) {
-  const [unit, setUnit] = useState<AmountUnit>(() => draft?.unit ?? unitFor(Math.max(line.neededGrams, line.pantryGrams)));
+  const [unit, setUnit] = useState<AmountUnit>(() => draft?.unit ?? unitFor(Math.max(line.neededGrams ?? 0, line.pantryGrams)));
   const [value, setValue] = useState(() => draft?.value ?? (line.pantryGrams > 0 ? amountText(line.pantryGrams, unit) : ''));
   const [fieldError, setFieldError] = useState<string | undefined>();
   const problem = error ? describeSaveError(error) : null;
@@ -59,7 +60,7 @@ export function PantrySheet({ line, pending, error, draft, onDraft, onSave, onCl
   else if (problem) button = <Button title="Try again" onPress={save} loading={pending} testID="pantry-retry" />;
 
   return (
-    <Sheet title={`${line.name} at home`} subtitle={`You need ${formatGrams(line.neededGrams)} for this plan.`} onClose={onClose} testID="pantry-sheet">
+    <Sheet title={`${line.name} at home`} subtitle={line.neededGrams === undefined ? undefined : `You need ${formatGrams(line.neededGrams)} for this plan.`} onClose={onClose} testID="pantry-sheet">
       <View style={styles.row}>
         <View style={styles.field}>
           <TextField
@@ -67,7 +68,7 @@ export function PantrySheet({ line, pending, error, draft, onDraft, onSave, onCl
             value={value}
             onChangeText={(next) => {
               setValue(next);
-              onDraft({ value: next, unit });
+              onDraft?.({ value: next, unit });
               setFieldError(undefined);
             }}
             keyboardType="decimal-pad"
@@ -87,7 +88,7 @@ export function PantrySheet({ line, pending, error, draft, onDraft, onSave, onCl
               key={u}
               onPress={() => {
                 setUnit(u);
-                onDraft({ value, unit: u });
+                onDraft?.({ value, unit: u });
               }}
               accessibilityRole="radio"
               accessibilityLabel={u === 'g' ? 'grams' : 'kilograms'}
@@ -106,14 +107,14 @@ export function PantrySheet({ line, pending, error, draft, onDraft, onSave, onCl
         <View testID="pantry-error">
           <PlanNotice problem={problem} />
         </View>
-      ) : (
+      ) : line.neededGrams === undefined ? null : (
         <Button
           title="I have all of it"
           variant="secondary"
           onPress={() => {
-            setValue(amountText(line.neededGrams, unit));
+            setValue(amountText(line.neededGrams!, unit));
             setFieldError(undefined);
-            onSave(line.neededGrams);
+            onSave(line.neededGrams!);
           }}
           disabled={pending}
           testID="pantry-all"

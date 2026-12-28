@@ -27,6 +27,12 @@ export function mealIsAhead(slot: MealType, now: Date): boolean {
   return toIndiaClock(now).getUTCHours() < MEAL_OVER_HOUR[slot];
 }
 
+/** Is this meal over? `date` is UTC midnight of its day. */
+export function mealIsOver(date: Date, slot: MealType, now: Date): boolean {
+  const today = indiaToday(now);
+  return date < today || (date.getTime() === today.getTime() && !mealIsAhead(slot, now));
+}
+
 /** YYYY-MM-DD of a date stored as UTC midnight. */
 export function dayText(date: Date): string {
   return date.toISOString().slice(0, 10);

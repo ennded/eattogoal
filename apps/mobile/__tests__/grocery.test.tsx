@@ -1,3 +1,4 @@
+import { NO_ESTIMATE } from '../test-utils/estimateBody';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Linking } from 'react-native';
@@ -48,6 +49,7 @@ function setApi(answers: Answers = {}) {
     if (call === `GET /plans/${PLAN_ID}/grocery-list`) return (answers.list ?? defaultList)();
     if (call === 'GET /profile') return (answers.profile ?? (() => jsonResponse(200, profileBody())))();
     if (call === 'GET /instamart/status') return (answers.instamart ?? apiError(404, 'FEATURE_DISABLED'))();
+    if (call === 'GET /pantry/estimate') return jsonResponse(200, NO_ESTIMATE);
     if (call === 'GET /pantry') return jsonResponse(200, pantryBody(state.pantry));
     if (call === 'PUT /pantry') {
       const { items } = JSON.parse(String(init.body)) as { items: { foodId: string; grams: number }[] };

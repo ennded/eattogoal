@@ -1,10 +1,11 @@
 import { Router } from 'express';
-import { savePantryRequestSchema, shownFoodName, type PantryStaplesResponse } from '@eat2goal/shared';
+import { confirmPantryRequestSchema, savePantryRequestSchema, shownFoodName, type PantryEstimateResponse, type PantryStaplesResponse } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
 import { PantryModel, type PantryDocument } from '../../models/Pantry.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
+import { boughtOnFor, estimateHome } from '../../services/grocery/homeEstimate.js';
 import { parseBody } from '../admin/validateBody.js';
 
 /** Foods many homes have, in the order of the "What do you have at home?" screen. Food name -> short name. */
@@ -35,7 +36,15 @@ async function toPantryDto(items: PantryDocument['items']) {
   };
 }
 
-export function createPantryRouter({ jwtSecret }: { jwtSecret: string }): Router {
+async function assertFoodsExist(items: { foodId: string }[]): Promise<void> {
+  if ((await FoodModel.countDocuments({ _id: { $in: items.map((i) => i.foodId) } })) !== items.length) {
+    throw new ApiError(400, 'UNKNOWN_FOOD', 'The pantry has a food that does not exist');
+  }
+}
+
+const pantryChanged = () => new ApiError(409, 'PANTRY_CHANGED', 'Your food at home was checked again after this. Look at the amounts once more.');
+
+export function createPantryRouter({ jwtSecret, now = () => new Date() }: { jwtSecret: string; now?: () => Date }): Router {
   const router = Router();
   router.use(requireAuth(jwtSecret));
 
@@ -80,15 +89,57 @@ export function createPantryRouter({ jwtSecret }: { jwtSecret: string }): Router
   router.put('/', async (req, res, next) => {
     try {
       const { items } = parseBody(savePantryRequestSchema, req.body);
-      if ((await FoodModel.countDocuments({ _id: { $in: items.map((i) => i.foodId) } })) !== items.length) {
-        throw new ApiError(400, 'UNKNOWN_FOOD', 'The pantry has a food that does not exist');
-      }
+      await assertFoodsExist(items);
+      const before = await PantryModel.findOne({ userId: req.user!.sub }).lean();
+      // Food that stays, or gets less, keeps the day it was bought. More of it: the day is not known any more.
+      const dated = items.map((item) => {
+        const old = before?.items.find((i) => i.foodId.toString() === item.foodId.toLowerCase());
+        return old?.boughtOn && item.grams <= old.grams ? { ...item, boughtOn: old.boughtOn } : item;
+      });
       const pantry = await PantryModel.findOneAndUpdate(
         { userId: req.user!.sub },
-        { $set: { items } },
+        { $set: { items: dated } },
         { upsert: true, returnDocument: 'after' },
       ).lean();
       res.json(await toPantryDto(pantry!.items));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // GET /pantry/estimate: what should be left at home now. Read only.
+  router.get('/estimate', async (req, res, next) => {
+    try {
+      const body: PantryEstimateResponse = await estimateHome(req.user!.sub, now());
+      res.json(body);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // PUT /pantry/confirm: the amounts the user checked, and the time of the estimate. Sending it twice changes nothing.
+  router.put('/confirm', async (req, res, next) => {
+    try {
+      const userId = req.user!.sub;
+      const body = parseBody(confirmPantryRequestSchema, req.body);
+      const asOf = new Date(body.asOf);
+      if (asOf > now()) throw new ApiError(400, 'INVALID_TIME', 'The time of the estimate is in the future');
+      await assertFoodsExist(body.items);
+      const items = await boughtOnFor(userId, body.items, asOf);
+      // An older estimate never replaces a newer one.
+      const save = (upsert: boolean) =>
+        PantryModel.findOneAndUpdate(
+          { userId, $or: [{ countedAt: { $exists: false } }, { countedAt: { $lte: asOf } }] },
+          { $set: { items, countedAt: asOf } },
+          { upsert, returnDocument: 'after' },
+        ).lean();
+      const pantry = await save(true).catch((err: { code?: number }) => {
+        // There is a pantry already: a double tap made it a moment ago, or it was checked later.
+        if (err.code === 11000) return save(false);
+        throw err;
+      });
+      if (!pantry) throw pantryChanged();
+      res.json(await toPantryDto(pantry.items));
     } catch (err) {
       next(err);
     }

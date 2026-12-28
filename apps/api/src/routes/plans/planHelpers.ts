@@ -213,6 +213,6 @@ export async function groceryListBody(userId: string, plan: PlanDoc, grocery: Pl
     weekStart: dayText(plan.weekStart),
     householdSize: grocery.householdSize,
     ...(grocery.restOfDay ? { restOfDay: dayText(grocery.restOfDay) } : {}),
-    ...(await loadGroceryList(userId, grocery)),
+    ...(await loadGroceryList(userId, grocery, plan.approvedAt)),
   };
 }

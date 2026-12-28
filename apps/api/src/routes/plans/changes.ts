@@ -210,10 +210,10 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
 
   /** The new grocery list of an approved plan, and what someone who already shopped still has to buy. */
   async function groceryAnswer(userId: string, plan: PlanDoc, grocery: PlanGrocery, budgetInr: number, shopped?: PlanGrocery): Promise<Pick<ChangedPlanResponse, 'groceryPreview' | 'groceryList' | 'alsoBuy'>> {
-    const [groceryList, ...before] = await Promise.all([
-      groceryListBody(userId, plan, grocery),
-      ...(shopped ? [shopped, { needs: grocery.atApproval! }].map((g) => loadGroceryList(userId, g)) : []),
-    ]);
+    const groceryList = await groceryListBody(userId, plan, grocery);
+    // After a check of the food at home, what was bought before is in those amounts: the list from the approval is history.
+    const lists = shopped ? [shopped, ...(groceryList.mealsLeftOnly ? [] : [{ householdSize: grocery.householdSize, needs: grocery.atApproval! }])] : [];
+    const before = await Promise.all(lists.map((g) => loadGroceryList(userId, g, plan.approvedAt)));
     const { planId, householdSize, restOfDay, totalCostInr, hasEstimates, unpricedCount } = groceryList;
     return {
       groceryPreview: { planId, householdSize, ...(restOfDay ? { restOfDay } : {}), totalCostInr, hasEstimates, unpricedCount, firstDay: restOfDay ?? groceryList.weekStart, budgetInr },

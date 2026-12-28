@@ -16,6 +16,7 @@ import { FoodAtHome } from '../../src/components/plan/FoodAtHome';
 import { PlanNotice } from '../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../src/components/plan/PlanSkeleton';
 import { RemakeSheet } from '../../src/components/plan/RemakeSheet';
+import { UncheckedHomeCard, useHomeEstimate } from '../../src/components/plan/UncheckedHomeCard';
 import { ReviewDayCard } from '../../src/components/plan/ReviewDayCard';
 import { formatRs } from '../../src/lib/budgetRules';
 import { formatNumber } from '../../src/lib/format';
@@ -106,6 +107,8 @@ export default function PlanReviewScreen() {
     enabled: isDraft,
     retry: shouldRetry,
   });
+
+  const estimate = useHomeEstimate(isDraft).data;
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/plan'));
   const showPlan = (next: PlanResponse) => queryClient.setQueryData<CurrentPlanResponse | null>(planKey, (now) => withPlan(now, next));
@@ -219,6 +222,7 @@ export default function PlanReviewScreen() {
       <Screen header={header} footer={footer} gap={12} paddingTop={spacing.xs}>
         <Text style={text.small}>{`${weekLabel(plan.days)}. Tap a dish for more options, or the arrows to swap it.`}</Text>
         {problem ? <PlanNotice problem={problem} /> : null}
+        {estimate?.unchecked ? <UncheckedHomeCard disabled={busy} onCheck={() => setHomeOpen(true)} /> : null}
         <WeekSummary plan={plan} grocery={grocery.data} failed={grocery.isError} budget={profile.data?.weeklyBudgetInr} disabled={busy} onRaise={() => setBudgetOpen(true)} onHome={() => setHomeOpen(true)} />
         {plan.days.map((day) => {
           const locked = waiting && day.date <= today;

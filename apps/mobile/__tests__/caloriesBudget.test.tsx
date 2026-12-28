@@ -1,3 +1,4 @@
+import { NO_ESTIMATE } from '../test-utils/estimateBody';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { CurrentPlanResponse, PlanDayMiss, PlanResponse, TargetsResponse } from '@eat2goal/shared';
@@ -106,6 +107,8 @@ beforeEach(() => {
       case `DELETE /plans/${DRAFT_ID}`:
         server.plan = { ...server.plan!, pendingDraft: undefined };
         return { ok: true, status: 204, json: async () => null };
+      case 'GET /pantry/estimate':
+        return jsonResponse(200, NO_ESTIMATE);
       default:
         throw new Error(`Unexpected call: ${call}`);
     }
