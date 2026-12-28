@@ -380,7 +380,7 @@ export function createProfileRouter({ jwtSecret, goalParser, now = () => new Dat
     try {
       const { pinnedMeals } = parseBody(savePinnedMealsRequestSchema, req.body);
 
-      const recipes = await RecipeModel.find({ _id: { $in: pinnedMeals.map((p) => p.recipeId) }, status: 'approved' })
+      const recipes = await RecipeModel.find({ _id: { $in: pinnedMeals.map((p) => p.recipeId) }, status: 'approved', hidden: { $ne: true } })
         .select('mealTypes')
         .lean();
       const slotsById = new Map(recipes.map((r) => [r._id.toString(), r.mealTypes]));

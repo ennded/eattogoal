@@ -4,7 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { leaveOutText, type ChangedPlanResponse, type CurrentPlanResponse, type MealType, type PlanMealResponse, type PlanResponse } from '@eat2goal/shared';
 import { ApiError, NetworkError, waitProblem } from './api';
 import { belowTargetText } from './planAdvice';
-import { fetchGroceryList, formatGrams } from './groceryService';
+import { formatRs } from './budgetRules';
+import { fetchGroceryList, formatGrams, overBudgetInr } from './groceryService';
 import { indiaToday } from './planDates';
 import {
   changePlanSafely,
@@ -108,6 +109,8 @@ export function usePlanChanges(current: CurrentPlanResponse | null | undefined, 
         return;
       }
       const { undoId, groceryPreview, groceryList, alsoBuy = [], ...changed } = outcome.answer;
+      const over = overBudgetInr(groceryPreview.totalCostInr, groceryPreview.budgetInr);
+      const overText = over > 0 ? `Your groceries are now about ${formatRs(over)} over your weekly budget.` : '';
       queryClient.setQueryData<CurrentPlanResponse | null>(planKey, (now) => withPlan(now, changed));
       const next = planForDay(changed, change.date, indiaToday()) ?? changed;
       if (groceryList) {
@@ -135,13 +138,13 @@ export function usePlanChanges(current: CurrentPlanResponse | null | undefined, 
         const low = day && belowTargetText(day, indiaToday());
         // An approved plan takes no new dish today.
         const canAdd = !approved || change.date > indiaToday();
-        setNote({ message: `${side?.name ?? 'Side'} removed.${low ? ` ${low}${canAdd ? ' You can add a dish if you like.' : ''}` : ''}`, durationMs: UNDO_MS });
+        setNote({ message: `${side?.name ?? 'Side'} removed.${low ? ` ${low}${canAdd ? ' You can add a dish if you like.' : ''}` : ''}${overText ? ` ${overText}` : ''}`, durationMs: UNDO_MS });
         return;
       }
       setNote({
-        message: `${said}${leaveOut?.length ? `. ${leaveOutText(leaveOut)}` : ''}${alsoBuyText(alsoBuy)}`,
+        message: `${said}${leaveOut?.length ? `. ${leaveOutText(leaveOut)}` : ''}${alsoBuyText(alsoBuy)}${overText ? `. ${overText}` : ''}`,
         ...(undoId ? { action: 'undo' as const } : {}),
-        ...(undoId || alsoBuy.length > 0 ? { durationMs: UNDO_MS } : {}),
+        ...(undoId || overText || alsoBuy.length > 0 ? { durationMs: UNDO_MS } : {}),
       });
     },
     onError: (err, { change, keeps }) => {

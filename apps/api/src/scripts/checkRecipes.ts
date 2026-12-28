@@ -26,6 +26,8 @@ export interface FileRecipe {
   mealTypes: string[];
   regions: string[];
   seasonings?: RecipeSeasonings;
+  /** Not planned or suggested any more. */
+  hidden?: boolean;
 }
 
 export interface RecipeCheck {

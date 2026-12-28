@@ -275,6 +275,7 @@ describe('Rule 1: a low weight with the goal "Lose weight"', () => {
     answers['POST /plans'] = () => jsonResponse(409, errorBody('WEIGHT_LOSS_PAUSED', 'Paused'));
     await open(PlanScreen);
     await press('plan-build');
+    await press('home-skip');
     expect(await screen.findByTestId('low-weight-card')).toBeTruthy();
   });
 

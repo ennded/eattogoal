@@ -204,8 +204,8 @@ describe('swap, add, remove and undo', () => {
   it('an allergy or diet conflict is always blocked, also when the app sends it anyway', async () => {
     const user = await newUser({ allergens: ['milk'] });
     const plan = await user.ok('post', '/plans');
-    const milk = (await RecipeModel.findOne({ 'computed.allergens': 'milk', 'computed.dietType': 'veg', mealTypes: 'lunch' }))!;
-    const meat = (await RecipeModel.findOne({ 'computed.dietType': 'nonveg', 'computed.allergens': { $ne: 'milk' }, mealTypes: 'lunch' }))!;
+    const milk = (await RecipeModel.findOne({ 'computed.allergens': 'milk', 'computed.dietType': 'veg', mealTypes: 'lunch', hidden: { $ne: true } }))!;
+    const meat = (await RecipeModel.findOne({ 'computed.dietType': 'nonveg', 'computed.allergens': { $ne: 'milk' }, mealTypes: 'lunch', hidden: { $ne: true } }))!;
     for (const recipe of [milk, meat]) {
       for (const path of ['swap', 'dishes']) {
         expectError(await user.call('post', `/plans/${plan.id}/${path}`, { ...LUNCH, recipeId: recipe.id }), 409, 'DISH_BLOCKED');
@@ -372,7 +372,7 @@ describe('the day a new plan starts', () => {
     const user = await newUser();
     const old = await user.ok('post', '/plans');
     // Put a dish with milk on today's dinner, so the new allergy hits it (weeks are random: it may be there already)
-    const milk = (await RecipeModel.findOne({ 'computed.allergens': 'milk', 'computed.dietType': 'veg', mealTypes: 'dinner' }))!;
+    const milk = (await RecipeModel.findOne({ 'computed.allergens': 'milk', 'computed.dietType': 'veg', mealTypes: 'dinner', hidden: { $ne: true } }))!;
     if (mainOf(old, MONDAY, 'dinner').recipeId !== milk.id) await user.ok('post', `/plans/${old.id}/swap`, { date: MONDAY, slot: 'dinner', recipeId: milk.id });
     await user.approve(old.id);
     await ProfileModel.updateOne({ userId: user.id }, { allergens: ['milk'] });

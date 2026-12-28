@@ -26,6 +26,8 @@ export { changeDish, removeDish, removeSide, dishOptions, MAX_ADDED_PER_MEAL } f
 export type { ChangeResult, DishBlock, DishChange, DishOption } from './changeDay.js';
 export { buildWeek, summarizeWeek, isNumberWarning, WEEK_DAYS, NEW_MEAL_SHARE, MAX_TREATS_PER_DAY, WEEKDAY_NAMES, VARIETY_WARNING } from './buildWeek.js';
 export type { WeekContext, WeekPin, WeekMeal, WeekDay, WeekAverages, WeekSummary, BuiltWeek } from './buildWeek.js';
+export { fitWeekToBudget, MIN_DIFFERENT_DISHES, MAX_BUDGET_TRIES } from './budgetWeek.js';
+export type { FittedWeek, FitOptions } from './budgetWeek.js';
 export type {
   PlannerRecipe,
   PlannerProfile,

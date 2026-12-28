@@ -36,6 +36,8 @@ interface Server {
   budgetError?: string;
   /** The grocery total of the waiting draft. The old list costs Rs 350. */
   draftTotal: number;
+  /** The grocery total of the first draft. */
+  planTotal: number;
 }
 let server: Server;
 let requests: { call: string; body: Record<string, unknown> | undefined }[];
@@ -56,7 +58,7 @@ const approvedPlan = (overrides: Partial<CurrentPlanResponse> = {}): CurrentPlan
 beforeEach(() => {
   jest.clearAllMocks();
   useAuthStore.setState({ status: 'signedIn', accessToken: 'access-1', user: testUser });
-  server = { plan: planBody({ builtWith: BUILT_WITH }), targets: { ...targetsBody, calorieRange: RANGE }, budget: 3000, draftTotal: 290 };
+  server = { plan: planBody({ builtWith: BUILT_WITH }), targets: { ...targetsBody, calorieRange: RANGE }, budget: 3000, draftTotal: 290, planTotal: 1500 };
   requests = [];
   globalThis.fetch = jest.fn(async (url: string, init: RequestInit) => {
     const call = `${init.method} ${url.split('/api/v1')[1]}`;
@@ -82,7 +84,7 @@ beforeEach(() => {
       case `GET /plans/${PLAN_ID}/grocery-list`:
         return jsonResponse(200, groceryBody());
       case `GET /plans/${PLAN_ID}/grocery-preview`:
-        return jsonResponse(200, previewBody(PLAN_ID));
+        return jsonResponse(200, previewBody(PLAN_ID, server.planTotal));
       case `GET /plans/${DRAFT_ID}/grocery-preview`:
         return jsonResponse(200, { planId: DRAFT_ID, firstDay: '2026-12-07', householdSize: 2, totalCostInr: server.draftTotal, hasEstimates: true, unpricedCount: 0 });
       case `POST /plans/${DRAFT_ID}/swap`: {
@@ -184,7 +186,8 @@ describe('Calories', () => {
 });
 
 describe('Budget', () => {
-  it('shows the planned cost against the budget', async () => {
+  it('shows the grocery total (full packs) against the budget, not the cost of the grams', async () => {
+    server.plan = planBody({ builtWith: BUILT_WITH, summary: { ...planBody().summary, estimatedGroceryCostInr: 700 } });
     await open(PlanScreen);
     expect(await screen.findByTestId('budget-card')).toHaveTextContent(/About Rs 1,500 of Rs 3,000/);
     expect(screen.queryByTestId('budget-over')).toBeNull();
@@ -237,12 +240,13 @@ describe('Budget', () => {
 
   it('"Make a cheaper plan" asks first, then asks the API for one', async () => {
     server.budget = 1200;
-    server.build = () => jsonResponse(201, draft({ summary: { ...planBody().summary, estimatedGroceryCostInr: 1100 } }));
+    server.build = () => jsonResponse(201, draft());
     await open(PlanScreen);
     await fireEvent.press(await screen.findByTestId('budget-cheaper'));
     expect(sent('POST /plans')).toEqual([]);
     await fireEvent.press(screen.getByTestId('remake-confirm'));
-    expect(await screen.findByText('New plan ready, about Rs 400 cheaper')).toBeTruthy();
+    expect(await screen.findByText('Cheaper plan ready. Check it, then approve.')).toBeTruthy();
+    expect(await screen.findByTestId('budget-cost')).toHaveTextContent('About Rs 290');
     expect(sent('POST /plans')).toEqual([{ cheaper: true }]);
   });
 
@@ -291,7 +295,7 @@ describe('An approved plan stays until the user confirms', () => {
   });
 
   it('a lower food cost never promises lower groceries', async () => {
-    server.budget = 1200;
+    server.budget = 300;
     server.draftTotal = 350;
     server.build = () => jsonResponse(201, draft({ summary: { ...planBody().summary, estimatedGroceryCostInr: 1100 } }));
     await open(PlanScreen);

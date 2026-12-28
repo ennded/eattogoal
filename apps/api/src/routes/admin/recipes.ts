@@ -40,6 +40,7 @@ function toRecipeDto(doc: HydratedDocument<RecipeDocument>): Recipe {
     steps: [...doc.steps],
     cookMinutes: doc.cookMinutes ?? null,
     seasonings: plainSeasonings(doc.seasonings),
+    hidden: doc.hidden ?? false,
     computed: doc.computed,
   };
 }

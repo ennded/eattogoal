@@ -28,6 +28,7 @@ function setApi(answers: { current: Answer; build?: Answer; approve?: Answer; ta
     const call = `${init.method} ${url.replace('http://10.0.2.2:4000/api/v1', '')}`;
     if (call === 'GET /plans/current') return answers.current();
     if (call === 'GET /profile/targets') return (answers.targets ?? (() => jsonResponse(200, targetsBody)))();
+    if (call === 'GET /pantry/staples') return jsonResponse(200, { items: [] });
     if (call === `GET /plans/${PLAN_ID}/grocery-preview`) return jsonResponse(200, previewBody(PLAN_ID));
     if (call === `POST /plans/${PLAN_ID}/swap` && answers.swap) return answers.swap();
     if (call === 'POST /plans' && answers.build) return answers.build();
@@ -36,6 +37,12 @@ function setApi(answers: { current: Answer; build?: Answer; approve?: Answer; ta
   });
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   return { answers, calls: () => fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url.split('/api/v1')[1]}`) };
+}
+
+/** Before the first plan the app asks what is at home. "Skip" goes on. */
+async function pressBuild() {
+  await fireEvent.press(await screen.findByText('Build my week'));
+  await fireEvent.press(await screen.findByTestId('home-skip'));
 }
 
 /** Approving is on the final list: Plan tab, "Review and approve", "Approve plan". */
@@ -80,7 +87,7 @@ describe('Plan: loading and no plan', () => {
     await renderPlan();
 
     expect(await screen.findByText('No plan yet')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Build my week'));
+    await pressBuild();
 
     expect(await screen.findByText('Review and approve')).toBeTruthy();
     expect(screen.getByText('Besan chilla 1')).toBeTruthy();
@@ -285,7 +292,7 @@ describe('Plan: other screens', () => {
   ])('build answers %s %s: opens %s', async (status, code, target) => {
     setApi({ current: noPlan, build: apiError(status, code) });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Build my week'));
+    await pressBuild();
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(target));
   });
 });
@@ -329,7 +336,7 @@ describe('Plan: 409 errors', () => {
   it('PLAN_ALREADY_APPROVED on build: Reload shows the approved plan', async () => {
     const api = setApi({ current: noPlan, build: apiError(409, 'PLAN_ALREADY_APPROVED') });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Build my week'));
+    await pressBuild();
     expect(await screen.findByText('You already have an approved plan')).toBeTruthy();
 
     api.answers.current = () => jsonResponse(200, planBody({ status: 'approved' }));
@@ -340,7 +347,7 @@ describe('Plan: 409 errors', () => {
   it('NO_SAFE_PLAN on build: a kind message, and no broken plan', async () => {
     setApi({ current: noPlan, build: apiError(409, 'NO_SAFE_PLAN') });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Build my week'));
+    await pressBuild();
     expect(await screen.findByText('We need a little more to plan safely')).toBeTruthy();
     expect(screen.getByText(/we never relax an allergy rule/)).toBeTruthy();
     expect(screen.queryByTestId('meal-lunch')).toBeNull();
@@ -349,7 +356,7 @@ describe('Plan: 409 errors', () => {
   it('NO_RECIPES on build says why, and can be tried again', async () => {
     setApi({ current: noPlan, build: apiError(409, 'NO_RECIPES') });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Build my week'));
+    await pressBuild();
     expect(await screen.findByText('No meals fit your choices yet')).toBeTruthy();
     expect(screen.getByText('Try again')).toBeTruthy();
   });
@@ -379,7 +386,7 @@ describe('Plan: offline and server faults', () => {
   it('a server fault on build shows our own text, not the server message', async () => {
     setApi({ current: noPlan, build: apiError(500, 'INTERNAL') });
     await renderPlan();
-    await fireEvent.press(await screen.findByText('Build my week'));
+    await pressBuild();
     expect(await screen.findByText("We couldn't build your plan")).toBeTruthy();
     expect(screen.queryByText(/API text/)).toBeNull();
   });

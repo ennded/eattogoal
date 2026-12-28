@@ -54,6 +54,8 @@ export const groceryPreviewResponseSchema = groceryListResponseSchema
   .extend({
     /** The first day the list buys food for. */
     firstDay: z.iso.date(),
+    /** The user's weekly budget, to compare the total with. */
+    budgetInr: z.number().optional(),
   });
 export type GroceryPreviewResponse = z.infer<typeof groceryPreviewResponseSchema>;
 
@@ -62,3 +64,20 @@ export const pantryResponseSchema = z.object({
   items: z.array(z.object({ foodId: objectIdString, name: z.string(), grams: z.number() })),
 });
 export type PantryResponse = z.infer<typeof pantryResponseSchema>;
+
+/** GET /pantry/staples: basic foods many homes have, one row for each food. */
+export const pantryStaplesResponseSchema = z.object({
+  items: z.array(
+    z.object({
+      foodId: objectIdString,
+      /** Short name, such as "Toor dal". */
+      label: z.string(),
+      /** One shop pack: what one tap saves. */
+      packGrams: z.number().positive(),
+      /** Saved at home now. 0: the user did not say they have it. */
+      grams: z.number().nonnegative(),
+    }),
+  ),
+});
+export type PantryStaplesResponse = z.infer<typeof pantryStaplesResponseSchema>;
+export type PantryStaple = PantryStaplesResponse['items'][number];

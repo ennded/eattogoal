@@ -7,6 +7,7 @@ import {
   type GroceryListResponse,
   type GroceryPreviewResponse,
   type PantryResponse,
+  type PlanResponse,
 } from '@eat2goal/shared';
 import { ApiError, NetworkError, apiRequest, waitProblem } from './api';
 import { formatRs } from './budgetRules';
@@ -31,20 +32,20 @@ export function fetchPantry(): Promise<PantryResponse> {
 const sameFood = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
- * Loads the pantry fresh, keeps every other food, sets this one (0 removes it), then sends PUT /pantry,
+ * Loads the pantry fresh, keeps every other food, sets these (0 removes one), then sends PUT /pantry,
  * which replaces the whole list.
  *
  * UNKNOWN_FOOD: a food was deleted between our GET and PUT. GET leaves deleted foods out, so one more
  * GET and PUT fixes it. If it fails again, the food being saved is the deleted one: the error goes to the user.
  */
-async function writeAmount(foodId: string, grams: number, retried = false): Promise<PantryResponse> {
+async function writeAmounts(changes: { foodId: string; grams: number }[], retried = false): Promise<PantryResponse> {
   const pantry = await fetchPantry();
-  const others = pantry.items.filter((i) => !sameFood(i.foodId, foodId)).map((i) => ({ foodId: i.foodId, grams: i.grams }));
-  const items = grams > 0 ? [...others, { foodId, grams }] : others;
+  const others = pantry.items.filter((i) => !changes.some((c) => sameFood(i.foodId, c.foodId))).map((i) => ({ foodId: i.foodId, grams: i.grams }));
+  const items = [...others, ...changes.filter((c) => c.grams > 0)];
   try {
     return await apiRequest('/pantry', pantryResponseSchema, { method: 'PUT', body: { items } });
   } catch (err) {
-    if (!retried && err instanceof ApiError && err.code === 'UNKNOWN_FOOD') return writeAmount(foodId, grams, true);
+    if (!retried && err instanceof ApiError && err.code === 'UNKNOWN_FOOD') return writeAmounts(changes, true);
     throw err;
   }
 }
@@ -52,12 +53,15 @@ async function writeAmount(foodId: string, grams: number, retried = false): Prom
 // Saves run one at a time: PUT replaces the whole pantry, so two saves at once could undo each other.
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Sets how many raw grams of a food are at home. Waits for any save that is still running. */
-export function setPantryAmount(foodId: string, grams: number): Promise<PantryResponse> {
-  const run = queue.then(() => writeAmount(foodId, grams));
+/** Sets how many raw grams of some foods are at home, in one save. Waits for any save that is still running. */
+export function setPantryAmounts(changes: { foodId: string; grams: number }[]): Promise<PantryResponse> {
+  const run = queue.then(() => writeAmounts(changes));
   queue = run.catch(() => undefined);
   return run;
 }
+
+/** The same for one food. */
+export const setPantryAmount = (foodId: string, grams: number): Promise<PantryResponse> => setPantryAmounts([{ foodId, grams }]);
 
 // ---------------------------------------------------------------------------------------------
 // Amounts
@@ -133,6 +137,19 @@ export function budgetLine(list: GroceryListResponse, budgetInr: number | null |
   else text = `About ${formatRs(total)} of your ${formatRs(budgetInr)} budget`;
   if (list.unpricedCount > 0) text += `. ${itemsWithoutPrice(list.unpricedCount)}`;
   return { text, over };
+}
+
+/** Whole rupees the groceries cost above the weekly budget. 0: inside it, or there is no budget. */
+export const overBudgetInr = (totalInr: number, budgetInr: number | null | undefined): number =>
+  budgetInr != null && budgetInr > 0 ? Math.max(0, Math.round(totalInr) - budgetInr) : 0;
+
+/**
+ * This draft is still as it was made, and it was over the budget then: the planner looked for a cheaper week and found none.
+ * So its total is the lowest one we found. Not after a swap, or when prices or food at home changed.
+ */
+export function isLowestFound(plan: Pick<PlanResponse, 'status' | 'groceryAtBuild'>, totalInr: number, budgetInr: number): boolean {
+  const built = plan.groceryAtBuild;
+  return plan.status === 'draft' && built !== undefined && built.budgetInr === budgetInr && Math.round(built.totalInr) > budgetInr && Math.round(built.totalInr) === Math.round(totalInr);
 }
 
 const MAX_TOP_ITEMS = 3;

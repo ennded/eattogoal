@@ -344,8 +344,8 @@ export { alsoBuy, mealNeeds, sumNeeds, totalNeeds, subtractPantry, choosePacks, 
 export type { FoodGrams, GroceryNeed, ShopItem, PackCount, GroceryLine, GroceryList } from './grocery/groceryList.js';
 export { MAX_PANTRY_ITEMS, MAX_PANTRY_GRAMS, pantryItemSchema, savePantryRequestSchema } from './grocery/schema.js';
 export type { PantryItem } from './grocery/schema.js';
-export { packCountSchema, groceryLineSchema, groceryListResponseSchema, groceryPreviewResponseSchema, pantryResponseSchema } from './grocery/responses.js';
-export type { GroceryLineResponse, GroceryListResponse, GroceryPreviewResponse, PantryResponse } from './grocery/responses.js';
+export { packCountSchema, groceryLineSchema, groceryListResponseSchema, groceryPreviewResponseSchema, pantryResponseSchema, pantryStaplesResponseSchema } from './grocery/responses.js';
+export type { GroceryLineResponse, GroceryListResponse, GroceryPreviewResponse, PantryResponse, PantryStaple, PantryStaplesResponse } from './grocery/responses.js';
 
 export { recipeDetailIngredientSchema, recipeDetailResponseSchema, scaleIngredients } from './recipes/detail.js';
 export type { RecipeDetailIngredient, RecipeDetailResponse, PortionIngredient } from './recipes/detail.js';

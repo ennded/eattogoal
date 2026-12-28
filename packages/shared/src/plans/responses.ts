@@ -91,6 +91,8 @@ export const planResponseSchema = z.object({
   days: z.array(planDayResponseSchema).min(1),
   /** Missing on plans that were built before this was saved. */
   builtWith: planBuiltWithSchema.optional(),
+  /** The grocery total when the plan was made, and the budget it was made for. Above the budget: the lowest total we found. */
+  groceryAtBuild: z.object({ totalInr: z.number(), budgetInr: z.number() }).optional(),
   /** An approved plan whose dishes can be changed from tomorrow on. Missing on plans that were approved before this existed. */
   canChange: z.boolean().optional(),
 });

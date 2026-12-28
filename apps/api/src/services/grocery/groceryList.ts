@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { buildGroceryList, mealNeeds, shownFoodName, totalNeeds, type FoodGrams, type GroceryList, type MealType, type ProteinSide, type WeekDay } from '@eat2goal/shared';
+import { buildGroceryList, mealNeeds, shownFoodName, totalNeeds, type FoodGrams, type GroceryList, type MealType, type ProteinSide, type ShopItem, type WeekDay } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
 import type { PlanGrocery } from '../../models/MealPlan.js';
@@ -60,19 +60,12 @@ export function changeGrocery(grocery: PlanGrocery, day: WeekDay, slots: MealTyp
   };
 }
 
-/** Saved needs minus the user's pantry as it is now, in packs and prices as they are now. */
-export async function loadGroceryList(userId: string, grocery: Pick<PlanGrocery, 'needs'>): Promise<GroceryList> {
-  const [pantry, items, foods] = await Promise.all([
-    PantryModel.findOne({ userId }).lean(),
-    GroceryItemModel.find({ foodIds: { $in: grocery.needs.map((n) => n.foodId) } }).lean(),
-    FoodModel.find({ _id: { $in: grocery.needs.map((n) => n.foodId) } }, { name: 1, displayName: 1, certifiedGlutenFree: 1 }).lean(),
-  ]);
-  // The name as it is now: an older plan was saved with the older name.
-  const shown = new Map(foods.map((f) => [f._id.toString(), shownFoodName(f)]));
-  return buildGroceryList(
-    grocery.needs.map((n) => ({ foodId: n.foodId.toString(), name: shown.get(n.foodId.toString()) ?? n.name, grams: n.rawGrams })),
-    (pantry?.items ?? []).map((i) => ({ foodId: i.foodId.toString(), grams: i.grams })),
-    items.map((item) => ({
+/** The user's food at home and the shop items for these foods, as they are now. */
+export async function loadShop(userId: string, foodIds: (string | Types.ObjectId)[]): Promise<{ pantry: FoodGrams[]; items: ShopItem[] }> {
+  const [pantry, items] = await Promise.all([PantryModel.findOne({ userId }).lean(), GroceryItemModel.find({ foodIds: { $in: foodIds } }).lean()]);
+  return {
+    pantry: (pantry?.items ?? []).map((i) => ({ foodId: i.foodId.toString(), grams: i.grams })),
+    items: items.map((item) => ({
       id: item._id.toString(),
       name: item.name,
       foodIds: item.foodIds.map((id) => id.toString()),
@@ -81,5 +74,20 @@ export async function loadGroceryList(userId: string, grocery: Pick<PlanGrocery,
       pricePer100g: item.pricePer100g,
       priceSource: item.priceSource,
     })),
+  };
+}
+
+/** Saved needs minus the user's pantry as it is now, in packs and prices as they are now. */
+export async function loadGroceryList(userId: string, grocery: Pick<PlanGrocery, 'needs'>): Promise<GroceryList> {
+  const [{ pantry, items }, foods] = await Promise.all([
+    loadShop(userId, grocery.needs.map((n) => n.foodId)),
+    FoodModel.find({ _id: { $in: grocery.needs.map((n) => n.foodId) } }, { name: 1, displayName: 1, certifiedGlutenFree: 1 }).lean(),
+  ]);
+  // The name as it is now: an older plan was saved with the older name.
+  const shown = new Map(foods.map((f) => [f._id.toString(), shownFoodName(f)]));
+  return buildGroceryList(
+    grocery.needs.map((n) => ({ foodId: n.foodId.toString(), name: shown.get(n.foodId.toString()) ?? n.name, grams: n.rawGrams })),
+    pantry,
+    items,
   );
 }

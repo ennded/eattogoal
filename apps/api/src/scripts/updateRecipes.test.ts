@@ -90,6 +90,19 @@ describe('updateRecipes', () => {
     expect(again.filter((l) => !/kept as saved|not found, skipped/.test(l))).toEqual([]);
   });
 
+  it('hides a dish the file hides, keeps its status, and never overrules an admin', async () => {
+    const data = { ...DATA, recipes: DATA.recipes.map((r) => (r.previousName === 'Dal Tadka' || r.previousName === 'Dal Curd' ? { ...r, hidden: true } : r)) };
+    await RecipeModel.updateOne({ name: 'Dal Curd' }, { hidden: false }); // an admin wants this one
+    const before = await everything();
+    const { report } = await updateRecipes(data, false);
+    expect(report.filter((l) => l.includes('hidden: not planned or suggested any more')).map((l) => l.split(':')[0])).toEqual(['Recipe Dal Tadka']);
+    expect(await everything()).toBe(before);
+
+    await updateRecipes(data, true);
+    expect(await RecipeModel.findOne({ name: 'Dal Tadka (Tempered Lentils)' }).lean()).toMatchObject({ hidden: true, status: 'approved' });
+    expect((await RecipeModel.find({ hidden: true })).length).toBe(1);
+  });
+
   it('counts what it means for saved plans, without naming a user', async () => {
     const meal = async (name: string) => ({ slot: 'lunch', kind: 'recipe', recipeId: (await RecipeModel.findOne({ name }))!._id, name });
     const today = new Date('2026-06-15T00:00:00Z');

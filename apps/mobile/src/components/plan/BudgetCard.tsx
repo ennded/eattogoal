@@ -13,6 +13,10 @@ interface BudgetCardProps {
   onChange: () => void;
   /** Left out while a new draft already waits. */
   onCheaper?: () => void;
+  /** Mark food at home, which takes it off the list. */
+  onHome?: () => void;
+  /** No week fits the budget: this is the lowest total we found. */
+  lowestFound?: boolean;
   /** What the cost is. The Plan tab shows the food cost, the Grocery tab the total of the list. */
   label?: string;
   note?: string;
@@ -27,6 +31,8 @@ export function BudgetCard({
   disabled,
   onChange,
   onCheaper,
+  onHome,
+  lowestFound = false,
   label = 'Estimated food cost',
   note = 'For the food you use. Shops sell full packs, so the bill can be higher.',
   children,
@@ -61,11 +67,17 @@ export function BudgetCard({
       </View>
       {isOver ? (
         <>
+          {lowestFound ? (
+            <Text style={text.body} testID="budget-no-fit">
+              {`No plan fits your budget yet. Lowest total we found: ${formatRs(Math.round(costInr))}. We never lower your calories or protein to save money.`}
+            </Text>
+          ) : null}
           <Text style={styles.over} testID="budget-over">{`About ${formatRs(over)} over your weekly budget`}</Text>
-          {onCheaper ? (
+          {onHome ? <Button title="Mark food at home" variant="secondary" onPress={onHome} disabled={disabled} testID="budget-home" /> : null}
+          {onCheaper && !lowestFound ? (
             <Button title="Make a cheaper plan" variant="secondary" onPress={onCheaper} disabled={disabled} testID="budget-cheaper" />
           ) : null}
-          <Button title="Change budget" variant="secondary" onPress={onChange} disabled={disabled} testID="budget-change" />
+          <Button title={lowestFound ? 'Raise budget' : 'Change budget'} variant="secondary" onPress={onChange} disabled={disabled} testID="budget-change" />
         </>
       ) : null}
       <Text style={text.small} testID="budget-note">
