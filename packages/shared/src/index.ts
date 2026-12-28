@@ -351,3 +351,5 @@ export type { Leftover } from './grocery/leftovers.js';
 
 export { recipeDetailIngredientSchema, recipeDetailResponseSchema, scaleIngredients } from './recipes/detail.js';
 export type { RecipeDetailIngredient, RecipeDetailResponse, PortionIngredient } from './recipes/detail.js';
+export { middle, parseIngredient, parseServings } from './recipes/amounts.js';
+export type { AmountProblem, FoodWeight, IngredientAmount, ParsedIngredient } from './recipes/amounts.js';
