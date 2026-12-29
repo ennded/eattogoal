@@ -4,7 +4,7 @@ import { createRng } from './rng.js';
 
 /** A cheaper week keeps at least this many different dishes, or as many as the first week had when that is fewer. */
 export const MIN_DIFFERENT_DISHES = 18;
-/** Most weeks that are built to find one inside the budget. */
+/** Most weeks that are built to find one inside the budget. A number and not a time, so the same input always gives the same week. */
 export const MAX_BUDGET_TRIES = 15;
 
 export interface FitOptions {
@@ -15,8 +15,7 @@ export interface FitOptions {
   price: (week: BuiltWeek) => GroceryList;
   /** Called between two tries. The API lets other requests run here. */
   pause?: () => Promise<void>;
-  /** True: stop now and keep the best week so far. */
-  outOfTime?: () => boolean;
+  maxTries?: number;
 }
 
 export interface FittedWeek {
@@ -43,7 +42,7 @@ const wastedInr = (line: GroceryLine) => (line.packGrams > 0 ? ((line.costInr ??
  * Diet, allergy and "I avoid" rules are those of `buildWeek`: they are never relaxed. Pinned dishes stay.
  */
 export async function fitWeekToBudget(first: BuiltWeek, context: WeekContext, options: FitOptions): Promise<FittedWeek> {
-  const { seed, limitInr, price, pause, outOfTime } = options;
+  const { seed, limitInr, price, pause, maxTries = MAX_BUDGET_TRIES } = options;
   const pinned = new Set((context.pins ?? []).map((p) => p.recipeId));
   const minDishes = Math.min(MIN_DIFFERENT_DISHES, differentDishes(first));
   const buildWithout = (foodIds: ReadonlySet<string>) =>
@@ -69,7 +68,7 @@ export async function fitWeekToBudget(first: BuiltWeek, context: WeekContext, op
     return true;
   };
 
-  for (let i = 0; i < MAX_BUDGET_TRIES && best.list.totalCostInr > limitInr && !outOfTime?.(); i++) {
+  for (let i = 0; i < maxTries && best.list.totalCostInr > limitInr; i++) {
     await pause?.();
     if (i === 0) {
       accept(buildWithout(without)); // the same foods, but low-cost dishes

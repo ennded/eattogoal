@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildGroceryList, sumNeeds, type ShopItem } from '../grocery/groceryList.js';
 import type { MealType } from '../schemas/enums.js';
+import { balanceWeek } from './balanceWeek.js';
 import { MAX_BUDGET_TRIES, MIN_DIFFERENT_DISHES, fitWeekToBudget, type FitOptions } from './budgetWeek.js';
 import { BUDGET_WARNING } from './buildDay.js';
 import { buildWeek, type BuiltWeek, type WeekContext } from './buildWeek.js';
@@ -125,12 +126,33 @@ describe('fitWeekToBudget', () => {
     expect(list.unpricedCount).toBeLessThanOrEqual(price(first).unpricedCount);
   });
 
-  it('stops when the time is over, and after the most tries', async () => {
+  it('stops after the most tries', async () => {
     const pause = vi.fn(async () => undefined);
-    const stopped = await fit(1, { limitInr: 1, pause, outOfTime: () => true });
-    expect([stopped.week === stopped.first, stopped.fits, pause.mock.calls.length]).toEqual([true, false, 0]);
+    const none = await fit(1, { limitInr: 1, pause, maxTries: 0 });
+    expect([none.week === none.first, none.fits, pause.mock.calls.length]).toEqual([true, false, 0]);
+    await fit(1, { limitInr: 1, pause, maxTries: 3 });
+    expect(pause).toHaveBeenCalledTimes(3);
+    pause.mockClear();
     await fit(1, { limitInr: 1, pause });
-    expect(pause.mock.calls.length).toBeLessThanOrEqual(MAX_BUDGET_TRIES);
+    expect(pause).toHaveBeenCalledTimes(MAX_BUDGET_TRIES);
+  });
+
+  it.each(SEEDS)('seed %i: the same input always gives the same week, also on a slow computer', async (seed) => {
+    // Nothing fits Rs 1, so every try is used. The second run sees a clock that jumps a minute at each look.
+    const run = async () => {
+      const ctx = context();
+      const { week } = await fit(seed, { limitInr: 1 }, ctx);
+      return balanceWeek(week, ctx, { price: (days) => priceWith()({ ...week, days }), limitInr: 1 });
+    };
+    const fast = await run();
+    const { performance } = globalThis as unknown as { performance: { now: () => number } }; // not in the types of this package
+    let clock = 0;
+    const spies = [vi.spyOn(performance, 'now'), vi.spyOn(Date, 'now')].map((spy) => spy.mockImplementation(() => (clock += 60_000)));
+    try {
+      expect(await run()).toEqual(fast);
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
   });
 });
 

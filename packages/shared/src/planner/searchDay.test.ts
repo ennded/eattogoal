@@ -81,6 +81,16 @@ describe('createDaySearch', () => {
     }
   });
 
+  it('of two equally good days, the one with more protein is chosen, and then the first in the list', () => {
+    const options = { ...OPTIONS, extraProteinPoints: 0 };
+    const pick = (dinner: SearchItem[]) =>
+      createDaySearch({ breakfast: [item('b', portion(500, 25, 14))], lunch: [item('l', portion(700, 35, 19))], snack: [item('s', portion(200, 10, 6))], dinner }, [], sideNumbers, options)
+        .find({ ...LIMITS, minProtein: 90 })?.items.at(-1)?.recipe.id;
+    const [low, high, same] = [item('low', portion(600, 30, 17), 5), item('high', portion(600, 36, 17), 5), item('same', portion(600, 36, 17), 5)];
+    expect(pick([low, high, same])).toBe('high');
+    expect(pick([same, low, high])).toBe('same');
+  });
+
   it('a treat slot is left out', () => {
     const search = createDaySearch({ breakfast: [item('b', portion(900, 45, 25))], lunch: [item('l', portion(1000, 55, 28))], snack: undefined, dinner: undefined }, [], sideNumbers, OPTIONS);
     expect(search.find(LIMITS)?.items.map((x) => x.recipe.id)).toEqual(['b', 'l']);

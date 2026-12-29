@@ -1,5 +1,4 @@
 import { randomInt } from 'node:crypto';
-import { performance } from 'node:perf_hooks';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { Router } from 'express';
 import type { Types } from 'mongoose';
@@ -58,8 +57,6 @@ import { toDayDocument, toDayDto, toPlanDto, toWeekDays } from './planMapping.js
 const MAX_DAYS_AHEAD = 7;
 /** "Make a cheaper plan" starts from up to this many weeks, until one meets its targets as well as the shown plan. */
 const CHEAPER_TRIES = 3;
-/** The search for a week inside the budget stops after this long and keeps the cheapest week so far. */
-const BUDGET_SEARCH_MS = 3000;
 /** For a user with an allergy, a week that misses its targets is built again up to this many times in total. */
 const SAFE_TRIES = 3;
 
@@ -203,13 +200,11 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       const shownInr = shown ? priceOf(shownDays, sources.recipes).totalCostInr : Infinity;
       // A cheaper plan has to cost less than the one the user sees, also when that one is inside the budget.
       const limitInr = Math.min(weeklyBudgetInr, shownInr - 1);
-      const started = performance.now();
       const fitted = await fitWeekToBudget(week, weekContext, {
         seed,
         limitInr,
         price: (built) => priceOf(built.days),
         pause: async () => { await nextTurn(); },
-        outOfTime: () => performance.now() - started > BUDGET_SEARCH_MS,
       });
       if (fitted.list.totalCostInr >= shownInr) throw noCheaperPlan();
       // Last: the average calories of the week close to the target, inside the same budget. The closest week is fine too.
