@@ -5,6 +5,8 @@ import {
   PROTEIN_G_PER_KG_FLOOR,
   PROTEIN_SHORT_MIN_PERCENT,
   PROTEIN_SHORT_WARNING,
+  balanceWeek,
+  buildGroceryList,
   buildWeek,
   calculateTargets,
   createRng,
@@ -13,6 +15,9 @@ import {
   scaleIngredients,
   soyaProblems,
   sumNeeds,
+  summarizeWeek,
+  weekCalorieGap,
+  type BalanceOptions,
   type ActivityLevel,
   type MainGoal,
   type PlanContext,
@@ -209,6 +214,39 @@ describe('home recipes with sides', () => {
     expect(batata.sides![0]).toBe('bhakri');
     expect(batata.allergens).not.toContain('gluten');
   });
+});
+
+describe('the average of the week', () => {
+  // Without a budget limit: with one, a week may stay further away (see balanceWeek.test.ts).
+  const noPrices: BalanceOptions = { price: () => buildGroceryList([], [], []), limitInr: Infinity };
+  it.each(['lose', 'eat_healthy', 'gain'] as const)('%s: within 3 percent of the target, or the closest safe week, and no day gets worse', async (goal) => {
+    let [within, all] = [0, 0];
+    for (const diet of ['veg', 'nonveg', 'jain']) {
+      const weeks = await weeksOf('with home recipes', goal, diet);
+      for (const { context, days } of weeks) {
+        const first = { weekStart: MONDAY, days, misses: 0, ...summarizeWeek(days, context.profile) };
+        const { week, stoppedBy } = await balanceWeek(first, { ...context, weekStart: MONDAY }, noPrices);
+        const gap = Math.abs(weekCalorieGap(week.days, context.targets.calories));
+        all += 1;
+        if (stoppedBy === null) {
+          within += 1;
+          expect(gap).toBeLessThanOrEqual(0.03);
+        } else {
+          // Such as a target at the calorie floor, or portions that are all at their largest.
+          expect(['floor', 'no_dish'], `${goal} ${diet} ${context.targets.calories}`).toContain(stoppedBy);
+          expect(gap).toBeLessThanOrEqual(Math.abs(weekCalorieGap(days, context.targets.calories)));
+        }
+        week.days.forEach((day, i) => {
+          expect(day.failedRules.filter((rule) => !days[i]!.failedRules.includes(rule))).toEqual([]);
+          expect(day.totals.kcal).toBeGreaterThanOrEqual(Math.min(context.calorieFloor, days[i]!.totals.kcal));
+        });
+        expect(soyaProblems(week.days, context.recipes, context.foods)).toEqual([]);
+        const planned = week.days.flatMap((d) => d.meals).flatMap((m) => context.recipes.find((r) => r.id === m.recipeId) ?? []);
+        for (const a of planned) for (const b of planned) expect(isOtherVersion(a, b)).toBe(false);
+      }
+    }
+    expect(within / all).toBeGreaterThanOrEqual(0.9);
+  }, 120_000);
 });
 
 describe('one portion everywhere', () => {

@@ -118,6 +118,23 @@ describe('the plan is fitted to the grocery list', () => {
     expect((await user.ok('get', `/plans/${plan.id}/grocery-list`)).totalCostInr).toBe(preview.totalCostInr);
   });
 
+  it('a new plan has a weekly average close to the target, and a swap changes only its own meal', async () => {
+    const user = await newUser({ weeklyBudgetInr: 4000 });
+    let close = 0;
+    let plan: Json;
+    // Every plan has its own random seed, and now and then a week cannot get closer.
+    for (let i = 0; i < 4; i++) {
+      plan = await user.ok('post', '/plans');
+      const { averages } = plan.summary;
+      expect(averages.kcal).toBe(Math.round(plan.days.reduce((sum: number, d: Json) => sum + d.totals.kcal, 0) / 7));
+      if (Math.abs(averages.kcal / plan.builtWith.calories - 1) <= 0.0305) close += 1;
+    }
+    expect(close).toBeGreaterThanOrEqual(2);
+    const swapped = await user.ok('post', `/plans/${plan.id}/swap`, { date: TUESDAY, slot: 'lunch' });
+    const others = (p: Json) => p.days.filter((d: Json) => d.date !== TUESDAY).map((d: Json) => d.meals);
+    expect(others(swapped)).toEqual(others(plan));
+  });
+
   it('nothing fits: the lowest total is saved, the targets are kept, and it can still be approved', async () => {
     await withPrices(20, async () => {
       const user = await newUser({ weeklyBudgetInr: 1000, allergens: ['peanut'] });

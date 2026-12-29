@@ -29,6 +29,8 @@ export { buildWeek, summarizeWeek, isNumberWarning, WEEK_DAYS, NEW_MEAL_SHARE, M
 export type { WeekContext, WeekPin, WeekMeal, WeekDay, WeekAverages, WeekSummary, BuiltWeek } from './buildWeek.js';
 export { fitWeekToBudget, MIN_DIFFERENT_DISHES, MAX_BUDGET_TRIES } from './budgetWeek.js';
 export type { FittedWeek, FitOptions } from './budgetWeek.js';
+export { balanceWeek, weekCalorieGap, WEEK_CALORIE_TOLERANCE, MAX_BALANCE_TRIES } from './balanceWeek.js';
+export type { BalancedWeek, BalanceOptions, BalanceStop } from './balanceWeek.js';
 export type {
   PlannerRecipe,
   PlannerProfile,

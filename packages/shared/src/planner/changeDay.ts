@@ -79,20 +79,20 @@ export function mealClashes(meals: Pick<WeekMeal, 'kind' | 'recipeId' | 'sides'>
 }
 
 /** The day builder's view of this day. A dish the user picks may be one they disliked a while ago, so that is not a miss. */
-const dayContext = (context: PlanContext, day: WeekDay): DayContext => ({
+export const dayContext = (context: PlanContext, day: WeekDay): DayContext => ({
   ...context,
   profile: { ...context.profile, dislikes: [] },
   treatSlots: SLOTS.filter((slot) => day.meals.some((m) => m.slot === slot && m.isTreat)),
 });
 
 /** The day with other meals: totals, checks and warnings are worked out again. */
-function withMeals(context: PlanContext, day: WeekDay, meals: WeekMeal[]): { day: WeekDay; misses: number } {
+export function withMeals(context: PlanContext, day: WeekDay, meals: WeekMeal[]): { day: WeekDay; misses: number } {
   const items: PlannedMealItem[] = meals.flatMap((m) => (m.kind === 'treat' ? [] : [{ ...m, kind: m.kind, recipeId: m.recipeId! }]));
   const { misses, warnings, ...numbers } = reviewItems(dayContext(context, day), items, day.warnings.includes(BUDGET_WARNING));
   return { day: { ...day, meals, ...numbers, warnings: [...day.warnings.filter((w) => !isDayNumberWarning(w)), ...warnings] }, misses };
 }
 
-function toMeal(recipe: PlannerRecipe, slot: MealType, fitted: FittedPortion, isNewRecipe: boolean, added: boolean): WeekMeal {
+export function toMeal(recipe: PlannerRecipe, slot: MealType, fitted: FittedPortion, isNewRecipe: boolean, added: boolean): WeekMeal {
   return { slot, kind: 'recipe', recipeId: recipe.id, ...(recipe.sides ? { sides: recipe.sides } : {}), name: mealName(recipe, fitted.portion), ...fitted, isNewRecipe, isTreat: false, isPinned: false, ...(added ? { isAdded: true } : {}) };
 }
 

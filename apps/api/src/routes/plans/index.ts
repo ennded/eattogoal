@@ -7,6 +7,7 @@ import {
   WEEK_DAYS,
   approvePlanRequestSchema,
   buildGroceryList,
+  balanceWeek,
   buildWeek,
   createPlanRequestSchema,
   createRng,
@@ -14,6 +15,7 @@ import {
   mealNeeds,
   totalNeeds,
   type BuiltWeek,
+  type FoodGrams,
   type CurrentPlanResponse,
   type PlannerRecipe,
   type WeekContext,
@@ -191,22 +193,28 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       const shownDays = shown ? toWeekDays(shown) : [];
       const sources = await withRetired(shownDays.flatMap((d) => d.meals), context);
       const shop = await loadShop(userId, [...Object.keys(context.foods), ...Object.keys(sources.foods)]);
+      // Most days are the same from one try to the next, so what a day needs is worked out once.
+      const needsOfDay = new WeakMap<WeekDay, FoodGrams[]>();
       const priceOf = (days: WeekDay[], recipes: Pick<PlannerRecipe, 'id' | 'ingredients'>[] = context.recipes) => {
-        const needs = totalNeeds([rest, ...days.map((day) => mealNeeds(day.meals, { recipes, sides: context.sides ?? [], mealSides: context.mealSides }, householdSize))]);
+        for (const day of days) if (!needsOfDay.has(day)) needsOfDay.set(day, mealNeeds(day.meals, { recipes, sides: context.sides ?? [], mealSides: context.mealSides }, householdSize));
+        const needs = totalNeeds([rest, ...days.map((day) => needsOfDay.get(day)!)]);
         return buildGroceryList(needs.map((need) => ({ ...need, name: '' })), shop.pantry, shop.items);
       };
       const shownInr = shown ? priceOf(shownDays, sources.recipes).totalCostInr : Infinity;
+      // A cheaper plan has to cost less than the one the user sees, also when that one is inside the budget.
+      const limitInr = Math.min(weeklyBudgetInr, shownInr - 1);
       const started = performance.now();
       const fitted = await fitWeekToBudget(week, weekContext, {
         seed,
-        // A cheaper plan has to cost less than the one the user sees, also when that one is inside the budget.
-        limitInr: Math.min(weeklyBudgetInr, shownInr - 1),
+        limitInr,
         price: (built) => priceOf(built.days),
         pause: async () => { await nextTurn(); },
         outOfTime: () => performance.now() - started > BUDGET_SEARCH_MS,
       });
       if (fitted.list.totalCostInr >= shownInr) throw noCheaperPlan();
-      week = fitted.week;
+      // Last: the average calories of the week close to the target, inside the same budget. The closest week is fine too.
+      const balanced = await balanceWeek(fitted.week, weekContext, { price: (days) => priceOf(days), limitInr, pause: async () => { await nextTurn(); } });
+      week = balanced.week;
 
       const plan = await MealPlanModel.create({
         userId: profile.userId,
@@ -222,7 +230,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
         },
         days: week.days.map(toDayDocument),
         builtWith: { ...context.targets, weeklyBudgetInr },
-        groceryAtBuild: { totalInr: fitted.list.totalCostInr, budgetInr: weeklyBudgetInr },
+        groceryAtBuild: { totalInr: balanced.list.totalCostInr, budgetInr: weeklyBudgetInr },
         ...(replaces ? { replaces } : {}),
       });
       // Only one draft for the same days: older ones go once the new one is saved. `$lt`: of two at once, the last stays.

@@ -170,8 +170,23 @@ export function choosePacks(grams: number, packSizes: ShopItem['packSizes']): Pa
 
 const gramsOf = (packs: PackCount[]) => round1(packs.reduce((sum, p) => sum + p.grams * p.count, 0));
 
+type Offer = { item: ShopItem; packs: PackCount[]; packGrams: number; cost: number };
+/**
+ * Making a plan prices hundreds of nearly equal lists with the same shop items, so each answer is kept for as long as that
+ * list of items is in use. Do not change the items of a list after it was used: make a new list.
+ */
+const knownOffers = new WeakMap<readonly ShopItem[], Map<string, Offer | undefined>>();
+
+function cheapestOffer(foodId: string, toBuyGrams: number, items: ShopItem[]): Offer | undefined {
+  const known = knownOffers.get(items) ?? new Map<string, Offer | undefined>();
+  knownOffers.set(items, known);
+  const key = `${foodId}|${toBuyGrams}`;
+  if (!known.has(key)) known.set(key, findOffer(foodId, toBuyGrams, items));
+  return known.get(key);
+}
+
 /** The shop item that covers the grams for the lowest total. Equal totals: fewer grams, then by id. */
-function cheapestOffer(foodId: string, toBuyGrams: number, items: ShopItem[]) {
+function findOffer(foodId: string, toBuyGrams: number, items: ShopItem[]): Offer | undefined {
   return items
     .filter((item) => item.foodIds.includes(foodId))
     .flatMap((item) => {
@@ -208,7 +223,7 @@ export function buildGroceryList(needs: GroceryNeed[], pantry: FoodGrams[], item
     return {
       ...base,
       itemName: offer.item.name,
-      packs: offer.packs,
+      packs: offer.packs.map((pack) => ({ ...pack })),
       packGrams: offer.packGrams,
       leftoverGrams: round1(offer.packGrams - toBuyGrams),
       costInr: offer.cost,
