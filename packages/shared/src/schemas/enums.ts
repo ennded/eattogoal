@@ -58,11 +58,13 @@ export const regionSchema = z.enum([
   'gujarati',
   'bengali',
   'punjabi',
+  'west_indian',
+  'east_indian',
 ]);
 export type Region = z.infer<typeof regionSchema>;
 
 /** What a user can pick. The other regions stay valid for users who saved one before. */
-export const regionChoiceSchema = regionSchema.extract(['north_indian', 'south_indian', 'maharashtrian']);
+export const regionChoiceSchema = regionSchema.extract(['north_indian', 'south_indian', 'maharashtrian', 'west_indian', 'east_indian']);
 export type RegionChoice = z.infer<typeof regionChoiceSchema>;
 
 /** What is eaten with a curry, dal or sabzi. */

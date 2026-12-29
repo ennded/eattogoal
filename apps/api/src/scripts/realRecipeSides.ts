@@ -68,13 +68,19 @@ export function mealTypesFor(dish: Dish): MealType[] {
   return written.filter((slot) => slot === 'lunch' || slot === 'dinner' || (slot === 'breakfast' && BREAD_BREAKFASTS.includes(dish.localName)));
 }
 
-/** The regions the app knows, so the dish scores for the right users. */
+/**
+ * The regions the app knows, so the dish scores for the right users. A user cannot pick Pan-Indian, Punjabi,
+ * Gujarati or Bengali any more, but some have it saved, so the dishes that had such a region keep it.
+ */
 export function regionsFor({ state, region }: Pick<Dish, 'state' | 'region'>): Region[] {
   if (state === 'Maharashtra') return ['maharashtrian'];
   if (region === 'South') return ['south_indian'];
   if (state === 'Punjab') return ['north_indian', 'punjabi'];
-  if (state === 'Gujarat') return ['gujarati'];
-  if (state === 'West Bengal') return ['bengali'];
+  if (state === 'Rajasthan') return ['north_indian', 'west_indian'];
+  if (state === 'Gujarat') return ['west_indian', 'gujarati'];
+  if (state === 'Goa') return ['west_indian', 'pan_indian'];
+  if (state === 'West Bengal') return ['east_indian', 'bengali'];
+  if (region === 'East' || region === 'North-East') return ['east_indian', 'pan_indian'];
   if (region === 'North' || region === 'Central') return ['north_indian'];
   return ['pan_indian'];
 }

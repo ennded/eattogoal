@@ -4,7 +4,7 @@ import { computeRecipeNutrition, foodInputSchema, type FoodWeight } from '@eat2g
 import { readDataFile, type FileRecipe } from './checkRecipes.js';
 import { convertDish, findDuplicates, linkSameDish, preview, realRecipeSchema, toRow, type RealRecipe, type RealRecipeRow } from './importRealRecipes.js';
 import { dishSafety } from './realRecipeSafety.js';
-import { SIDE_BREADS, mealTypesFor, sideFor } from './realRecipeSides.js';
+import { SIDE_BREADS, mealTypesFor, regionsFor, sideFor } from './realRecipeSides.js';
 
 // Mock dishes and weights.
 const dish = (over: Partial<RealRecipe>): RealRecipe => ({
@@ -85,6 +85,20 @@ describe('preview', () => {
     expect(result.waiting.map((d) => d.recipe.localName)).toEqual(['Methi Dal']);
     expect(result.missingFoods).toEqual([{ food: 'Garlic', dishes: ['Garlic Dal'], fdcId: 2 }, { food: 'Ginger', dishes: ['Ginger Dal'] }, { food: 'Methi', dishes: ['Methi Dal'] }]);
     expect(result.duplicates).toEqual([{ dish: 'Garlic Dal', ours: ['Garlic Dal with Roti'] }]);
+  });
+});
+
+describe('regionsFor', () => {
+  it.each([
+    ['Gujarat', 'West', ['west_indian', 'gujarati']], ['Goa', 'West', ['west_indian', 'pan_indian']], ['Rajasthan', 'North', ['north_indian', 'west_indian']], ['Maharashtra', 'Maharashtra', ['maharashtrian']],
+    ['West Bengal', 'East', ['east_indian', 'bengali']], ['Bihar', 'East', ['east_indian', 'pan_indian']], ['Assam', 'North-East', ['east_indian', 'pan_indian']],
+    ['Madhya Pradesh', 'Central', ['north_indian']], ['Punjab', 'North', ['north_indian', 'punjabi']], ['Kerala', 'South', ['south_indian']], ['Modern foods', 'All', ['pan_indian']],
+  ])('%s, %s: %j', (state, region, expected) => expect(regionsFor({ state, region })).toEqual(expected));
+
+  it('the saved file has both new regions, and the older ones stay', async () => {
+    const saved = await readDataFile<RealRecipeRow[]>('realRecipes');
+    const count = (region: string) => saved.filter((r) => r.regions.includes(region)).length;
+    expect([count('west_indian'), count('east_indian'), count('gujarati'), count('bengali'), count('pan_indian')]).toEqual([14, 7, 5, 3, 14]);
   });
 });
 

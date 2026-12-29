@@ -110,10 +110,11 @@ describe('PUT /profile/region', () => {
     expect(before).toMatchObject(after);
   });
 
-  it('takes only the three regions, needs a login and a profile', async () => {
+  it('takes only the regions a user can pick, needs a login and a profile', async () => {
     const { user, token } = await seedUserWithProfile();
     for (const region of ['pan_indian', 'bengali', 'mars', undefined]) expect((await put(token, { region })).status).toBe(400);
     expect((await ProfileModel.findOne({ userId: user._id }))?.region).toBe('pan_indian'); // an older choice is kept
+    for (const region of ['west_indian', 'east_indian']) expect((await put(token, { region })).body.region).toBe(region);
     expect((await request(buildTestApp()).put('/api/v1/profile/region').send({ region: 'north_indian' })).status).toBe(401);
     await ProfileModel.deleteMany({});
     expect((await put(token, { region: 'north_indian' })).status).toBe(404);

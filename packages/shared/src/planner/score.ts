@@ -30,7 +30,7 @@ export const SCORE_WEIGHTS = {
   lowCost: 40,
   /** Recipe style matches the user's food style. */
   styleMatch: 3,
-  /** Recipe region matches the region the user picked (North, South or Maharashtra). */
+  /** Recipe region matches the region the user picked (one of `regionChoiceSchema`). */
   regionMatch: 10,
   /** The same for a region saved before, which cannot be picked any more (such as Pan-Indian). */
   regionMatchOlder: 3,

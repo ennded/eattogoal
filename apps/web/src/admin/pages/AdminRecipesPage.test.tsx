@@ -149,6 +149,15 @@ describe('AdminRecipesPage: editing a recipe', () => {
     expect(form.getByLabelText(/cooking time/i)).toHaveValue(20);
   });
 
+  it('a dish can get the West and East & North-East regions', async () => {
+    const form = await openEditor();
+    fireEvent.click(form.getByRole('button', { name: 'West' }));
+    fireEvent.click(form.getByRole('button', { name: 'East & North-East' }));
+    save(form);
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]).toMatchObject({ regions: ['pan_indian', 'west_indian', 'east_indian'] });
+  });
+
   it('editing only the name sends only the name, so the steps and time are kept', async () => {
     const form = await openEditor();
     fireEvent.change(form.getByLabelText('Name'), { target: { value: 'Plain Rice' } });

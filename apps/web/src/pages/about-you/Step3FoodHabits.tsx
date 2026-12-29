@@ -69,6 +69,8 @@ const REGION_OPTIONS = [
   { value: 'north_indian', label: 'North Indian' },
   { value: 'south_indian', label: 'South Indian' },
   { value: 'maharashtrian', label: 'Maharashtrian' },
+  { value: 'west_indian', label: 'West' },
+  { value: 'east_indian', label: 'East & North-East' },
 ];
 
 // The schema has defaults, so the form values (input) differ slightly from the saved data (output).

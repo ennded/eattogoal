@@ -25,6 +25,8 @@ import { Button } from '../../components/Button';
 
 const MEAL_TYPES = mealTypeSchema.options;
 const REGIONS = regionSchema.options;
+/** Regions whose id is not a good label. */
+const REGION_LABELS = { west_indian: 'West', east_indian: 'East & North-East' };
 const STYLES = recipeStyleSchema.options;
 
 interface IngredientRow {
@@ -48,10 +50,13 @@ function rawGramsOf(row: IngredientRow, food: Food | undefined): number {
 
 function ChipToggle<T extends string>({
   options,
+  labels,
   selected,
   onToggle,
 }: {
   options: readonly T[];
+  /** For options that need another text than their id. */
+  labels?: Partial<Record<T, string>>;
   selected: T[];
   onToggle: (value: T) => void;
 }) {
@@ -68,7 +73,7 @@ function ChipToggle<T extends string>({
               active ? 'bg-primary text-white' : 'border border-line bg-card text-ink'
             }`}
           >
-            {option.replace('_', ' ')}
+            {labels?.[option] ?? option.replace('_', ' ')}
           </button>
         );
       })}
@@ -402,6 +407,7 @@ export function RecipeBuilder({
         <span className="text-sm font-semibold text-ink-soft">Regions</span>
         <ChipToggle
           options={REGIONS}
+          labels={REGION_LABELS}
           selected={regions}
           onToggle={(value) => setRegions((list) => toggleInList(list, value))}
         />

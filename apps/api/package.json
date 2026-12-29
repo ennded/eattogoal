@@ -12,6 +12,9 @@
     "seed": "tsx src/seed.ts",
     "check-recipes": "tsx src/scripts/checkRecipes.ts",
     "update-recipes": "tsx src/scripts/updateRecipes.ts",
+    "approve-recipes": "tsx src/scripts/approveRecipes.ts",
+    "restore-backup": "tsx src/scripts/restoreBackup.ts",
+    "measure-plans": "tsx src/scripts/measurePlans.ts",
     "import-real-recipes": "tsx src/scripts/importRealRecipes.ts",
     "add-piece-weights": "tsx src/scripts/addPieceWeights.ts",
     "instamart:live-check": "tsx src/scripts/instamartLiveCheck.ts"

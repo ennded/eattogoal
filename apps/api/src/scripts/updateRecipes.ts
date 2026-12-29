@@ -1,7 +1,5 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
-import mongoose from 'mongoose';
 import {
   LEAVE_OUT,
   LEAVE_OUT_IDS,
@@ -16,6 +14,7 @@ import {
   type MealType,
   type RecipeInput,
   type RecipeSeasonings,
+  type Region,
   type UserDietType,
 } from '@eat2goal/shared';
 import { FoodModel } from '../models/Food.js';
@@ -27,6 +26,7 @@ import { RecipeModel, type RecipeDocument } from '../models/Recipe.js';
 import { withCurrentSafety } from '../services/planner/recipeSafety.js';
 import { computeRecipeComputedFields, plainSeasonings, toFoodSource } from '../routes/admin/recipeComputation.js';
 import { readAllRecipes, readDataFile, type FileRecipe } from './checkRecipes.js';
+import { applyWithBackup, runOnDevDatabase, type ApplyOptions } from './safeApply.js';
 
 /**
  * Brings a database that is already in use up to date with the files in data/:
@@ -39,7 +39,7 @@ import { readAllRecipes, readDataFile, type FileRecipe } from './checkRecipes.js
  * It never deletes anything.
  *
  *   npm run update-recipes --workspace=@eat2goal/api              shows what would change, writes nothing
- *   npm run update-recipes --workspace=@eat2goal/api -- --apply   saves it
+ *   npm run update-recipes --workspace=@eat2goal/api -- --apply   asks for "yes", makes a backup, then saves it
  */
 type RawFood = { name: string } & Record<string, unknown>;
 type RawGroceryItem = { name: string; foodIds: string[] } & Record<string, unknown>;
@@ -53,6 +53,8 @@ export interface UpdateData {
 export interface UpdateResult {
   report: string[];
   counts: { new: number; changed: number; unchanged: number; skipped: number; removed: number; onlyInDatabase: number };
+  /** Foods and grocery items that are new or changed. */
+  otherChanges: number;
   /** Each saved recipe as it is after the update. In a preview: as it would be. */
   after: Map<string, SavedRecipe>;
   changedIds: Set<string>;
@@ -62,6 +64,7 @@ type SavedRecipe = Pick<RecipeDocument, 'name' | 'ingredients' | 'computed' | 's
 export async function updateRecipes(data: UpdateData, apply: boolean): Promise<UpdateResult> {
   const report: string[] = [];
   const counts = { new: 0, changed: 0, unchanged: 0, skipped: 0, removed: 0, onlyInDatabase: 0 };
+  let otherChanges = 0;
   const after: UpdateResult['after'] = new Map();
   const changedIds = new Set<string>();
   const say = (what: string, done: string, planned: string) => report.push(`${what}: ${apply ? done : planned}`);
@@ -74,6 +77,7 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
     const saved = await FoodModel.findOne({ name: input.name });
     if (!saved) {
       newFoods.add(input.name);
+      otherChanges += 1;
       if (apply) foodIds.set(input.name, (await FoodModel.create(input))._id.toString());
       say(`Food ${input.name}`, 'added', 'would be added');
       continue;
@@ -90,7 +94,9 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
     }
     const changed = (['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const).filter((k) => saved.per100g[k] !== input.per100g[k]);
     if (changed.length > 0) report.push(`Food ${input.name}: ${changed.join(', ')} differ from the file, kept as saved`);
-    if (apply && saved.isModified()) await saved.save();
+    if (!saved.isModified()) continue;
+    otherChanges += 1;
+    if (apply) await saved.save();
   }
 
   // ---- Grocery items ----
@@ -99,6 +105,7 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
     // Another item may sell this food already, with a real price.
     const ids = row.foodIds.flatMap((name) => foodIds.get(name) ?? []);
     if (ids.length > 0 && (await GroceryItemModel.exists({ foodIds: { $in: ids } }))) continue;
+    otherChanges += 1;
     if (apply) await GroceryItemModel.create(groceryItemInputSchema.parse({ ...row, foodIds: ids }));
     say(`Grocery item ${row.name}`, 'added (mock price)', 'would be added (mock price)');
   }
@@ -134,6 +141,10 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
       if (saved.source && saved.status === 'draft' && [...saved.mealTypes].sort().join() !== [...row.mealTypes].sort().join()) {
         changes.push(`planned at ${row.mealTypes.join(', ')}`);
         saved.mealTypes = [...row.mealTypes];
+      }
+      if (saved.source && saved.status === 'draft' && [...saved.regions].sort().join() !== [...row.regions].sort().join()) {
+        changes.push(`regions: ${row.regions.join(', ')}`);
+        saved.regions = row.regions as Region[];
       }
       const before = saved.computed;
       const next = await computeRecipeComputedFields(
@@ -201,7 +212,7 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
       if (seasonings?.some((s) => s.id === id) && stepsWithout(steps ?? [], [id]) === null) report.push(`Recipe ${name}: its steps cannot be shown without ${LEAVE_OUT[id]}, please reword them`);
     }
   }
-  return { report, counts, after, changedIds };
+  return { report, counts, otherChanges, after, changedIds };
 }
 
 /**
@@ -259,33 +270,29 @@ export async function savedPlanEffects({ after, changedIds }: Pick<UpdateResult,
   return lines;
 }
 
-async function main(): Promise<void> {
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  dotenv.config({ path: path.resolve(here, '../../../../.env') });
-  if (process.env.NODE_ENV === 'production') throw new Error('New prices are mock prices: not for production.');
-  if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing in .env');
-
-  const apply = process.argv.includes('--apply');
-  const data: UpdateData = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), recipes: await readAllRecipes() };
-  // Without this, connecting creates missing collections and indexes, also in a preview.
-  await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
-  try {
-    console.log(`Database: ${mongoose.connection.name}`);
-    const result = await updateRecipes(data, apply);
-    for (const line of result.report) console.log(line);
-    const { counts } = result;
-    console.log(`\nRecipes: ${counts.new} new, ${counts.changed} changed, ${counts.removed} removed, ${counts.unchanged} the same, ${counts.skipped} skipped, ${counts.onlyInDatabase} only in the database (kept)`);
-    for (const line of await savedPlanEffects(result, new Date())) console.log(line);
-    if (!apply) console.log('Nothing was saved. Add -- --apply to save.');
-  } finally {
-    await mongoose.disconnect();
+/** Shows what would change. With `apply` it then asks for "yes", makes a backup and saves. */
+export async function previewAndUpdate(data: UpdateData, apply: boolean, options: Pick<ApplyOptions, 'ask' | 'log' | 'backupRoot'> = {}): Promise<boolean> {
+  const log = options.log ?? console.log;
+  const preview = await updateRecipes(data, false);
+  for (const line of preview.report) log(line);
+  const { counts } = preview;
+  log(`\nRecipes: ${counts.new} new (as draft), ${counts.changed} changed, ${counts.removed} removed, ${counts.unchanged} the same, ${counts.skipped} skipped, ${counts.onlyInDatabase} only in the database (kept)`);
+  log(`Foods and grocery items: ${preview.otherChanges} new or changed`);
+  for (const line of await savedPlanEffects(preview, new Date())) log(line);
+  if (!apply) {
+    log('Nothing was saved. Add -- --apply to save.');
+    return false;
   }
-}
-
-const isMainModule = process.argv[1] !== undefined && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-if (isMainModule) {
-  main().catch((error: unknown) => {
-    console.error('Updating recipes failed:', error instanceof Error ? error.message : error);
-    process.exit(1);
+  return applyWithBackup({
+    ...options,
+    changes: counts.new + counts.changed + preview.otherChanges,
+    reason: 'update-recipes',
+    write: () => updateRecipes(data, true),
   });
 }
+
+async function main(): Promise<void> {
+  await previewAndUpdate({ foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), recipes: await readAllRecipes() }, process.argv.includes('--apply'));
+}
+
+if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) await runOnDevDatabase(main);
