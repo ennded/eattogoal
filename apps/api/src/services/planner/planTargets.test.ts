@@ -8,6 +8,7 @@ import {
   buildWeek,
   calculateTargets,
   createRng,
+  isOtherVersion,
   portionOptions,
   scaleIngredients,
   soyaProblems,
@@ -49,7 +50,7 @@ beforeAll(async () => {
   await startMongoMemory();
   const read = async (name: string) => JSON.parse(await readFile(new URL(`../../../data/${name}.json`, import.meta.url), 'utf-8')) as unknown[];
   await importSampleData(
-    { foods: await read('foods'), portionMeasures: await read('portionMeasures'), groceryItems: await read('groceryItems'), recipes: await read('recipes') },
+    { foods: await read('foods'), portionMeasures: await read('portionMeasures'), groceryItems: await read('groceryItems'), recipes: [...(await read('recipes')), ...(await read('realRecipes'))] },
     { approveRecipes: true },
   );
 }, 300_000);
@@ -69,23 +70,27 @@ const weekOf = (context: PlanContext, seed: number, treatMealsPerWeek = 0) => bu
 const percentPassing = (days: WeekDay[]) => (100 * days.filter((d) => d.checkPassed).length) / days.length;
 type Weeks = { context: PlanContext; days: WeekDay[] }[];
 const built = new Map<string, Weeks>();
+/** Only our own dishes, or the home recipes with their sides too. Both must meet the targets. */
+type Pool = 'our dishes' | 'with home recipes';
+const POOLS: Pool[] = ['our dishes', 'with home recipes'];
+const inPool = (context: PlanContext, pool: Pool): PlanContext => (pool === 'our dishes' ? { ...context, recipes: context.recipes.filter((r) => !r.fromSource) } : context);
 /** Each set of weeks is built once, because more than one test looks at it. */
-async function weeksOf(goal: MainGoal, diet: string, bodies = BODIES, allergens: string[] = []): Promise<Weeks> {
-  const key = [goal, diet, bodies.length, ...allergens].join();
+async function weeksOf(pool: Pool, goal: MainGoal, diet: string, bodies = BODIES, allergens: string[] = []): Promise<Weeks> {
+  const key = [pool, goal, diet, bodies.length, ...allergens].join();
   if (!built.has(key)) {
-    const contexts = await Promise.all(bodies.map((body) => contextFor(goal, diet, body, { allergens })));
+    const contexts = (await Promise.all(bodies.map((body) => contextFor(goal, diet, body, { allergens })))).map((c) => inPool(c, pool));
     built.set(key, contexts.map((context, i) => ({ context, days: weekOf(context, i + 1).days })));
   }
   return built.get(key)!;
 }
 const soyaIn = ({ context, days }: Weeks[number]) => soyaProblems(days, context.recipes, context.foods);
 
-describe('weeks from the sample recipes meet calories, protein and fat', () => {
+describe.each(POOLS)('weeks meet calories, protein and fat: %s', (pool) => {
   // Veg and non-veg, every goal. No user is left out.
   it.each([
     ['lose', 'veg'], ['lose', 'nonveg'], ['gain', 'veg'], ['gain', 'nonveg'], ['build_muscle', 'veg'], ['build_muscle', 'nonveg'], ['eat_healthy', 'veg'], ['eat_healthy', 'nonveg'],
   ] as const)('%s, %s: at least 95%% of days', async (goal, diet) => {
-    const weeks = await weeksOf(goal, diet, ALL_BODIES);
+    const weeks = await weeksOf(pool, goal, diet, ALL_BODIES);
     expect(percentPassing(weeks.flatMap((w) => w.days))).toBeGreaterThanOrEqual(95);
     expect(weeks.flatMap(soyaIn)).toEqual([]);
   }, 120_000);
@@ -93,13 +98,13 @@ describe('weeks from the sample recipes meet calories, protein and fat', () => {
   it.each([
     ['lose', 'jain'], ['gain', 'jain'], ['build_muscle', 'jain'], ['eat_healthy', 'jain'], ['lose', 'vegan'], ['gain', 'vegan'], ['build_muscle', 'vegan'], ['eat_healthy', 'vegan'],
   ] as const)('%s, %s: at least 90%% of days, inside the soya limits', async (goal, diet) => {
-    const weeks = await weeksOf(goal, diet);
+    const weeks = await weeksOf(pool, goal, diet);
     expect(percentPassing(weeks.flatMap((w) => w.days))).toBeGreaterThanOrEqual(90);
     expect(weeks.flatMap(soyaIn)).toEqual([]);
   }, 120_000);
 
   it('veg "lose" with a soy allergy: at least 95% of days, without any soya', async () => {
-    const weeks = await weeksOf('lose', 'veg', BODIES, ['soy']);
+    const weeks = await weeksOf(pool, 'lose', 'veg', BODIES, ['soy']);
     expect(percentPassing(weeks.flatMap((w) => w.days))).toBeGreaterThanOrEqual(95);
     for (const { context, days } of weeks) {
       const withSoya = new Set(context.recipes.filter((r) => r.allergens.includes('soy')).map((r) => r.id));
@@ -110,7 +115,7 @@ describe('weeks from the sample recipes meet calories, protein and fat', () => {
   it.each(
     (['gluten', 'mustard'] as const).flatMap((allergy) => (['veg', 'nonveg'] as const).flatMap((diet) => (['lose', 'gain', 'build_muscle', 'eat_healthy'] as const).map((goal) => [allergy, diet, goal] as const))),
   )('%s allergy, %s, %s: at least 95 percent of days, and only safe dishes', async (allergy, diet, goal) => {
-    const weeks = await weeksOf(goal, diet, BODIES, [allergy]);
+    const weeks = await weeksOf(pool, goal, diet, BODIES, [allergy]);
     expect(percentPassing(weeks.flatMap((w) => w.days))).toBeGreaterThanOrEqual(95);
     for (const { context, days } of weeks) {
       const recipes = new Map(context.recipes.map((r) => [r.id, r]));
@@ -120,7 +125,7 @@ describe('weeks from the sample recipes meet calories, protein and fat', () => {
 
   it('a veg day that misses the targets misses protein only, and is "a bit short" only inside the limits', async () => {
     for (const goal of ['lose', 'build_muscle'] as const) {
-      for (const { context, days } of await weeksOf(goal, 'veg', ALL_BODIES)) {
+      for (const { context, days } of await weeksOf(pool, goal, 'veg', ALL_BODIES)) {
         for (const day of days.filter((d) => !d.checkPassed)) {
           expect(day.failedRules).toEqual(['protein']);
           const inside = day.totals.protein >= Math.max(PROTEIN_SHORT_MIN_PERCENT * context.targets.protein, PROTEIN_G_PER_KG_FLOOR * context.weightKg!);
@@ -136,7 +141,8 @@ describe('weeks from the sample recipes meet calories, protein and fat', () => {
       [await contextFor('eat_healthy', 'veg', BODIES[4]!, { allergens: ['peanut'] }), 0],
       [await contextFor('gain', 'nonveg', BODIES[3]!, { weeklyBudgetInr: 800 }), 0],
     ] as const;
-    for (const [context, treats] of contexts) {
+    for (const [loaded, treats] of contexts) {
+      const context = inPool(loaded, pool);
       const { days } = weekOf(context, 3, treats);
       expect(percentPassing(days)).toBe(100);
       const allergens = new Set(context.profile.allergens);
@@ -146,6 +152,63 @@ describe('weeks from the sample recipes meet calories, protein and fat', () => {
       }
     }
   }, 120_000);
+});
+
+describe('home recipes with sides', () => {
+  const names = (context: PlanContext) => new Map(context.recipes.map((r) => [r.id, r]));
+
+  const breakfasts = /^(Anda Bhurji|Akuri|Paneer Bhurji|Moong or Matki Usal) with/;
+
+  it('are really planned, as one meal, at lunch and dinner, and four of them at breakfast', async () => {
+    const weeks = (await Promise.all((['veg', 'nonveg'] as const).map((diet) => weeksOf('with home recipes', 'eat_healthy', diet, ALL_BODIES)))).flat();
+    const meals = weeks.flatMap(({ days }) => days.flatMap((d) => d.meals));
+    const withSides = meals.filter((m) => m.sides);
+    expect(withSides.length).toBeGreaterThan(20);
+    expect(withSides.every((m) => m.name.includes(' with '))).toBe(true);
+    expect(withSides.filter((m) => m.slot === 'snack' || (m.slot === 'breakfast' && !breakfasts.test(m.name)))).toEqual([]);
+    for (const slot of ['breakfast', 'lunch', 'dinner']) expect(withSides.some((m) => m.slot === slot), slot).toBe(true);
+  }, 120_000);
+
+  it('never two versions of a dish in one week', async () => {
+    for (const diet of ['veg', 'nonveg', 'jain', 'vegan']) {
+      for (const { context, days } of await weeksOf('with home recipes', 'eat_healthy', diet, diet === 'veg' || diet === 'nonveg' ? ALL_BODIES : BODIES)) {
+        const recipes = names(context);
+        const planned = days.flatMap((d) => d.meals).flatMap((m) => recipes.get(m.recipeId ?? '') ?? []);
+        for (const a of planned) for (const b of planned) expect(isOtherVersion(a, b), `${a.name} and ${b.name}`).toBe(false);
+      }
+    }
+  }, 120_000);
+
+  it('rajma is with rice for everyone, and snacks, breakfasts, salads and full rice dishes have no side', async () => {
+    const context = await contextFor('eat_healthy', 'nonveg', BODIES[1]!, { region: 'north_indian' });
+    const byName = (start: string) => context.recipes.find((r) => r.fromSource && r.name.startsWith(start))!;
+    expect(byName('Rajma with').sides).toEqual(['rice']);
+    for (const r of context.recipes.filter((x) => x.sides && !breakfasts.test(x.name))) expect(r.mealTypes.filter((slot) => slot !== 'lunch' && slot !== 'dinner'), r.name).toEqual([]);
+    for (const name of ['Masale Bhat', 'Tehri', 'Kanda Pohe', 'Kosambari', 'Khamang Kakdi', 'Rajma Sundal', 'Bisi Bele Bath']) expect(byName(name).sides, name).toBeUndefined();
+  });
+
+  it('anda bhurji, akuri, paneer bhurji and usal are a breakfast with bread only, and with bhakri for a gluten allergy', async () => {
+    for (const [allergens, breads] of [[[], ['roti', 'poli']], [['gluten'], ['bhakri']]] as const) {
+      const context = await contextFor('eat_healthy', 'nonveg', BODIES[1]!, { allergens: [...allergens] });
+      const dishes = context.recipes.filter((r) => r.fromSource && breakfasts.test(r.name));
+      expect(dishes).toHaveLength(4);
+      for (const r of dishes) {
+        expect(r.mealTypes, r.name).toEqual(expect.arrayContaining(['breakfast', 'dinner']));
+        expect(r.sides, r.name).toHaveLength(1);
+        expect(breads, r.name).toContain(r.sides![0]);
+      }
+    }
+  });
+
+  it('a gluten allergy gets bhakri or rice, never roti or poli', async () => {
+    const context = await contextFor('eat_healthy', 'veg', BODIES[1]!, { allergens: ['gluten'] });
+    const paired = context.recipes.filter((r) => r.sides);
+    expect(paired.length).toBeGreaterThan(50);
+    expect(paired.filter((r) => r.sides!.some((s) => s === 'roti' || s === 'poli'))).toEqual([]);
+    const batata = context.recipes.find((r) => r.name.startsWith('Batatyachi Bhaji'))!;
+    expect(batata.sides![0]).toBe('bhakri');
+    expect(batata.allergens).not.toContain('gluten');
+  });
 });
 
 describe('one portion everywhere', () => {
@@ -165,14 +228,14 @@ describe('one portion everywhere', () => {
       expect(meal.kcal).toBe(Math.round(recipe.nutrition.kcal * meal.portion));
       expect(meal.protein).toBeCloseTo(recipe.nutrition.protein * meal.portion, 0);
       expect(Math.abs(meal.costInr - recipe.costPerServing * meal.portion)).toBeLessThan(0.01);
-      const named = recipe.ingredients.map((i) => ({ ...i, name: i.foodId }));
+      const named = recipe.ingredients.filter((i) => i.rawGrams > 0).map((i) => ({ ...i, name: i.foodId }));
       for (const shown of scaleIngredients(named, meal.portion)) {
         const raw = recipe.ingredients.find((i) => i.foodId === shown.foodId)!.rawGrams * meal.portion;
         expect(Math.abs(shown.rawGrams - raw)).toBeLessThanOrEqual(0.5); // whole grams on the recipe screen
         grams.set(shown.foodId, (grams.get(shown.foodId) ?? 0) + raw);
       }
     }
-    const needs = sumNeeds(days, { recipes: context.recipes, sides: context.sides! }, 1);
+    const needs = sumNeeds(days, { recipes: context.recipes, sides: context.sides!, mealSides: context.mealSides }, 1);
     expect(needs.length).toBe(grams.size);
     for (const need of needs) expect(Math.abs(need.grams - grams.get(need.foodId)!)).toBeLessThanOrEqual(0.06);
   }, 120_000);

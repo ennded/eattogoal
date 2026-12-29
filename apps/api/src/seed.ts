@@ -19,6 +19,7 @@ import { PortionMeasureModel } from './models/PortionMeasure.js';
 import { GroceryItemModel } from './models/GroceryItem.js';
 import { RecipeModel } from './models/Recipe.js';
 import { computeCostPerServing, toFoodSource } from './routes/admin/recipeComputation.js';
+import { readAllRecipes } from './scripts/checkRecipes.js';
 
 const SAMPLE_SOURCE = 'Sample data';
 const SAMPLE_TAG = 'sample';
@@ -50,6 +51,11 @@ interface RawRecipe {
   previousName?: string;
   seasonings?: unknown;
   hidden?: boolean;
+  mainSide?: string;
+  sameDish?: string;
+  source?: unknown;
+  optionalItems?: string[];
+  plainOil?: boolean;
   ingredients?: { foodName: string; rawGrams: number }[];
   mealTypes?: string[];
   regions?: string[];
@@ -251,6 +257,11 @@ export async function importSampleData(
       status: recipeStatus,
       seasonings: row.seasonings,
       hidden: row.hidden,
+      mainSide: row.mainSide,
+      sameDish: row.sameDish,
+      source: row.source,
+      optionalItems: row.optionalItems,
+      plainOil: row.plainOil,
     };
 
     const result = recipeInputSchema.safeParse(candidate);
@@ -339,7 +350,7 @@ async function main(): Promise<void> {
     readJsonFile('data/foods.json'),
     readJsonFile('data/portionMeasures.json'),
     readJsonFile('data/groceryItems.json'),
-    readJsonFile('data/recipes.json'),
+    readAllRecipes(),
   ]);
 
   await mongoose.connect(env.MONGODB_URI);

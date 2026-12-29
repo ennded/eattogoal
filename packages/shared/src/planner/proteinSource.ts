@@ -28,7 +28,8 @@ export function proteinSourceOfFood(name: string): ProteinSource {
 export function mainProteinSource(recipe: PlannerRecipe, foods: FoodLookup): ProteinSource {
   let best: ProteinSource = 'other';
   let bestGrams = 0;
-  for (const ingredient of recipe.ingredients) {
+  // The dish decides, not the rice or roti next to it.
+  for (const ingredient of (recipe.plain ?? recipe).ingredients) {
     const food = foods[ingredient.foodId];
     if (!food) continue;
     const proteinGrams = (ingredient.rawGrams * food.proteinPer100g) / 100;

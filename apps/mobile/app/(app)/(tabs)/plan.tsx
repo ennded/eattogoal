@@ -237,7 +237,7 @@ export default function PlanScreen() {
   }
 
   const isDraft = plan.status === 'draft';
-  const openRecipe = (date: string, slot: MealType, meal: PlanMealResponse) => router.push({ pathname: '/recipe/[id]', params: { id: meal.recipeId!, date, slot } });
+  const openRecipe = (date: string, slot: MealType, meal: PlanMealResponse) => router.push({ pathname: '/recipe/[id]', params: { id: meal.recipeId!, date, slot, ...(meal.sides?.length ? { sides: meal.sides.join(',') } : {}) } });
   const budget = profile.data?.weeklyBudgetInr;
   const people = profile.data?.householdSize;
   const changed = numbersChanged(plan, targets.data?.targets, budget);

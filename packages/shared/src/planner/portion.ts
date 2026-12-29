@@ -9,6 +9,7 @@ export const DOUBLE_PORTION = 2;
 /** A 40 g roti is made from about 30 g of raw flour. */
 const ROTI_FLOUR_GRAMS = 30;
 const EGG_GRAMS = 50;
+const EGGS = /^eggs?\b(?! white)/i;
 
 const isRotiUnit = (unit: string) => /roti|chapati|chapatti|phulka/i.test(unit);
 const isPieceUnit = (unit: string) => /piece|\bpc\b|pcs/i.test(unit);
@@ -33,8 +34,12 @@ function wholeItemsOf(recipe: PlannerRecipe, foods: FoodLookup): WholeItems {
     const grams = recipe.ingredients.filter((i) => name.test(foods[i.foodId]?.name ?? '')).reduce((sum, i) => sum + i.rawGrams, 0);
     return grams > 0 ? Math.max(1, Math.round(grams / each)) : 0;
   };
-  const hasRotis = !isRotiUnit(servingOf(recipe).unit) && /\b(roti|poli|chapati|phulka)s?\b/i.test(recipe.name);
-  return { rotis: hasRotis ? count(/atta|wheat flour/i, ROTI_FLOUR_GRAMS) : 0, eggs: count(/^eggs?\b(?! white)/i, EGG_GRAMS) };
+  // Bhakri and roti next to a dish are counted from its sides, and they are in the name of the meal.
+  const hasRotis = !recipe.plain && !isRotiUnit(servingOf(recipe).unit) && /\b(roti|poli|chapati|phulka)s?\b/i.test(recipe.name);
+  // A home recipe can have 1½ eggs for one person: that is not a whole number to count.
+  const eggs = recipe.ingredients.filter((i) => EGGS.test(foods[i.foodId]?.name ?? '')).reduce((sum, i) => sum + i.rawGrams, 0) / EGG_GRAMS;
+  const wholeEggs = Math.abs(eggs - Math.round(eggs)) <= 0.1;
+  return { rotis: hasRotis ? count(/atta|wheat flour/i, ROTI_FLOUR_GRAMS) : 0, eggs: wholeEggs ? count(EGGS, EGG_GRAMS) : 0 };
 }
 
 /** Two servings are a normal plate for a plain katori of dal or sabzi, and for a single roti roll. Nothing else. */
@@ -126,7 +131,7 @@ function portionOf(recipe: PlannerRecipe, exactPortion: number, whole: WholeItem
 export function portionOptions(recipe: PlannerRecipe, foods: FoodLookup = {}): FittedPortion[] {
   const { unit, quantity } = servingOf(recipe);
   const whole = wholeItemsOf(recipe, foods);
-  const counts = [isRotiUnit(unit) || isPieceUnit(unit) ? quantity : 0, whole.rotis, whole.eggs].filter((n) => n > 0);
+  const counts = [isRotiUnit(unit) || isPieceUnit(unit) ? quantity : 0, ...(recipe.sideParts ?? []).map((s) => s.pieces ?? 0), whole.rotis, whole.eggs].filter((n) => n > 0);
   // The amount that moves in steps: the first whole item, or quarters of the serving measure.
   const [base, step] = counts.length > 0 ? [counts[0]!, 1] : [quantity, 0.25];
   const max = allowsDouble(recipe) ? DOUBLE_PORTION : MAX_PORTION;

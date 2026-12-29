@@ -1,18 +1,21 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { jainExclusionFor, parseIngredient, parseServings, type AmountProblem, type FoodNutritionSource, type FoodWeight } from '@eat2goal/shared';
+import { jainExclusionFor, parseIngredient, parseServings, type AmountProblem, type FoodNutritionSource, type FoodWeight, type MainSideId, type RecipeSeasoning } from '@eat2goal/shared';
 import { readDataFile } from './checkRecipes.js';
-import { dishSafety, fileAllergens, type DishSafety } from './realRecipeSafety.js';
+import { dishSafety, fileAllergens, readSeasonings, type DishSafety } from './realRecipeSafety.js';
+import { SIDE_BREADS, mealTypesFor, regionsFor, sideFor } from './realRecipeSides.js';
 
 /**
  * Preview of the home recipes in data/real-recipes.json (only the ones marked "Ready to use"): which are ready, which
- * wait for data or an answer, which foods we do not have, and which we may have already. It reads files only: no database, no
- * internet, and it saves nothing.
+ * wait for data or an answer, which foods we do not have, and which we may have already. It uses files only: no database, no
+ * internet. It saves nothing, unless `--write` is added.
  *
  *   npm run import-real-recipes --workspace=@eat2goal/api
  *   npm run import-real-recipes --workspace=@eat2goal/api -- --grams   also the grams per person, allergens and Jain
+ *   npm run import-real-recipes --workspace=@eat2goal/api -- --write   writes the ready dishes to data/realRecipes.json, and
+ *                                                                     links our versions of the same dish in data/recipes.json
  */
 const USE_TAG = 'Ready to use';
 /** A starting amount. The planner may change the portion. */
@@ -25,6 +28,7 @@ export const realRecipeSchema = z.object({
   englishName: z.string().min(1),
   state: z.string().min(1),
   region: z.string().min(1),
+  meals: z.array(z.string()).min(1),
   sourceServings: z.string(),
   mainIngredients: z.array(z.string()),
   spices: z.array(z.string()),
@@ -156,6 +160,68 @@ export function preview(recipes: RealRecipe[], weights: readonly (FoodWeight & {
   };
 }
 
+export interface RealRecipeRow {
+  name: string;
+  /** 0 grams: optional. It counts for allergies, diet and "I avoid", and it is not in the numbers. */
+  ingredients: { foodName: string; rawGrams: number }[];
+  mealTypes: string[];
+  regions: string[];
+  styles: string[];
+  tags: string[];
+  servingMeasure: { portionMeasureName: string; quantity: number };
+  seasonings: RecipeSeasoning[];
+  mainSide?: MainSideId;
+  sameDish?: string;
+  source: { name: string; url: string };
+  optionalItems?: string[];
+  plainOil?: boolean;
+}
+
+/** "cream 2-3 tbsp (optional)" is "Cream": the amount in the source is for the whole pot. */
+const optionalName = (text: string) => {
+  const name = text.replace(/\([^)]*\)/g, ' ').replace(/ to garnish\s*$/i, '').replace(/\s\d.*$/, '').trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+const wordKey = (name: string) => name.toLowerCase().replace(/\([^)]*\)/g, ' ').trim().replace(/[^a-z]+/g, '-');
+
+/** A ready dish as a row for the database, with its side, its source and what is optional. `ourFoods`: names of the Food table. */
+export function toRow(dish: ConvertedDish, ourVersions: readonly string[], ourFoods: ReadonlySet<string>): RealRecipeRow {
+  const { recipe, ingredients, optional } = dish;
+  const mainSide = sideFor(recipe);
+  const used = new Set(ingredients.map((i) => i.food));
+  const maybe = [...new Set(optional.flatMap((o) => (o.food && ourFoods.has(o.food) && !used.has(o.food) ? [o.food] : [])))];
+  const known = readSeasonings(recipe.spices);
+  // Optional masala, such as sesame powder, may be in the dish.
+  const extra = readSeasonings(optional.filter((o) => !o.food || !ourFoods.has(o.food)).map((o) => o.text)).filter((s) => !known.some((k) => k.id === s.id)).map((s) => ({ ...s, sure: false }));
+  return {
+    name: `${recipe.localName.replace(/\s*\([^)]*\)/g, '')} (${recipe.englishName})`,
+    ingredients: [...ingredients.map((i) => ({ foodName: i.food, rawGrams: i.rawGrams })), ...maybe.map((foodName) => ({ foodName, rawGrams: 0 }))],
+    mealTypes: mealTypesFor(recipe),
+    regions: regionsFor(recipe),
+    styles: ['home'],
+    tags: ['home recipe'],
+    servingMeasure: /\broti$/i.test(recipe.localName) ? { portionMeasureName: '1 roti', quantity: PIECES_PER_PERSON.roti } : { portionMeasureName: mainSide ? '1 bowl' : '1 plate', quantity: 1 },
+    seasonings: [...known, ...extra],
+    ...(mainSide ? { mainSide } : {}),
+    ...(ourVersions.length > 0 ? { sameDish: wordKey(recipe.localName) } : {}),
+    source: { name: recipe.sourceName, url: recipe.sourceUrl },
+    ...(optional.length > 0 ? { optionalItems: optional.map((o) => optionalName(o.text)) } : {}),
+    ...(recipe.mainIngredients.some((text) => /mustard oil preferred/i.test(text)) && !used.has('Mustard Oil') ? { plainOil: true } : {}),
+  };
+}
+
+/** data/recipes.json as text with the links to the home recipes added, so its layout stays as it is. */
+export function linkSameDish(text: string, links: ReadonlyMap<string, string>): string {
+  let result = text;
+  const nextLine = `${text.includes('\r\n') ? '\r\n' : '\n'}    `;
+  for (const [name, key] of links) {
+    const start = `"name": ${JSON.stringify(name)},`;
+    if (result.split(start).length !== 2) throw new Error(`${name}: not found once in recipes.json`);
+    if (!result.includes(`${start}${nextLine}"sameDish"`)) result = result.replace(start, () => `${start}${nextLine}"sameDish": ${JSON.stringify(key)},`);
+  }
+  return result;
+}
+
 const problemText = (p: AmountProblem) => `"${p.text}" (${p.reason})`;
 
 async function main(): Promise<void> {
@@ -189,7 +255,18 @@ async function main(): Promise<void> {
   );
   const DIET = { veg: ['vegan', 'veg'], egg: ['egg'], 'non-veg': ['nonveg'] };
   list('Diet that differs from the file', [...safety].filter(([d, s]) => !DIET[d.recipe.diet].includes(s.dietType)).map(([d, s]) => `${d.recipe.localName}: ${s.dietType}, the file says ${d.recipe.diet}`));
-  console.log('\nNothing was saved.');
+  if (!process.argv.includes('--write')) {
+    console.log('\nNothing was saved.');
+    return;
+  }
+  const versions = new Map(result.duplicates.map((d) => [d.dish, d.ours]));
+  const rows = result.ready.filter((d) => !SIDE_BREADS.includes(d.recipe.localName)).map((d) => toRow(d, versions.get(d.recipe.localName) ?? [], new Set(foods.map((f) => f.name))));
+  const links = new Map(rows.length > 0 ? result.duplicates.flatMap((d) => d.ours.map((name) => [name, wordKey(d.dish)] as const)) : []);
+  const ourFile = new URL('../../data/recipes.json', import.meta.url);
+  const linked = linkSameDish(await readFile(ourFile, 'utf-8'), links);
+  await writeFile(new URL('../../data/realRecipes.json', import.meta.url), `[\n${rows.map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n]\n`);
+  await writeFile(ourFile, linked);
+  console.log(`\nSaved ${rows.length} dishes in data/realRecipes.json, and linked ${links.size} of our dishes in data/recipes.json.`);
 }
 
 const isMainModule = process.argv[1] !== undefined && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);

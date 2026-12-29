@@ -38,6 +38,9 @@ describe('isJainExcludedFood: foods that can never be Jain-safe', () => {
     ['Mushroom', 'mushroom'],
     ['Button mushrooms', 'mushroom'],
     ['Khumb', 'mushroom'],
+    ['Brinjal', 'brinjal'], // many seeds
+    ['Baingan', 'brinjal'],
+    ['Small brinjals', 'brinjal'],
     ['Honey', 'honey'],
     ['Shahad', 'honey'],
   ])('%s is excluded (%s)', (name) => {
@@ -81,7 +84,6 @@ describe('isJainExcludedFood: foods that stay allowed', () => {
     'Cumin',
     'Asafoetida (hing)',
     'Capsicum',
-    'Brinjal',
     'Jaggery', // a normal Jain sweetener
     'Sugar',
   ])('%s is not excluded', (name) => {

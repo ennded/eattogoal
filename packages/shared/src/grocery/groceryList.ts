@@ -1,4 +1,4 @@
-import type { MealType } from '../schemas/enums.js';
+import type { MealSideId, MealType } from '../schemas/enums.js';
 import type { PriceSource } from '../schemas/groceryItem.js';
 
 /** Raw grams of one food. */
@@ -63,12 +63,17 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The parts of a planned day that decide what to buy. */
 interface NeedDay {
-  meals: { slot: MealType; kind: 'recipe' | 'side' | 'treat'; recipeId: string | null; portion: number }[];
+  meals: { slot: MealType; kind: 'recipe' | 'side' | 'treat'; recipeId: string | null; portion: number; sides?: MealSideId[] }[];
 }
 
+type Ingredient = { foodId: string; rawGrams: number };
+
 interface NeedSources {
-  recipes: { id: string; ingredients: { foodId: string; rawGrams: number }[] }[];
+  /** A dish that comes with its sides has the dish alone in `plain`. */
+  recipes: { id: string; ingredients: Ingredient[]; plain?: { ingredients: Ingredient[] } }[];
   sides: { id: string; rawGrams: number }[];
+  /** What is eaten with a dish: bhakri, rice, dal. */
+  mealSides?: readonly { id: MealSideId; ingredients: Ingredient[] }[];
 }
 
 /**
@@ -77,14 +82,21 @@ interface NeedSources {
  * Throws when a recipe or side of the plan is missing: a list that is silently too short is worse than an error.
  */
 export function mealNeeds(meals: NeedDay['meals'], sources: NeedSources, householdSize: number): FoodGrams[] {
-  const recipes = new Map(sources.recipes.map((r) => [r.id, r.ingredients]));
+  const recipes = new Map(sources.recipes.map((r) => [r.id, (r.plain ?? r).ingredients]));
+  const mealSides = new Map(sources.mealSides?.map((s) => [s.id, s.ingredients]));
   const sides = new Map(sources.sides.map((s) => [s.id, [{ foodId: s.id, rawGrams: s.rawGrams }]]));
   const totals = new Map<string, number>();
   for (const meal of meals) {
     if (meal.kind === 'treat') continue;
     const ingredients = (meal.kind === 'side' ? sides : recipes).get(meal.recipeId ?? '');
     if (!ingredients) throw new RangeError(`The ${meal.kind} ${meal.recipeId} of this plan is not in the list`);
-    for (const { foodId, rawGrams } of ingredients) {
+    const withSides = (meal.sides ?? []).flatMap((id) => {
+      const side = mealSides.get(id);
+      if (!side) throw new RangeError(`The side ${id} of this plan is not in the list`);
+      return side;
+    });
+    for (const { foodId, rawGrams } of [...ingredients, ...withSides]) {
+      if (rawGrams === 0) continue; // optional: it is there for the allergy and diet checks only
       totals.set(foodId, (totals.get(foodId) ?? 0) + rawGrams * meal.portion * householdSize);
     }
   }

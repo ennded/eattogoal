@@ -282,7 +282,8 @@ export function RecipeBuilder({
     setFormError(null);
     const validIngredients = ingredients
       .map((row) => ({ foodId: row.foodId, rawGrams: rawGramsOf(row, foodsById[row.foodId]) }))
-      .filter((ingredient) => ingredient.foodId && ingredient.rawGrams > 0);
+      // An optional food of a home recipe is saved with 0 g: it must stay, because its allergens count.
+      .filter(({ foodId, rawGrams }) => foodId && (rawGrams > 0 || initial?.ingredients.some((i) => i.foodId === foodId && i.rawGrams === 0)));
 
     onSubmit({
       name,

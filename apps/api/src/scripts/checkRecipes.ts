@@ -14,7 +14,7 @@ import {
 } from '@eat2goal/shared';
 
 /**
- * Computes every recipe in data/recipes.json again from its ingredients and lists what a person should look at.
+ * Computes every recipe in data/recipes.json and data/realRecipes.json again from its ingredients and lists what a person should look at.
  * It reads only the files, never a database.
  *
  *   npm run check-recipes --workspace=@eat2goal/api
@@ -83,9 +83,12 @@ export async function readDataFile<T>(name: string): Promise<T> {
   return JSON.parse(await fs.readFile(new URL(`../../data/${name}.json`, import.meta.url), 'utf-8')) as T;
 }
 
+/** Our dishes and the home recipes with a source (made by `import-real-recipes -- --write`). */
+export const readAllRecipes = async <T extends FileRecipe>(): Promise<T[]> => [...(await readDataFile<T[]>('recipes')), ...(await readDataFile<T[]>('realRecipes'))];
+
 async function main(): Promise<void> {
   const foods = foodInputSchema.array().parse(await readDataFile('foods'));
-  const checks = checkRecipes(await readDataFile<FileRecipe[]>('recipes'), foods);
+  const checks = checkRecipes(await readAllRecipes(), foods);
   const list = (title: string, lines: string[]) => console.log(`\n${title}: ${lines.length}\n${lines.map((l) => `  ${l}`).join('\n')}`);
   const allergens = (c: RecipeCheck): Allergen[] => c.computed.allergens;
   list('Foods where calories and macros do not match', checkFoods(foods));

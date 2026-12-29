@@ -1,10 +1,24 @@
+import { Linking } from 'react-native';
 import { recipeDetailResponseSchema, type CurrentPlanResponse, type MealType, type PlanMealResponse, type PlanResponse, type RecipeDetailResponse } from '@eat2goal/shared';
 import { ApiError, NetworkError, apiRequest } from './api';
 import { formatGrams } from './groceryService';
 
-/** GET /recipes/:id: an approved recipe, or a retired one that is in the user's own plan. Per single serving. */
-export function fetchRecipe(id: string): Promise<RecipeDetailResponse> {
-  return apiRequest(`/recipes/${id}`, recipeDetailResponseSchema);
+/**
+ * GET /recipes/:id: an approved recipe, or a retired one that is in the user's own plan. Per single serving.
+ * `sides`: "bhakri,dal" when the meal of the plan has sides. Then all numbers and allergens count them too.
+ */
+export function fetchRecipe(id: string, sides?: string): Promise<RecipeDetailResponse> {
+  return apiRequest(`/recipes/${id}${sides ? `?sides=${encodeURIComponent(sides)}` : ''}`, recipeDetailResponseSchema);
+}
+
+/** The page the recipe comes from, in the browser. False: it could not be opened. */
+export async function openSource(url: string): Promise<boolean> {
+  try {
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The meal of the plan that the recipe screen was opened from. Its portion and macros match the Plan card. */

@@ -41,6 +41,11 @@ function toRecipeDto(doc: HydratedDocument<RecipeDocument>): Recipe {
     cookMinutes: doc.cookMinutes ?? null,
     seasonings: plainSeasonings(doc.seasonings),
     hidden: doc.hidden ?? false,
+    ...(doc.mainSide ? { mainSide: doc.mainSide } : {}),
+    ...(doc.sameDish ? { sameDish: doc.sameDish } : {}),
+    ...(doc.source ? { source: { name: doc.source.name, url: doc.source.url } } : {}),
+    ...(doc.optionalItems?.length ? { optionalItems: [...doc.optionalItems] } : {}),
+    ...(doc.plainOil ? { plainOil: true } : {}),
     computed: doc.computed,
   };
 }

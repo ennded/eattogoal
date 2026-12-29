@@ -4,6 +4,7 @@ import { recipeSeasoningsSchema } from './seasonings.js';
 import {
   allergenSchema,
   dietTypeSchema,
+  mainSideSchema,
   mealTypeSchema,
   recipeStatusSchema,
   recipeStyleSchema,
@@ -12,7 +13,7 @@ import {
 
 export const recipeIngredientSchema = z.object({
   foodId: objectIdString,
-  /** Raw grams of this ingredient per single serving of the recipe. */
+  /** Raw grams of this ingredient per single serving of the recipe. 0: optional, it counts for allergies and diet only. */
   rawGrams: z.number().nonnegative(),
 });
 export type RecipeIngredient = z.infer<typeof recipeIngredientSchema>;
@@ -49,6 +50,9 @@ export const recipeStepsSchema = z.array(z.string().trim().min(1).max(MAX_RECIPE
 /** Cooking time in whole minutes, from 1 to 600 (10 hours). */
 export const cookMinutesSchema = z.number().int().min(1).max(600);
 
+export const recipeSourceSchema = z.object({ name: z.string().min(1).max(100), url: z.url({ protocol: /^https?$/ }) });
+export type RecipeSource = z.infer<typeof recipeSourceSchema>;
+
 export const recipeInputSchema = z.object({
   name: z.string().min(1).max(200),
   ingredients: z.array(recipeIngredientSchema).min(1),
@@ -65,6 +69,16 @@ export const recipeInputSchema = z.object({
   seasonings: recipeSeasoningsSchema.default(null),
   /** Not planned or suggested any more. Plans that already have the dish still open it. */
   hidden: z.boolean().optional(),
+  /** Eaten with this side at lunch and dinner. Missing: a full meal, a breakfast or a snack. */
+  mainSide: mainSideSchema.optional(),
+  /** The same word on two recipes: versions of one dish. A week has only one of them. */
+  sameDish: z.string().min(1).max(60).optional(),
+  /** Where a home recipe comes from. */
+  source: recipeSourceSchema.optional(),
+  /** Names of what the cook may add. Not in the numbers. */
+  optionalItems: z.array(z.string().min(1).max(100)).max(10).optional(),
+  /** Made with plain oil, although the source prefers another one. */
+  plainOil: z.boolean().optional(),
 });
 export type RecipeInput = z.infer<typeof recipeInputSchema>;
 

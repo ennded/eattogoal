@@ -205,12 +205,14 @@ describe('Add a dish', () => {
     dishes = [
       dishBody(A, 'Peanut chaat', { blocked: { reason: 'allergen', allergens: ['peanut'] } }),
       dishBody(B, 'Egg curry', { blocked: { reason: 'diet' } }),
+      dishBody('507f1f77bcf86cd7994390aa', 'Rajma', { blocked: { reason: 'same_dish' } }),
       dishBody(C, 'Bhel'),
     ];
     for (const typed of ['c', 'ch', 'cha', 'chaat']) await fireEvent.changeText(screen.getByTestId('dish-search'), typed);
     const peanut = within(await screen.findByText('Peanut chaat').then(() => screen.getByTestId(`dish-${A}`)));
     expect(peanut.getByText('Not safe for your allergy (peanut)')).toBeTruthy();
     expect(within(screen.getByTestId(`dish-${B}`)).getByText('Does not fit your diet')).toBeTruthy();
+    expect(screen.getByText('Another version of this dish is already in this week')).toBeTruthy();
     // One request for the word, not one for each letter.
     expect(lists.filter((l) => l.includes('q='))).toEqual([expect.stringContaining('q=chaat')]);
 

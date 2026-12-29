@@ -465,7 +465,7 @@
     "per100g": { "kcal": 25, "protein": 0.98, "carbs": 5.88, "fat": 0.18, "fibre": 3 },
     "verified": false,
     "dietType": "vegan",
-    "jainSafe": true,
+    "jainSafe": false,
     "allergens": [],
     "source": "USDA FoodData Central, SR Legacy, FDC 169228: Eggplant, raw"
   },

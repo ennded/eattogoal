@@ -1,8 +1,9 @@
 import type { MealType } from '../schemas/enums.js';
 import { buildDay, SLOTS, type BuiltDay } from './buildDay.js';
 import { eatenRecipeSet, summarizeWeek, toWeekDay, type WeekContext, type WeekDay, type WeekSummary } from './buildWeek.js';
-import { bestInPlace, mealClashes, weekAround } from './changeDay.js';
+import { bestInPlace, hasOtherVersion, mealClashes, weekAround } from './changeDay.js';
 import { rejectReason, sideFits } from './filter.js';
+import { recipeOfMeal } from './pairMeal.js';
 import { SOYA_LIMITS, hasSoya } from './soya.js';
 import type { PlannerRecipe } from './types.js';
 
@@ -26,7 +27,6 @@ export interface MealRef {
  * out the recipe that is being swapped, or with `addedRecipeId` the added dish that is being removed.
  */
 export function findOutdatedMeals(days: WeekDay[], context: PlanContext, skip?: MealRef & { addedRecipeId?: string }): MealRef[] {
-  const recipes = new Map(context.recipes.map((r) => [r.id, r]));
   const sides = new Map((context.sides ?? []).map((s) => [s.id, s]));
   const outdated: MealRef[] = [];
   for (const day of days) {
@@ -39,7 +39,7 @@ export function findOutdatedMeals(days: WeekDay[], context: PlanContext, skip?: 
       } else {
         const skipped = skip && skip.date === day.date && skip.slot === meal.slot;
         if (skipped && (meal.isAdded ? skip.addedRecipeId === meal.recipeId : !skip.addedRecipeId)) continue;
-        const recipe = recipes.get(meal.recipeId!);
+        const recipe = recipeOfMeal(meal, context);
         const profile = { ...context.profile, dislikes: [] };
         ok = recipe !== undefined && rejectReason(recipe, profile, meal.isAdded ? recipe.mealTypes[0]! : meal.slot, { now: context.now, slotCalorieShare: 1, ignoreBudget: true, allowHidden: true }) === null;
       }
@@ -95,7 +95,7 @@ export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, sw
   const portions: Partial<Record<MealType, number>> = {};
   for (const meal of day.meals) {
     if (meal.kind !== 'recipe' || meal.slot === ref.slot) continue;
-    const recipe = recipesById.get(meal.recipeId!);
+    const recipe = recipeOfMeal(meal, context);
     if (!recipe) throw new RangeError(`Recipe ${meal.recipeId} of this day is not in the list`);
     forced[meal.slot] = recipe;
     portions[meal.slot] = meal.portion;
@@ -112,7 +112,7 @@ export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, sw
   // First recipes not used yet this week (liked ones may come twice), then any recipe used once.
   // Both with the other portions as they are, and only then with other portions.
   for (const [fixedPortions, strict] of [[portions, true], [portions, false], [undefined, true], [undefined, false]] as const) {
-    const pool = context.recipes.filter((r) => (soyaDayAllowed || !hasSoya(r)) && (used.get(r.id) ?? 0) < (strict && !liked.has(r.id) ? 1 : 2));
+    const pool = context.recipes.filter((r) => !hasOtherVersion(days, context, r) && (soyaDayAllowed || !hasSoya(r)) && (used.get(r.id) ?? 0) < (strict && !liked.has(r.id) ? 1 : 2));
     const tried: string[] = [];
     while (tried.length < MAX_SWAP_TRIES) {
       const built = buildDay(

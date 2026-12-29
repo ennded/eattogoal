@@ -60,8 +60,12 @@ export {
   regionChoiceSchema,
   recipeStyleSchema,
   recipeStatusSchema,
+  mainSideSchema,
+  mealSideSchema,
 } from './schemas/enums.js';
 export type {
+  MainSideId,
+  MealSideId,
   DietType,
   UserDietType,
   FoodCategory,
@@ -96,6 +100,7 @@ export {
   nutritionPerServingSchema,
   recipeComputedSchema,
   recipeInputSchema,
+  recipeSourceSchema,
   recipeUpdateSchema,
   recipeStepsSchema,
   cookMinutesSchema,
@@ -108,6 +113,7 @@ export type {
   ServingMeasure,
   NutritionPerServing,
   RecipeComputed,
+  RecipeSource,
   RecipeInput,
   RecipeUpdate,
   Recipe,
@@ -349,7 +355,7 @@ export type { GroceryLineResponse, GroceryListResponse, GroceryPreviewResponse, 
 export { FRESH_SHELF_LIFE_DAYS, isFreshFood, keepsUntilTomorrow, estimateLeftovers } from './grocery/leftovers.js';
 export type { Leftover } from './grocery/leftovers.js';
 
-export { recipeDetailIngredientSchema, recipeDetailResponseSchema, scaleIngredients } from './recipes/detail.js';
-export type { RecipeDetailIngredient, RecipeDetailResponse, PortionIngredient } from './recipes/detail.js';
+export { recipeDetailIngredientSchema, recipeDetailResponseSchema, recipePartSchema, scaleIngredients } from './recipes/detail.js';
+export type { RecipeDetailIngredient, RecipeDetailResponse, RecipePart, PortionIngredient } from './recipes/detail.js';
 export { middle, parseIngredient, parseServings } from './recipes/amounts.js';
 export type { AmountProblem, FoodWeight, IngredientAmount, ParsedIngredient } from './recipes/amounts.js';

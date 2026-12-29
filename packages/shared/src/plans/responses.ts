@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { macroTargetsSchema } from '../nutrition/schema.js';
 import { leaveOutIdSchema } from '../nutrition/leaveOut.js';
-import { allergenSchema, mealTypeSchema, userDietTypeSchema } from '../schemas/enums.js';
+import { allergenSchema, mealSideSchema, mealTypeSchema, userDietTypeSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
 import { groceryListResponseSchema, groceryPreviewResponseSchema } from '../grocery/responses.js';
 import { planMealKindSchema, planStatusSchema } from './schema.js';
@@ -24,6 +24,8 @@ export const planMealResponseSchema = z.object({
   recipeId: objectIdString.nullable(),
   /** Set for kind "side" only. */
   foodId: objectIdString.nullable(),
+  /** What is eaten with the dish. It is in the name and in all numbers. Missing: the dish alone. */
+  sides: z.array(mealSideSchema).optional(),
   name: z.string(),
   portion: z.number(),
   /** For example "3 rotis" or "1½ katori". */
@@ -126,7 +128,7 @@ export const planDishSchema = z.object({
   /** Set when the dish can never be chosen here. */
   blocked: z
     .object({
-      reason: z.enum(['allergen', 'diet', 'avoided_ingredient', 'never', 'in_meal', 'meal_full']),
+      reason: z.enum(['allergen', 'diet', 'avoided_ingredient', 'never', 'in_meal', 'meal_full', 'same_dish']),
       /** The user's allergens in the dish, for reason "allergen". */
       allergens: z.array(allergenSchema).optional(),
     })

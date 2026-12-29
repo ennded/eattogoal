@@ -12,6 +12,8 @@ import {
   recipeSeasoningsSchema,
   stepsWithout,
   type Allergen,
+  type MainSideId,
+  type MealType,
   type RecipeInput,
   type RecipeSeasonings,
   type UserDietType,
@@ -24,14 +26,15 @@ import { ProfileModel } from '../models/Profile.js';
 import { RecipeModel, type RecipeDocument } from '../models/Recipe.js';
 import { withCurrentSafety } from '../services/planner/recipeSafety.js';
 import { computeRecipeComputedFields, plainSeasonings, toFoodSource } from '../routes/admin/recipeComputation.js';
-import { readDataFile, type FileRecipe } from './checkRecipes.js';
+import { readAllRecipes, readDataFile, type FileRecipe } from './checkRecipes.js';
 
 /**
  * Brings a database that is already in use up to date with the files in data/:
  * - foods: adds new ones, fills an empty display name, adds missing allergens. Nutrition values are never changed.
  * - grocery items: adds new ones (mock prices).
  * - recipes: renames (the id, the status and the grams stay), records the masala where nothing is recorded, computes
- *   the numbers, allergens and Jain flag again, and adds new dishes as DRAFT for a person to approve.
+ *   the numbers, allergens and Jain flag again, links versions of the same dish, and adds new dishes (also the home
+ *   recipes of data/realRecipes.json) as DRAFT for a person to approve.
  * - hidden dishes: marked as hidden, unless an admin already chose for that dish. Saved plans keep them.
  * It never deletes anything.
  *
@@ -40,7 +43,7 @@ import { readDataFile, type FileRecipe } from './checkRecipes.js';
  */
 type RawFood = { name: string } & Record<string, unknown>;
 type RawGroceryItem = { name: string; foodIds: string[] } & Record<string, unknown>;
-type RawRecipe = FileRecipe & { servingMeasure: { portionMeasureName: string; quantity: number } } & Record<string, unknown>;
+type RawRecipe = FileRecipe & { sameDish?: string; mainSide?: MainSideId; mealTypes: MealType[] } & { servingMeasure: { portionMeasureName: string; quantity: number } } & Record<string, unknown>;
 export interface UpdateData {
   foods: RawFood[];
   groceryItems: RawGroceryItem[];
@@ -118,6 +121,19 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
       if (row.hidden && saved.hidden === undefined) {
         changes.push('hidden: not planned or suggested any more');
         saved.hidden = true;
+      }
+      if (row.sameDish && !saved.sameDish) {
+        changes.push(`linked as the same dish: ${row.sameDish}`);
+        saved.sameDish = row.sameDish;
+      }
+      if (saved.source && row.mainSide && saved.mainSide !== row.mainSide) {
+        changes.push(`eaten with ${row.mainSide}`);
+        saved.mainSide = row.mainSide;
+      }
+      // An approved recipe keeps the meals an admin approved it for.
+      if (saved.source && saved.status === 'draft' && [...saved.mealTypes].sort().join() !== [...row.mealTypes].sort().join()) {
+        changes.push(`planned at ${row.mealTypes.join(', ')}`);
+        saved.mealTypes = [...row.mealTypes];
       }
       const before = saved.computed;
       const next = await computeRecipeComputedFields(
@@ -250,7 +266,7 @@ async function main(): Promise<void> {
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing in .env');
 
   const apply = process.argv.includes('--apply');
-  const data: UpdateData = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), recipes: await readDataFile('recipes') };
+  const data: UpdateData = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), recipes: await readAllRecipes() };
   // Without this, connecting creates missing collections and indexes, also in a preview.
   await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
   try {

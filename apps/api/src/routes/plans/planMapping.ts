@@ -1,7 +1,7 @@
 import { Types, type HydratedDocument } from 'mongoose';
 import { dayMisses, type PlanBuiltWith, type PlanDayResponse, type PlanResponse, type WeekDay } from '@eat2goal/shared';
 import type { MealPlanDocument, PlanDayDocument, PlanDayTotals, PlanMealDocument } from '../../models/MealPlan.js';
-import type { AllergyNote } from '../../services/planner/allergyNotes.js';
+import { noteKey, type AllergyNote } from '../../services/planner/allergyNotes.js';
 import { dayText, parseDay } from '../../services/planner/planDates.js';
 
 /** Planner day -> database day. A recipe keeps its id in recipeId, a protein side in foodId. */
@@ -35,6 +35,7 @@ const plainMeal = (meal: PlanMealDocument) => ({
   isTreat: meal.isTreat,
   isPinned: meal.isPinned,
   ...(meal.isAdded ? { isAdded: true } : {}),
+  ...(meal.sides?.length ? { sides: [...meal.sides] } : {}),
 });
 
 /** Database days -> planner days. */
@@ -63,7 +64,7 @@ export function toDayDto(day: PlanDayDocument, builtWith: PlanBuiltWith | undefi
       ...plainMeal(meal),
       recipeId: meal.recipeId?.toString() ?? null,
       foodId: meal.foodId?.toString() ?? null,
-      ...notes.get((meal.recipeId ?? meal.foodId)?.toString() ?? ''),
+      ...notes.get(noteKey(meal)),
     })),
     totals: plainTotals(day.totals),
     treatKcal: day.treatKcal,

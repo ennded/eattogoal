@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, Clock, SearchX, WifiOff } from 'lucide-react-native';
+import { CircleAlert, Clock, ExternalLink, SearchX, WifiOff } from 'lucide-react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { leaveOutText, scaleIngredients, type MealType } from '@eat2goal/shared';
 import { BackHeader } from '../../../src/components/BackHeader';
@@ -17,7 +17,7 @@ import { allergenText } from '../../../src/lib/foodChoices';
 import { formatNumber } from '../../../src/lib/format';
 import { fetchCurrentPlan, redirectForPlanError, shouldRetry } from '../../../src/lib/planService';
 import { WEEKDAY_LONG } from '../../../src/lib/planDates';
-import { cookTimeText, describeRecipeError, fetchRecipe, findShownMeal, ingredientAmount } from '../../../src/lib/recipeService';
+import { cookTimeText, describeRecipeError, fetchRecipe, findShownMeal, ingredientAmount, openSource } from '../../../src/lib/recipeService';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../../src/theme/tokens';
 
@@ -26,13 +26,14 @@ const ICON = { size: 40, color: colors.primary, strokeWidth: 2 } as const;
 /** How to cook one meal of the plan (mockup 16), for the user's own portion. */
 export default function RecipeScreen() {
   const router = useRouter();
-  const { id, date, slot } = useLocalSearchParams<{ id: string; date?: string; slot?: string }>();
+  const { id, date, slot, sides } = useLocalSearchParams<{ id: string; date?: string; slot?: string; sides?: string }>();
   const userId = useAuthStore((s) => s.user?.id);
   const [people, setPeople] = useState<1 | 2>(1);
+  const [linkFailed, setLinkFailed] = useState(false);
 
   // The same plan query as the Plan tab: the portion and numbers come from that day's meal.
   const plan = useQuery({ queryKey: ['plan', userId], queryFn: fetchCurrentPlan, retry: shouldRetry });
-  const recipe = useQuery({ queryKey: ['recipe', userId, id], queryFn: () => fetchRecipe(id), retry: shouldRetry, enabled: Boolean(id) });
+  const recipe = useQuery({ queryKey: ['recipe', userId, id, sides ?? ''], queryFn: () => fetchRecipe(id, sides), retry: shouldRetry, enabled: Boolean(id) });
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/plan'));
   const redirect = redirectForPlanError(recipe.error, 'load') ?? redirectForPlanError(plan.error, 'load');
@@ -77,7 +78,13 @@ export default function RecipeScreen() {
   // Opened without its plan meal (the plan changed): one serving, with the recipe's own numbers.
   const portion = found?.meal.portion ?? 1;
   const numbers = found?.meal ?? { kcal: data.nutrition.kcal, protein: data.nutrition.protein, carbs: data.nutrition.carbs, fat: data.nutrition.fat };
-  const ingredients = scaleIngredients(data.ingredients, portion * people);
+  // A meal with sides lists the dish, the bhakri and the dal one by one.
+  let row = 0;
+  const parts = (data.parts ?? [{ name: data.name, ingredients: data.ingredients }]).map((part) => ({
+    title: 'pieces' in part && part.pieces ? `${Math.max(1, Math.round(part.pieces * portion * people))} ${part.name}` : part.name,
+    ownAmount: 'ownAmount' in part && part.ownAmount === true,
+    items: scaleIngredients(part.ingredients, portion * people).map((item) => ({ ...item, row: row++ })),
+  }));
   const slotLabel = slot && slot in SLOTS ? SLOTS[slot as MealType].label : null;
   const when = [slotLabel, found ? WEEKDAY_LONG[found.weekday] : null].filter(Boolean).join(', ');
   const macros = [
@@ -128,14 +135,28 @@ export default function RecipeScreen() {
           <ChoiceTile label="2 people" selected={people === 2} onPress={() => setPeople(2)} testID="people-2" />
         </View>
         <Text style={text.small}>Raw weight, before cooking or peeling. Masala and salt are not listed.</Text>
-        <View style={styles.card}>
-          {ingredients.map((item, n) => (
-            <View key={`${item.foodId}-${n}`} style={[styles.ingredient, n > 0 && styles.divider]} testID={`ingredient-${n}`}>
-              <Text style={styles.ingredientName}>{item.name}</Text>
-              <Text style={styles.amount}>{`${ingredientAmount(item.rawGrams)} raw`}</Text>
+        {parts.map((part, p) => (
+          <View key={part.title} style={styles.part} testID={`part-${p}`}>
+            {parts.length > 1 ? <Text style={text.smallBold}>{part.title}</Text> : null}
+            <View style={styles.card}>
+              {part.items.map((item, n) => (
+                <View key={item.row} style={[styles.ingredient, n > 0 && styles.divider]} testID={`ingredient-${item.row}`}>
+                  <Text style={styles.ingredientName}>{item.name}</Text>
+                  <Text style={styles.amount}>{`${ingredientAmount(item.rawGrams)} raw`}</Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+            {part.ownAmount ? <Text style={text.small}>This amount is our own. It is not from a recipe source.</Text> : null}
+          </View>
+        ))}
+        {data.plainOil ? (
+          <Text style={text.small} testID="recipe-plain-oil">
+            Made with plain oil. The source prefers mustard oil.
+          </Text>
+        ) : null}
+        {data.optionalItems?.length ? (
+          <Text style={text.body} testID="recipe-optional">{`Optional: ${data.optionalItems.join(', ')}. Not in the numbers or the grocery list.`}</Text>
+        ) : null}
       </View>
 
       {data.allergens.length + data.mayContain.length > 0 ? (
@@ -154,7 +175,9 @@ export default function RecipeScreen() {
         ) : null}
         {data.steps.length === 0 ? (
           <Text style={text.body} testID="recipe-no-steps">
-            Steps for this dish are coming soon. Cook it the way you usually do, with the amounts above.
+            {data.source
+              ? 'The steps are on the page of the source. Use the amounts above.'
+              : 'Steps for this dish are coming soon. Cook it the way you usually do, with the amounts above.'}
           </Text>
         ) : (
           data.steps.map((step, n) => (
@@ -164,6 +187,23 @@ export default function RecipeScreen() {
             </View>
           ))
         )}
+        {data.source ? (
+          <>
+            <Pressable
+              onPress={() => void openSource(data.source!.url).then((ok) => setLinkFailed(!ok))}
+              android_ripple={{ color: colors.primaryTint }}
+              accessibilityRole="link"
+              accessibilityLabel={`Recipe from ${data.source.name}. Opens in your browser`}
+              style={styles.source}
+              testID="recipe-source"
+            >
+              <ExternalLink size={18} color={colors.primary} strokeWidth={2} />
+              <Text style={styles.sourceText}>{`Recipe from ${data.source.name}`}</Text>
+            </Pressable>
+            {linkFailed ? <Text style={text.small}>We could not open the page. Please try again.</Text> : null}
+            <Text style={text.small}>This page does not know your allergies or diet. Follow what this screen says.</Text>
+          </>
+        ) : null}
       </View>
 
       <Text style={styles.disclaimer}>General wellness guidance, not medical advice.</Text>
@@ -182,6 +222,9 @@ const styles = StyleSheet.create({
   macroValue: { fontFamily: fontFamily.extrabold, fontSize: 17, color: colors.ink },
   macroLabel: { fontFamily: fontFamily.regular, fontSize: fontSize.caption, color: colors.inkSoft },
   section: { fontFamily: fontFamily.bold, fontSize: 17, color: colors.ink },
+  part: { gap: spacing.xs },
+  source: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
+  sourceText: { flex: 1, fontFamily: fontFamily.semibold, fontSize: fontSize.body, color: colors.primary },
   card: { backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, paddingHorizontal: spacing.md },
   ingredient: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, minHeight: 48, paddingVertical: 10 },
   divider: { borderTopWidth: 1, borderTopColor: colors.track },

@@ -1,7 +1,8 @@
 import { mealSplit } from '../nutrition/mealSplit.js';
-import type { MealType } from '../schemas/enums.js';
+import type { MealSideId, MealType } from '../schemas/enums.js';
 import { BUDGET_WARNING, PROTEIN_SHORT_WARNING, SLOTS, buildDay, type BuiltDay, type DayContext, type DayTotals } from './buildDay.js';
-import { filterRecipes, slotCalorieShare } from './filter.js';
+import { filterRecipes, rejectReason, slotCalorieShare } from './filter.js';
+import { isOtherVersion } from './pairMeal.js';
 import { portionOptions } from './portion.js';
 import { mainProteinSource } from './proteinSource.js';
 import { pickWeighted } from './rng.js';
@@ -43,6 +44,8 @@ export interface WeekMeal {
   kind: 'recipe' | 'side' | 'treat';
   /** null for a treat meal. */
   recipeId: string | null;
+  /** What is eaten with the dish, as it was planned. Missing: the dish alone, also on older plans. */
+  sides?: MealSideId[];
   name: string;
   portion: number;
   homeMeasure: string;
@@ -140,9 +143,10 @@ function pickSpread(free: Cell[], count: number, maxPerDay: number, rng: Rng, we
 /** 0 to 1: how much a recipe looks like something the user liked (shared ingredients, shared style). */
 function similarity(recipe: PlannerRecipe, liked: PlannerRecipe[]): number {
   let best = 0;
-  const mine = new Set(recipe.ingredients.map((i) => i.foodId));
+  // Only the dishes: the same roti next to two dishes does not make them alike.
+  const mine = new Set((recipe.plain ?? recipe).ingredients.map((i) => i.foodId));
   for (const other of liked) {
-    const theirs = new Set(other.ingredients.map((i) => i.foodId));
+    const theirs = new Set((other.plain ?? other).ingredients.map((i) => i.foodId));
     const shared = [...mine].filter((id) => theirs.has(id)).length;
     const union = new Set([...mine, ...theirs]).size;
     const jaccard = union === 0 ? 0 : shared / union;
@@ -222,6 +226,7 @@ export function toWeekDay(
         slot,
         kind: m.kind,
         recipeId: m.recipeId,
+        ...(m.sides ? { sides: m.sides } : {}),
         name: m.name,
         portion: m.portion,
         homeMeasure: m.homeMeasure,
@@ -293,6 +298,27 @@ export function buildWeek(context: WeekContext, rng: Rng): BuiltWeek {
   return best.week;
 }
 
+/**
+ * The recipes of this week: of two versions of the same dish (ours and one from a source) only one stays. A pinned one wins,
+ * then the only one this user may eat, then chance, so another week or another try can have the other one.
+ */
+function oneVersionEach(context: WeekContext, pinned: PlannerRecipe[], rng: Rng): PlannerRecipe[] {
+  const profile = { ...context.profile, budgetByList: true };
+  const usable = (r: PlannerRecipe) => r.mealTypes.some((slot) => rejectReason(r, profile, slot, { now: context.now, slotCalorieShare: 1 }) === null);
+  const out = new Set<PlannerRecipe>();
+  for (const dish of [...new Set(context.recipes.flatMap((r) => r.sameDish ?? []))].sort()) {
+    const versions = context.recipes.filter((r) => r.sameDish === dish);
+    const sourced = versions.filter((r) => r.fromSource);
+    const ours = versions.filter((r) => !r.fromSource);
+    if (sourced.length === 0 || ours.length === 0) continue;
+    const pin = pinned.find((r) => r.sameDish === dish);
+    const canSourced = sourced.some(usable);
+    const keepSourced = pin ? Boolean(pin.fromSource) : canSourced && ours.some(usable) ? rng() < 0.5 : canSourced;
+    for (const r of keepSourced ? ours : sourced) out.add(r);
+  }
+  return out.size === 0 ? context.recipes : context.recipes.filter((r) => !out.has(r));
+}
+
 function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]): { week: BuiltWeek; misses: number } {
   const startMs = Date.parse(`${context.weekStart}T00:00:00Z`);
   if (Number.isNaN(startMs)) throw new RangeError('weekStart must be a date like 2026-06-15');
@@ -338,6 +364,10 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
       warn(`Pinned ${recipe.name} on ${WEEKDAY_NAMES[pin.weekday]} was left out because it no longer fits your diet, allergies or dislikes`);
       continue;
     }
+    if (pinned.some((slots) => Object.values(slots).some((other) => isOtherVersion(other, recipe)))) {
+      warn(`Pinned ${recipe.name} on ${WEEKDAY_NAMES[pin.weekday]} was left out because another version of this dish is pinned too`);
+      continue;
+    }
     if (pinned[day]![pin.slot]) {
       warn(`Two pins use ${WEEKDAY_NAMES[pin.weekday]} ${pin.slot}, so only the first was kept`);
       continue;
@@ -362,6 +392,9 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
     const tomorrow = Object.values(pinned[d + 1]!).map((r) => r.id);
     if (today.some((id) => tomorrow.includes(id))) warn('A recipe is pinned on two days in a row');
   }
+
+  // One version of each dish for the whole week.
+  const weekRecipes = oneVersionEach(context, pinned.flatMap((slots) => Object.values(slots)), rng);
 
   // ---- 2. Treat cells ----
   const freeCells: Cell[] = [];
@@ -404,7 +437,7 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
   const days: WeekDay[] = [];
   let misses = 0;
   const poolOf = (stage: 1 | 2 | 3, day: number) =>
-    context.recipes.filter((r) => {
+    weekRecipes.filter((r) => {
       if (soyaFreeDays.has(day) && hasSoya(r)) return false;
       const cap = stage === 3 ? 2 : liked.has(r.id) ? 2 : 1;
       if (used(r.id) >= cap) return false;
@@ -431,7 +464,7 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
         if (at !== 'snack') return soyaMains < SOYA_LIMITS.maxMainMealsPerDay;
         return SOYA_LIMITS.maxSnacksPerDay > 0 && portionOptions(r, context.foods).some((o) => soyaPortionFits(r, at, o.portion, context.foods));
       };
-      const options = filterRecipes(context.recipes, context.profile, slot, { now: context.now, slotCalorieShare: slotCalorieShare(split, slot) }).filter(
+      const options = filterRecipes(weekRecipes, context.profile, slot, { now: context.now, slotCalorieShare: slotCalorieShare(split, slot) }).filter(
         (r) => !eatenEver.has(r.id) && used(r.id) === 0 && !exclude.has(r.id) && !takenToday.has(r.id) && soyaAllowed(r, slot),
       );
       if (options.length === 0) continue;

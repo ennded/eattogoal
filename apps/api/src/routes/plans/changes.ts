@@ -5,6 +5,7 @@ import {
   changeDish,
   dishOptions,
   findOutdatedMeals,
+  mealName,
   mealTypeSchema,
   planDishRequestSchema,
   planDishesQuerySchema,
@@ -32,7 +33,7 @@ import type { PlanGrocery, SwappedAway } from '../../models/MealPlan.js';
 import type { IProfile } from '../../models/Profile.js';
 import { changeGrocery, loadGroceryList } from '../../services/grocery/groceryList.js';
 import { assertNoOpenOrder, assertNotReplaced } from '../../services/planner/activePlans.js';
-import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
+import { loadAllergyNotes, noteKey } from '../../services/planner/allergyNotes.js';
 import { dayText, indiaToday, mealIsAhead, parseDay } from '../../services/planner/planDates.js';
 import { loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
 import { parseBody } from '../admin/validateBody.js';
@@ -98,6 +99,7 @@ const refusals: Record<string, () => ApiError> = {
   avoided_ingredient: () => new ApiError(409, 'DISH_BLOCKED', 'This dish has something you avoid.'),
   never: () => new ApiError(409, 'DISH_BLOCKED', 'You asked us never to show this dish.'),
   in_meal: () => new ApiError(409, 'DISH_IN_MEAL', 'This dish is already in this meal.'),
+  same_dish: () => new ApiError(409, 'DISH_IN_WEEK', 'Another version of this dish is already in this week.'),
   meal_full: () => new ApiError(409, 'MEAL_FULL', 'You cannot add more dishes to this meal.'),
 };
 const refusal = (reason: string) =>
@@ -107,7 +109,7 @@ function toDish({ recipe, fitted, blocked, day, belowFloor, tooMuchSoya }: DishO
   const { homeMeasure, kcal, protein, carbs, fat, costInr } = fitted;
   return {
     recipeId: recipe.id,
-    name: recipe.name,
+    name: mealName(recipe, fitted.portion),
     homeMeasure, kcal, protein, carbs, fat, costInr,
     ...(recipe.leaveOut?.length ? { leaveOut: recipe.leaveOut } : {}),
     ...(blocked
@@ -126,7 +128,7 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
   /** True when the screen shows the red warning on this food: it does not fit the user's allergies or diet. */
   async function hasAlert(userId: string, day: WeekDay, meal: WeekDay['meals'][number] | undefined): Promise<boolean> {
     if (!meal) return false;
-    const note = (await loadAllergyNotes(userId, [{ days: [toDayDocument({ ...day, meals: [meal] })] }])).get(meal.recipeId!);
+    const note = (await loadAllergyNotes(userId, [{ days: [toDayDocument({ ...day, meals: [meal] })] }])).get(noteKey(meal));
     return Boolean(note?.allergyAlert || note?.dietAlert);
   }
 
@@ -196,7 +198,7 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
   /** The grocery amounts of an approved plan after a day changed. A meal of today that is over was cooked: it stays. */
   async function groceryAfter({ plan, context, isToday, isKeptDay }: Opened, before: WeekDay, after: WeekDay, moment: Date): Promise<PlanGrocery> {
     const saved = plan.toObject().grocery!;
-    const mealsOf = (day: WeekDay, slot: MealType) => day.meals.filter((m) => m.slot === slot).map((m) => [m.recipeId, m.portion]);
+    const mealsOf = (day: WeekDay, slot: MealType) => day.meals.filter((m) => m.slot === slot).map((m) => [m.recipeId, m.portion, m.sides ?? []]);
     const slots = mealTypeSchema.options.filter(
       (slot) => JSON.stringify(mealsOf(before, slot)) !== JSON.stringify(mealsOf(after, slot)) && (!isToday || mealIsAhead(slot, moment)),
     );

@@ -192,7 +192,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       const sources = await withRetired(shownDays.flatMap((d) => d.meals), context);
       const shop = await loadShop(userId, [...Object.keys(context.foods), ...Object.keys(sources.foods)]);
       const priceOf = (days: WeekDay[], recipes: Pick<PlannerRecipe, 'id' | 'ingredients'>[] = context.recipes) => {
-        const needs = totalNeeds([rest, ...days.map((day) => mealNeeds(day.meals, { recipes, sides: context.sides ?? [] }, householdSize))]);
+        const needs = totalNeeds([rest, ...days.map((day) => mealNeeds(day.meals, { recipes, sides: context.sides ?? [], mealSides: context.mealSides }, householdSize))]);
         return buildGroceryList(needs.map((need) => ({ ...need, name: '' })), shop.pantry, shop.items);
       };
       const shownInr = shown ? priceOf(shownDays, sources.recipes).totalCostInr : Infinity;

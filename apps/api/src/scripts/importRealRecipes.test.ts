@@ -1,11 +1,14 @@
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import type { FoodWeight } from '@eat2goal/shared';
-import { readDataFile } from './checkRecipes.js';
-import { convertDish, findDuplicates, preview, type RealRecipe } from './importRealRecipes.js';
+import { computeRecipeNutrition, foodInputSchema, type FoodWeight } from '@eat2goal/shared';
+import { readDataFile, type FileRecipe } from './checkRecipes.js';
+import { convertDish, findDuplicates, linkSameDish, preview, realRecipeSchema, toRow, type RealRecipe, type RealRecipeRow } from './importRealRecipes.js';
+import { dishSafety } from './realRecipeSafety.js';
+import { SIDE_BREADS, mealTypesFor, sideFor } from './realRecipeSides.js';
 
 // Mock dishes and weights.
 const dish = (over: Partial<RealRecipe>): RealRecipe => ({
-  localName: 'Test Dal', englishName: 'Test', state: 'Punjab', region: 'North', sourceServings: '4', mainIngredients: ['toor dal 200 g'],
+  localName: 'Test Dal', englishName: 'Test', state: 'Punjab', region: 'North', meals: ['lunch', 'dinner'], sourceServings: '4', mainIngredients: ['toor dal 200 g'],
   spices: [], useTag: 'Ready to use', diet: 'veg', allergyWords: [], sourceName: 'Mock kitchen', sourceUrl: 'https://example.com/dal', ...over,
 });
 const WEIGHTS: (FoodWeight & { fdcId?: number })[] = [
@@ -82,6 +85,94 @@ describe('preview', () => {
     expect(result.waiting.map((d) => d.recipe.localName)).toEqual(['Methi Dal']);
     expect(result.missingFoods).toEqual([{ food: 'Garlic', dishes: ['Garlic Dal'], fdcId: 2 }, { food: 'Ginger', dishes: ['Ginger Dal'] }, { food: 'Methi', dishes: ['Methi Dal'] }]);
     expect(result.duplicates).toEqual([{ dish: 'Garlic Dal', ours: ['Garlic Dal with Roti'] }]);
+  });
+});
+
+describe('sideFor', () => {
+  const at = (localName: string, state: string, region = 'x', meals = ['lunch', 'dinner']) => sideFor({ localName, state, region, meals });
+  it.each([
+    ['Pithla', 'Maharashtra', 'West', 'bhakri'], ['Tomato Bhaji', 'Maharashtra', 'West', 'poli'], ['Masoor Palak', 'Maharashtra', 'West', 'rice'],
+    ['Sambar', 'Tamil Nadu', 'South', 'rice'], ['Taushem Tondak', 'Goa', 'West', 'rice'], ['Dalma', 'Odisha', 'East', 'rice'], ['Aloo Konir Dom', 'Assam', 'North-East', 'rice'],
+    ['Aloo Gobi', 'Punjab', 'North', 'roti'], ['Test', 'Haryana', 'North', 'roti'], ['Panchmel Dal', 'Rajasthan', 'North', 'roti'], ['Test', 'Gujarat', 'West', 'roti'],
+    ['Malwa Dal', 'Madhya Pradesh', 'Central', 'roti'], ['Banarasi Gobhi', 'Uttar Pradesh', 'North', 'roti'], ['Aloo ke Gutke', 'Uttarakhand', 'North', 'roti'], ['Test', 'Delhi', 'North', 'roti'],
+    ['Gujarati Dal', 'Gujarat', 'West', 'rice'], ['Rajasthani Kadhi', 'Rajasthan', 'North', 'rice'],
+  ])('%s from %s: %s, %s', (name, state, region, side) => expect(at(name, state, region)).toBe(side));
+
+  it('the side of one dish wins over its state: rajma is with rice', () => {
+    expect(at('Kala Chana', 'Punjab', 'North')).toBe('roti');
+    expect(at('Rajma', 'Punjab', 'North')).toBe('rice');
+    expect(at('Moong Dal Tadka', 'All India (common)', 'All India')).toBe('rice');
+    expect(at('Aloo Chokha', 'Bihar', 'East')).toBe('roti');
+    expect(at('Moongachi Usali', 'Goa', 'West')).toBe('poli');
+  });
+  it('no side for breakfasts, snacks, salads and full rice dishes', () => {
+    expect(at('Kanda Pohe', 'Maharashtra', 'West', ['breakfast'])).toBeUndefined();
+    expect(at('Rajma Sundal', 'Tamil Nadu', 'South', ['snack'])).toBeUndefined();
+    expect(at('Kosambari', 'Karnataka', 'South')).toBeUndefined();
+    expect(at('Tehri', 'Uttar Pradesh', 'North')).toBeUndefined();
+  });
+  it('the bhurjis, akuri and usal are also a breakfast', async () => {
+    const saved = await readDataFile<RealRecipeRow[]>('realRecipes');
+    const both = saved.filter((r) => r.mainSide && r.mealTypes.includes('breakfast'));
+    expect(both.map((r) => [r.name.split(' (')[0], r.mainSide, r.mealTypes])).toEqual(expect.arrayContaining([
+      ['Moong or Matki Usal', 'poli', ['breakfast', 'lunch', 'dinner']], ['Paneer Bhurji', 'roti', ['breakfast', 'dinner']],
+      ['Anda Bhurji', 'roti', ['breakfast', 'dinner']], ['Akuri', 'roti', ['breakfast', 'dinner']],
+    ]));
+    expect(both).toHaveLength(4);
+  });
+  it('any other dish with a side is for lunch and dinner only', () => {
+    expect(mealTypesFor({ localName: 'Kadala Curry', state: 'Kerala', region: 'South', meals: ['breakfast', 'lunch'] })).toEqual(['lunch']);
+  });
+  it('stops at a state or a Maharashtra dish without a rule', () => {
+    expect(() => at('New dish', 'Atlantis')).toThrow('no side rule');
+    expect(() => at('New dish', 'Maharashtra')).toThrow('choose bhakri');
+  });
+});
+
+describe('linkSameDish', () => {
+  const text = '[\r\n  {\r\n    "name": "Rajma Chawal (Beans)",\r\n    "ingredients": []\r\n  }\r\n]';
+  it('adds the link, keeps the layout, and does nothing the second time', () => {
+    const links = new Map([['Rajma Chawal (Beans)', 'rajma']]);
+    const linked = linkSameDish(text, links);
+    expect(linked).toBe(text.replace('(Beans)",', '(Beans)",\r\n    "sameDish": "rajma",'));
+    expect(linkSameDish(linked, links)).toBe(linked);
+    expect(() => linkSameDish(text, new Map([['Gone', 'x']]))).toThrow('not found once');
+  });
+});
+
+describe('realRecipes.json', () => {
+  it('is what the script makes now, with the same allergens, diet and Jain as the check of the source', async () => {
+    const foods = foodInputSchema.array().parse(await readDataFile('foods'));
+    const { weights } = await readDataFile<{ weights: (FoodWeight & { fdcId?: number })[] }>('usdaWeights');
+    const ours = await readDataFile<(FileRecipe & { sameDish?: string })[]>('recipes');
+    const saved = await readDataFile<RealRecipeRow[]>('realRecipes');
+    const all = realRecipeSchema.array().parse(JSON.parse(await readFile(new URL('../../../../data/real-recipes.json', import.meta.url), 'utf-8')));
+    const result = preview(all, weights, foods.map((f) => f.name), ours.map((r) => r.name));
+    const byName = Object.fromEntries(foods.map((f) => [f.name, f]));
+    const versions = new Map(result.duplicates.map((d) => [d.dish, d.ours]));
+    const dishes = result.ready.filter((d) => !SIDE_BREADS.includes(d.recipe.localName));
+    expect(saved).toEqual(dishes.map((d) => toRow(d, versions.get(d.recipe.localName) ?? [], new Set(Object.keys(byName)))));
+
+    dishes.forEach((dish, i) => {
+      const row = saved[i]!;
+      const computed = computeRecipeNutrition({ ingredients: row.ingredients.map((x) => ({ foodId: x.foodName, rawGrams: x.rawGrams })), seasonings: row.seasonings }, byName);
+      const safety = dishSafety(dish, byName);
+      expect(computed.allergens, row.name).toEqual(expect.arrayContaining(safety.allergens));
+      expect([computed.dietType, computed.jainSafe], row.name).toEqual([safety.dietType, safety.notJain.length === 0]);
+    });
+
+    // Each link has a home recipe and at least one of ours.
+    const keys = (rows: { sameDish?: string }[]) => [...new Set(rows.flatMap((r) => r.sameDish ?? []))].sort();
+    expect(keys(saved)).toHaveLength(18);
+    expect(keys(ours)).toEqual(keys(saved));
+  });
+
+  it('brinjal is not Jain', async () => {
+    const saved = await readDataFile<RealRecipeRow[]>('realRecipes');
+    const foods = Object.fromEntries(foodInputSchema.array().parse(await readDataFile('foods')).map((f) => [f.name, f]));
+    const withBrinjal = saved.filter((r) => r.ingredients.some((i) => i.foodName === 'Brinjal'));
+    expect(withBrinjal).toHaveLength(6);
+    for (const r of withBrinjal) expect(computeRecipeNutrition({ ingredients: r.ingredients.map((i) => ({ foodId: i.foodName, rawGrams: i.rawGrams })) }, foods).jainSafe, r.name).toBe(false);
   });
 });
 

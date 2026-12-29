@@ -15,6 +15,7 @@ export { scoreRecipe, averageCostPerServing, proteinPer100Kcal, SCORE_WEIGHTS } 
 export type { ScoreContext, ScoreResult, ScoreReason, PantryStock, MealEaten } from './score.js';
 export { SOYA_LIMITS, hasSoya, soyaProtein, soyaPortionFits, soyaProblems } from './soya.js';
 export type { SoyaLimits } from './soya.js';
+export { MEAL_SIDES, SECOND_SIDE_BELOW_PROTEIN, composeMeal, pairMeal, recipeOfMeal, mealName, isOtherVersion } from './pairMeal.js';
 export { createRng, pickWeighted } from './rng.js';
 export { fitPortion, formatQuantity, portionOptions, MIN_PORTION, MAX_PORTION, DOUBLE_PORTION } from './portion.js';
 export type { FittedPortion } from './portion.js';
@@ -36,5 +37,6 @@ export type {
   FoodLookup,
   ProteinSource,
   ProteinSide,
+  MealSide,
   Rng,
 } from './types.js';
