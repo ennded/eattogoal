@@ -58,6 +58,8 @@ export interface GroceryList {
   unpricedCount: number;
 }
 
+const NO_PRICE_INR = 1_000_000;
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -196,6 +198,20 @@ function findOffer(foodId: string, toBuyGrams: number, items: ShopItem[]): Offer
       return [{ item, packs, packGrams, cost: round2((packGrams / 100) * item.pricePer100g) }];
     })
     .sort((a, b) => a.cost - b.cost || a.packGrams - b.packGrams || a.item.id.localeCompare(b.item.id))[0];
+}
+
+/**
+ * What it costs to have a food in the week at all: its cheapest pack, less the part of it that is at home. For comparing
+ * foods only, never shown. A food without a price counts as very expensive.
+ */
+export function smallestPackInr(foodId: string, pantry: FoodGrams[], items: ShopItem[]): number {
+  const atHome = pantry.find((p) => p.foodId === foodId)?.grams ?? 0;
+  const packs = items
+    .filter((item) => item.foodIds.includes(foodId))
+    .flatMap((item) => item.packSizes.filter((p) => p.grams > 0).map((p) => ({ grams: p.grams, inr: (p.grams / 100) * item.pricePer100g })))
+    .sort((a, b) => a.inr - b.inr || a.grams - b.grams);
+  if (!packs[0]) return NO_PRICE_INR;
+  return packs[0].inr * Math.max(0, 1 - atHome / packs[0].grams);
 }
 
 /** Needs minus pantry, rounded up to packs, with prices. Sorted by food name. */

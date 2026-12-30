@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alsoBuy, buildGroceryList, choosePacks, mealNeeds, subtractPantry, sumNeeds, totalNeeds, type ShopItem } from './groceryList.js';
+import { alsoBuy, buildGroceryList, choosePacks, mealNeeds, smallestPackInr, subtractPantry, sumNeeds, totalNeeds, type ShopItem } from './groceryList.js';
 import { savePantryRequestSchema } from './schema.js';
 
 const kg = (label: string, grams: number) => ({ label, grams });
@@ -143,5 +143,18 @@ describe('savePantryRequestSchema', () => {
     for (const grams of [0, -5, 100_001, '5']) expect(ok([{ foodId: ID, grams }])).toBe(false);
     expect(ok([{ foodId: ID, grams: 5 }, { foodId: ID.toUpperCase(), grams: 5 }])).toBe(false);
     expect(ok([{ foodId: ID, grams: 5, price: 1 }])).toBe(false);
+  });
+});
+
+describe('smallestPackInr', () => {
+  const rice = item('rice', { packSizes: ONE_AND_FIVE, pricePer100g: 6 });
+  it('is the price of the cheapest pack, less the part of it that is at home', () => {
+    expect(smallestPackInr('rice', [], [rice])).toBe(60);
+    expect(smallestPackInr('rice', [{ foodId: 'rice', grams: 500 }], [rice])).toBe(30);
+    expect(smallestPackInr('rice', [{ foodId: 'rice', grams: 3000 }], [rice])).toBe(0);
+    expect(smallestPackInr('rice', [], [rice, item('rice', { id: 'small', packSizes: [kg('500g', 500)], pricePer100g: 7 })])).toBe(35);
+  });
+  it('a food without a price is not cheap', () => {
+    expect(smallestPackInr('saffron', [], [rice])).toBeGreaterThan(10_000);
   });
 });

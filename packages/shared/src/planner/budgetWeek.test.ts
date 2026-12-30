@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildGroceryList, sumNeeds, type ShopItem } from '../grocery/groceryList.js';
+import { buildGroceryList, smallestPackInr, sumNeeds, type ShopItem } from '../grocery/groceryList.js';
 import type { MealType } from '../schemas/enums.js';
 import { balanceWeek } from './balanceWeek.js';
-import { MAX_BUDGET_TRIES, MIN_DIFFERENT_DISHES, fitWeekToBudget, type FitOptions } from './budgetWeek.js';
+import { MAX_BUDGET_TRIES, MIN_DIFFERENT_DISHES, MIN_FRUIT_SHARE, MIN_HOME_SHARE, fitWeekToBudget, type FitOptions } from './budgetWeek.js';
 import { BUDGET_WARNING } from './buildDay.js';
 import { buildWeek, type BuiltWeek, type WeekContext } from './buildWeek.js';
 import { createRng } from './rng.js';
@@ -37,6 +37,21 @@ function fixture() {
   return { recipes, foods };
 }
 
+/** 40 dishes for each meal. Each has one shared food and one of its own, except the first 10, which share all their foods. */
+function manyDishes(): { recipes: PlannerRecipe[]; foods: FoodLookup } {
+  const { recipes } = fixture();
+  const foods: FoodLookup = {};
+  const all = recipes.filter((r) => r.id.endsWith('1')).flatMap((r) =>
+    Array.from({ length: 40 }, (_, i): PlannerRecipe => {
+      const id = `${r.id[0]}-many-${i}`;
+      const ids = [`f-shared-${i % 5}`, i < 10 ? `f-shared-${5 + (i % 7)}` : `f-own-${id}`];
+      for (const foodId of ids) foods[foodId] = { name: `Plain ${foodId}`, proteinPer100g: 10 };
+      return { ...r, id, name: `Dish ${id}`, ingredients: ids.map((foodId) => ({ foodId, rawGrams: 50 })) };
+    }),
+  );
+  return { recipes: all, foods };
+}
+
 const base = fixture();
 const context = (overrides: Partial<WeekContext> = {}): WeekContext => ({
   recipes: base.recipes,
@@ -62,7 +77,7 @@ const failing = (week: BuiltWeek) => week.days.filter((d) => !d.checkPassed).len
 async function fit(seed: number, options: Partial<FitOptions> = {}, ctx = context()) {
   const first = buildWeek(ctx, createRng(seed));
   const price = options.price ?? priceWith();
-  return { first, before: price(first).totalCostInr, ...(await fitWeekToBudget(first, ctx, { seed, limitInr: 1000, price, ...options })) };
+  return { first, before: price(first).totalCostInr, ...(await fitWeekToBudget(first, ctx, { seed, limitInr: 1000, price, packInr: (id) => smallestPackInr(id, [], shop), ...options })) };
 }
 
 describe('fitWeekToBudget', () => {
@@ -133,8 +148,48 @@ describe('fitWeekToBudget', () => {
     await fit(1, { limitInr: 1, pause, maxTries: 3 });
     expect(pause).toHaveBeenCalledTimes(3);
     pause.mockClear();
-    await fit(1, { limitInr: 1, pause });
-    expect(pause).toHaveBeenCalledTimes(MAX_BUDGET_TRIES);
+    const many = manyDishes();
+    const price: FitOptions['price'] = (week) => buildGroceryList(sumNeeds(week.days, { recipes: many.recipes, sides: [] }, 1).map((n) => ({ ...n, name: n.foodId })), [], Object.keys(many.foods).map((id) => ({ ...shop[0]!, id, foodIds: [id], pricePer100g: 4 })));
+    await fit(1, { limitInr: 1, pause, price, packInr: () => 40, maxTries: 30 }, context(many));
+    expect(pause).toHaveBeenCalledTimes(30);
+    // The smallest set runs out of foods to leave out just before the default limit.
+    pause.mockClear();
+    await fit(1, { limitInr: 1, pause, price, packInr: () => 40 }, context(many));
+    expect(pause.mock.calls.length).toBeGreaterThan(MAX_BUDGET_TRIES - 5);
+    expect(pause.mock.calls.length).toBeLessThanOrEqual(MAX_BUDGET_TRIES);
+  });
+
+  it.each(SEEDS)('seed %i: also finds a cheap week among very many dishes, on target and with enough different ones', async (seed) => {
+    const many = manyDishes();
+    const ctx = context(many);
+    const items: ShopItem[] = Object.keys(many.foods).map((foodId) => ({ id: `i-${foodId}`, name: foodId, foodIds: [foodId], packSizes: [{ label: '1 kg', grams: 1000 }], shelfLifeDays: 30, pricePer100g: 4, priceSource: 'mock' }));
+    const built: BuiltWeek[] = [];
+    const price: FitOptions['price'] = (week) => {
+      built.push(week);
+      return buildGroceryList(sumNeeds(week.days, { recipes: many.recipes, sides: [] }, 1).map((n) => ({ ...n, name: n.foodId })), [], items);
+    };
+    const { first, before, week, list, fits } = await fit(seed, { limitInr: 900, price, packInr: (id) => smallestPackInr(id, [], items) }, ctx);
+    expect(before).toBeGreaterThan(900);
+    expect([fits, list.totalCostInr <= 900]).toEqual([true, true]);
+    expect(failing(week)).toBeLessThanOrEqual(failing(first));
+    expect(new Set(dishes(week)).size).toBeGreaterThanOrEqual(MIN_DIFFERENT_DISHES);
+  });
+
+  it('tries the largest set of foods first', async () => {
+    const many = manyDishes();
+    const counts: number[] = [];
+    const price: FitOptions['price'] = (week) => {
+      const needs = sumNeeds(week.days, { recipes: many.recipes, sides: [] }, 1);
+      counts.push(needs.length);
+      return buildGroceryList(needs.map((n) => ({ ...n, name: n.foodId })), [], Object.keys(many.foods).map((id) => ({ ...shop[0]!, id, foodIds: [id], pricePer100g: 4 })));
+    };
+    await fit(1, { limitInr: 1, price, packInr: () => 40, maxTries: 4 }, context(many));
+    // `fit` prices the first week too, so: twice the first week, the low-cost week, then the sets of 24, 18 and 14 foods
+    expect(counts).toHaveLength(6);
+    const [large, middle, small] = counts.slice(3) as [number, number, number];
+    expect(large).toBeLessThanOrEqual(24);
+    expect(large).toBeGreaterThan(middle);
+    expect(middle).toBeGreaterThan(small);
   });
 
   it.each(SEEDS)('seed %i: the same input always gives the same week, also on a slow computer', async (seed) => {
@@ -153,6 +208,76 @@ describe('fitWeekToBudget', () => {
     } finally {
       spies.forEach((spy) => spy.mockRestore());
     }
+  });
+});
+
+/** `manyDishes` and 5 home recipes for each meal, each with a food that nothing else needs, and 4 snacks with banana. */
+function homeAndFruit() {
+  const many = manyDishes();
+  const foods: FoodLookup = { ...many.foods, 'f-banana': { name: 'Banana', category: 'fruit', proteinPer100g: 1 }, 'f-lemon': { name: 'Lemon Juice', category: 'fruit', proteinPer100g: 1 } };
+  const extra = many.recipes.filter((r) => r.id.endsWith('-many-0')).flatMap((r) => [
+    ...Array.from({ length: 5 }, (_, i): PlannerRecipe => {
+      const id = `home-${r.id[0]}-${i}`;
+      foods[`f-${id}`] = { name: `Plain ${id}`, proteinPer100g: 10 };
+      return { ...r, id, name: `Dish ${id}`, fromSource: true, regions: [i < 2 ? 'west_indian' : 'south_indian'], ingredients: [{ foodId: `f-shared-${i}`, rawGrams: 50 }, { foodId: `f-${id}`, rawGrams: 50 }, { foodId: 'f-lemon', rawGrams: 2 }] };
+    }),
+    ...(r.mealTypes[0] === 'snack' ? Array.from({ length: 4 }, (_, i): PlannerRecipe => ({ ...r, id: `fruit-${i}`, name: `Dish fruit-${i}`, ingredients: [{ foodId: 'f-banana', rawGrams: 100 }, { foodId: `f-shared-${i}`, rawGrams: 50 }] })) : []),
+  ]);
+  const recipes = [...many.recipes, ...extra];
+  const items: ShopItem[] = Object.keys(foods).map((foodId) => ({ ...shop[0]!, id: `i-${foodId}`, foodIds: [foodId], pricePer100g: foodId === 'f-banana' ? 15 : 4 }));
+  const price: FitOptions['price'] = (week) => buildGroceryList(sumNeeds(week.days, { recipes, sides: [] }, 1).map((n) => ({ ...n, name: n.foodId })), [], items);
+  const ctx = context({ recipes, foods });
+  ctx.profile = { ...ctx.profile, region: 'west_indian' };
+  const options = { price, packInr: (id: string) => smallestPackInr(id, [], items) };
+  return { ctx, options };
+}
+const homeMeals = (week: BuiltWeek) => dishes(week).filter((id) => id.startsWith('home-')).length;
+const bananaGrams = (list: ReturnType<FitOptions['price']>) => list.items.find((i) => i.foodId === 'f-banana')?.neededGrams ?? 0;
+
+describe('fitWeekToBudget keeps home recipes and fruit', () => {
+  it.each(SEEDS)('seed %i: in a week inside a budget that has room for them', async (seed) => {
+    const { ctx, options } = homeAndFruit();
+    const { first, before, week, list, fits } = await fit(seed, { ...options, limitInr: 1100 }, ctx);
+    expect([before > 1100, fits]).toEqual([true, true]);
+    expect(homeMeals(week)).toBeGreaterThanOrEqual(28 * MIN_HOME_SHARE);
+    expect(bananaGrams(list)).toBeGreaterThanOrEqual(bananaGrams(options.price(first)) * MIN_FRUIT_SHARE);
+    expect(failing(week)).toBeLessThanOrEqual(failing(first));
+    expect(new Set(dishes(week)).size).toBeGreaterThanOrEqual(MIN_DIFFERENT_DISHES);
+  });
+
+  it.each(SEEDS)('seed %i: the budget comes first when there is no room for them', async (seed) => {
+    const { ctx, options } = homeAndFruit();
+    // Too little for the food of even a few home recipes, but enough for a small set without them.
+    const { fits, list } = await fit(seed, { ...options, limitInr: 700 }, ctx);
+    expect([fits, list.totalCostInr <= 700]).toEqual([true, true]);
+  });
+
+  it.each(SEEDS)('seed %i: "I avoid" banana wins', async (seed) => {
+    const { ctx, options } = homeAndFruit();
+    ctx.profile = { ...ctx.profile, avoidFoodIds: ['f-banana'] };
+    const { week, list } = await fit(seed, { ...options, limitInr: 1100 }, ctx);
+    expect(bananaGrams(list)).toBe(0);
+    expect(dishes(week).filter((id) => id.startsWith('fruit-'))).toEqual([]);
+  });
+
+  it('a home recipe that the user may not eat is not planned', async () => {
+    const { ctx, options } = homeAndFruit();
+    ctx.recipes = ctx.recipes.map((r) => (r.fromSource ? { ...r, allergens: ['milk'] } : r));
+    ctx.profile = { ...ctx.profile, allergens: ['milk'] };
+    const { week } = await fit(1, { ...options, limitInr: 1100 }, ctx);
+    expect(homeMeals(week)).toBe(0);
+  });
+
+  it("has more recipes of the user's own region than of another one", async () => {
+    let [own, other] = [0, 0];
+    for (const seed of SEEDS) {
+      const { ctx, options } = homeAndFruit();
+      const { week } = await fit(seed, { ...options, limitInr: 1100 }, ctx);
+      const isOwn = (id: string) => Number(id.at(-1)) < 2;
+      own += dishes(week).filter((id) => id.startsWith('home-') && isOwn(id)).length;
+      other += dishes(week).filter((id) => id.startsWith('home-') && !isOwn(id)).length;
+    }
+    expect(own).toBeGreaterThan(other);
   });
 });
 

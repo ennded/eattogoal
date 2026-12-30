@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { writeFile } from 'node:fs/promises';
 import pino from 'pino';
 import { calculateTargets, type ActivityLevel, type MainGoal, type Sex } from '@eat2goal/shared';
 import { createApp } from '../app.js';
@@ -30,6 +31,7 @@ import { readAllRecipes, readDataFile } from './checkRecipes.js';
  *
  *   npm run measure-plans --workspace=@eat2goal/api                    all 7 made-up bodies, each with 2 random seeds (some minutes)
  *   npm run measure-plans --workspace=@eat2goal/api -- --bodies 1      a quick look, 1 seed
+ * More options: --leave-out-doubles (without the 18 versions in LEFT_OUT), --only after, --processes 1 (low on memory), --save file.json
  */
 interface Row { group: string; label: string; goal?: MainGoal; diet?: string; allergens?: string[]; region?: string }
 const NONVEG = { diet: 'nonveg' };
@@ -67,9 +69,16 @@ const BODIES: { sex: Sex; age: number; heightCm: number; weightKg: number; activ
   { sex: 'male', age: 28, heightCm: 178, weightKg: 78, activity: 'active' },
 ];
 const BUDGETS = [1000, 1500];
+/** One version of each of the 18 double dishes, chosen by the owner for measuring. The data files still have them all. */
+const LEFT_OUT = {
+  home: ['Kadhi', 'Pithla', 'Chawli Usal', 'Masale Bhat', 'Thayir Sadam', 'Bisi Bele Bath', 'Kosambari', 'Keerai Kootu', 'Rajma', 'Aloo Gobi', 'Paneer Bhurji', 'Palak Paneer', 'Anda Bhurji', 'Soya Chunks Curry', 'Chicken Curry', 'Anda Masala'],
+  ours: ['Varan Bhaat', 'Pesarattu with Dahi'],
+};
+const isLeftOut = (r: { name: string; sameDish?: string; source?: unknown }) =>
+  r.sameDish !== undefined && (r.source ? LEFT_OUT.home : LEFT_OUT.ours).includes(r.name.split(' (')[0]!);
 type Pool = 'before' | 'after';
 
-interface Job { row: number; body: number; seed: number; budget: number; basics: boolean; pool: Pool }
+interface Job { row: number; body: number; seed: number; budget: number; basics: boolean; pool: Pool; leaveOut: boolean }
 interface Result extends Job {
   plan: boolean;
   daysPass: boolean;
@@ -78,6 +87,13 @@ interface Result extends Job {
   listInr: number;
   ms: number;
   dishes: string[];
+  /** Share of the planned dishes that are home recipes. */
+  homeShare: number;
+  /** Vegetables and fruit, raw grams per day. */
+  vegGrams: number;
+  /** Part of `vegGrams`. */
+  potatoGrams: number;
+  fruitGrams: number;
   /** Food name -> what the week uses, and the full packs to buy. */
   foods: Record<string, { usedInr: number; packsInr: number }>;
 }
@@ -126,6 +142,10 @@ async function run(job: Job): Promise<Result> {
   const { activity, ...body } = BODIES[job.body]!;
   if (pool !== job.pool) {
     await RecipeModel.updateMany({ source: { $exists: true } }, { status: job.pool === 'after' ? 'approved' : 'draft' });
+    const doubles = (await RecipeModel.find({ sameDish: { $exists: true } }).lean()).filter(isLeftOut);
+    if (doubles.length !== 18) throw new Error(`${doubles.length} dishes to leave out, expected 18`);
+    if (job.leaveOut && job.pool === 'after') await RecipeModel.updateMany({ _id: { $in: doubles.map((d) => d._id) } }, { status: 'draft' });
+    else await RecipeModel.updateMany({ _id: { $in: doubles.filter((d) => !d.source).map((d) => d._id) } }, { status: 'approved' });
     pool = job.pool;
   }
   const mainGoal = row.goal ?? 'eat_healthy';
@@ -149,22 +169,25 @@ async function run(job: Job): Promise<Result> {
   const from = performance.now();
   const made = await call('POST', '/plans');
   const ms = performance.now() - from;
-  const none: Result = { ...job, plan: false, daysPass: false, kcalClose: false, fitsBudget: false, listInr: 0, ms, dishes: [], foods: {} };
+  const none: Result = { ...job, plan: false, daysPass: false, kcalClose: false, fitsBudget: false, listInr: 0, ms, dishes: [], homeShare: 0, vegGrams: 0, potatoGrams: 0, fruitGrams: 0, foods: {} };
   if (made.status === 409 && made.body.error.code === 'NO_SAFE_PLAN') return none;
   if (made.status !== 201) throw new Error(`${row.label}: ${JSON.stringify(made.body)}`);
   const plan = (await MealPlanModel.findOne({ userId: user._id }).lean())!;
   const kcal = plan.days.reduce((sum, d) => sum + d.totals.kcal, 0) / plan.days.length;
   const foods: Result['foods'] = {};
-  if (job.pool === 'after' && !job.basics && job.budget === 1500) {
-    const approved = await call('POST', `/plans/${plan._id.toString()}/approve`);
-    const list = await call('GET', `/plans/${plan._id.toString()}/grocery-list`);
-    if (approved.status !== 200 || list.status !== 200) throw new Error(`Grocery list: ${JSON.stringify([approved.body, list.body])}`);
-    const names = new Map((await FoodModel.find().select('name').lean()).map((f) => [f._id.toString(), f.name]));
-    for (const item of list.body.items) {
-      const name = names.get(item.foodId)!;
-      foods[name] = { usedInr: (item.neededGrams * (prices.get(name) ?? 0)) / 100, packsInr: item.costInr ?? 0 };
-    }
+  const grams = { vegetable: 0, fruit: 0, potato: 0 };
+  const approved = await call('POST', `/plans/${plan._id.toString()}/approve`);
+  const list = await call('GET', `/plans/${plan._id.toString()}/grocery-list`);
+  if (approved.status !== 200 || list.status !== 200) throw new Error(`Grocery list: ${JSON.stringify([approved.body, list.body])}`);
+  const names = new Map((await FoodModel.find().select('name category').lean()).map((f) => [f._id.toString(), f]));
+  for (const item of list.body.items) {
+    const { name, category } = names.get(item.foodId)!;
+    if (category === 'vegetable' || category === 'fruit') grams[category] += item.neededGrams / 7;
+    if (name === 'Potato') grams.potato += item.neededGrams / 7;
+    foods[name] = { usedInr: (item.neededGrams * (prices.get(name) ?? 0)) / 100, packsInr: item.costInr ?? 0 };
   }
+  const dishes = plan.days.flatMap((d) => d.meals.filter((m) => m.kind === 'recipe').map((m) => m.recipeId!.toString()));
+  const home = new Set((await RecipeModel.find({ source: { $exists: true } }).select('_id').lean()).map((r) => r._id.toString()));
   return {
     ...none,
     plan: true,
@@ -172,7 +195,11 @@ async function run(job: Job): Promise<Result> {
     kcalClose: Math.abs(kcal / plan.builtWith!.calories - 1) <= 0.03,
     fitsBudget: plan.groceryAtBuild!.totalInr <= job.budget,
     listInr: plan.groceryAtBuild!.totalInr,
-    dishes: plan.days.flatMap((d) => d.meals.filter((m) => m.kind === 'recipe').map((m) => m.recipeId!.toString())),
+    dishes,
+    homeShare: dishes.filter((id) => home.has(id)).length / dishes.length,
+    vegGrams: grams.vegetable,
+    potatoGrams: grams.potato,
+    fruitGrams: grams.fruit,
     foods,
   };
 }
@@ -232,32 +259,45 @@ async function main(): Promise<void> {
   const at = process.argv.indexOf('--bodies');
   const bodies = at < 0 ? BODIES : BODIES.slice(0, Number(process.argv[at + 1]));
   const seeds = at < 0 ? [0, 1] : [0];
+  const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
+  const leaveOut = process.argv.includes('--leave-out-doubles');
+  const only = option('--only');
+  const pools = (['before', 'after'] as const).filter((p) => only === undefined || only === p);
   const jobs = ROWS.flatMap((_, row) =>
-    bodies.flatMap((_b, body) => seeds.flatMap((seed) => BUDGETS.flatMap((budget) => [false, true].flatMap((basics) => (['before', 'after'] as const).map((p): Job => ({ row, body, seed, budget, basics, pool: p })))))),
+    bodies.flatMap((_b, body) => seeds.flatMap((seed) => BUDGETS.flatMap((budget) => [false, true].flatMap((basics) => pools.map((p): Job => ({ row, body, seed, budget, basics, pool: p, leaveOut })))))),
   );
   // Half of the processors, and 400 MB of free memory for each process: the computer stays usable.
-  const count = Math.max(1, Math.min(6, Math.floor(os.cpus().length / 2), Math.floor(os.freemem() / 400e6)));
+  const count = option('--processes') ? Number(option('--processes')) : Math.max(1, Math.min(6, Math.floor(os.cpus().length / 2), Math.floor(os.freemem() / 400e6)));
   console.log(`${jobs.length} plans in ${count} processes, database in memory`);
   const from = performance.now();
-  const results = (await Promise.all(Array.from({ length: count }, (_, i) => inProcess(jobs.filter((_j, n) => Math.floor(n / 2) % count === i))))).flat();
+  const results = (await Promise.all(Array.from({ length: count }, (_, i) => inProcess(jobs.filter((_j, n) => Math.floor(n / pools.length) % count === i))))).flat();
   console.log(`Took ${Math.round((performance.now() - from) / 1000)} s`);
-  console.log(`\nBefore: our dishes. After: with the home recipes. Budgets are for 1 person, full packs.\n${tableOf(results).join('\n')}`);
+  const file = option('--save');
+  if (file) await writeFile(path.resolve(process.env.INIT_CWD ?? '.', file), JSON.stringify(results));
+  if (pools.length === 2) console.log(`\nBefore: our dishes. After: with the home recipes. Budgets are for 1 person, full packs.\n${tableOf(results).join('\n')}`);
 
   const bill = (p: Pool, budget: number, basics: boolean) => {
     const list = results.filter((r) => r.pool === p && r.budget === budget && r.basics === basics && r.plan);
     return Math.round(list.reduce((sum, r) => sum + r.listInr, 0) / list.length);
   };
-  console.log(`\nAverage grocery bill, before → after: ${BUDGETS.flatMap((b) => [false, true].map((basics) => `Rs ${b} ${basics ? 'basics at home' : 'empty kitchen'}: ${bill('before', b, basics)} → ${bill('after', b, basics)}`)).join('; ')}`);
+  if (pools.length === 2) console.log(`\nAverage grocery bill, before → after: ${BUDGETS.flatMap((b) => [false, true].map((basics) => `Rs ${b} ${basics ? 'basics at home' : 'empty kitchen'}: ${bill('before', b, basics)} → ${bill('after', b, basics)}`)).join('; ')}`);
+
+  const mean = (list: Result[], of: (r: Result) => number) => list.reduce((sum, r) => sum + of(r), 0) / list.length;
+  for (const p of pools) {
+    const made = results.filter((r) => r.pool === p && r.plan);
+    console.log(`\n${p}: vegetables ${Math.round(mean(made, (r) => r.vegGrams))} g (${Math.round(mean(made, (r) => r.potatoGrams))} g of it potato) and fruit ${Math.round(mean(made, (r) => r.fruitGrams))} g a day`);
+    for (const [i, row] of ROWS.entries()) if (row.group === 'Region' || i === 0) console.log(`  home recipes, ${i === 0 ? 'North' : row.label}: ${Math.round(100 * mean(made.filter((r) => r.row === i), (r) => r.homeShare))}% of the meals`);
+  }
 
   // Times from the run above are too long, because the processes slow each other down. The slowest ones run again, alone.
   const slowest = (p: Pool) => results.filter((r) => r.pool === p).sort((a, b) => b.ms - a.ms).slice(0, 8);
-  const alone = await runAll([...slowest('before'), ...slowest('after')]);
-  for (const p of ['before', 'after'] as const) {
+  const alone = await runAll(pools.flatMap(slowest));
+  for (const p of pools) {
     const top = alone.filter((r) => r.pool === p).sort((a, b) => b.ms - a.ms)[0]!;
     console.log(`Slowest plan, ${p}: ${(top.ms / 1000).toFixed(1)} s (${ROWS[top.row]!.label}, Rs ${top.budget})`);
   }
 
-  const lists = results.filter((r) => Object.keys(r.foods).length > 0);
+  const lists = results.filter((r) => r.pool === 'after' && !r.basics && r.budget === 1500 && r.plan);
   const total = new Map<string, { used: number; packs: number; weeks: number }>();
   for (const { foods } of lists) {
     for (const [name, { usedInr, packsInr }] of Object.entries(foods)) {

@@ -128,7 +128,18 @@ function portionOf(recipe: PlannerRecipe, exactPortion: number, whole: WholeItem
  * - from 2/3 to 1.5 of the serving, and up to 2 only where that is a normal serving.
  * `foods` gives the food names, which are needed to see the rotis and eggs on a plate.
  */
-export function portionOptions(recipe: PlannerRecipe, foods: FoodLookup = {}): FittedPortion[] {
+export function portionOptions(recipe: PlannerRecipe, foods: FoodLookup = {}): readonly FittedPortion[] {
+  let ofRecipe = knownOptions.get(foods);
+  if (!ofRecipe) knownOptions.set(foods, (ofRecipe = new WeakMap()));
+  let options = ofRecipe.get(recipe);
+  if (!options) ofRecipe.set(recipe, (options = makeOptions(recipe, foods)));
+  return options;
+}
+
+/** The same dishes are asked for again and again while a week is built. Recipes and foods do not change after they are loaded. */
+const knownOptions = new WeakMap<FoodLookup, WeakMap<PlannerRecipe, readonly FittedPortion[]>>();
+
+function makeOptions(recipe: PlannerRecipe, foods: FoodLookup): FittedPortion[] {
   const { unit, quantity } = servingOf(recipe);
   const whole = wholeItemsOf(recipe, foods);
   const counts = [isRotiUnit(unit) || isPieceUnit(unit) ? quantity : 0, ...(recipe.sideParts ?? []).map((s) => s.pieces ?? 0), whole.rotis, whole.eggs].filter((n) => n > 0);
@@ -152,7 +163,7 @@ export function portionAt(recipe: PlannerRecipe, portion: number, foods: FoodLoo
 }
 
 /** The portion from this list that gets closest to `targetKcal`. Equal distance: the smaller one. */
-export function closestPortion(recipe: PlannerRecipe, targetKcal: number, options: FittedPortion[]): FittedPortion {
+export function closestPortion(recipe: PlannerRecipe, targetKcal: number, options: readonly FittedPortion[]): FittedPortion {
   const wanted = recipe.nutrition.kcal > 0 ? targetKcal / recipe.nutrition.kcal : 1;
   return options.reduce((best, option) =>
     Math.abs(option.portion - wanted) < Math.abs(best.portion - wanted) - 1e-9 ? option : best,

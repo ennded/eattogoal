@@ -28,6 +28,8 @@ export const SCORE_WEIGHTS = {
   cheaperThanAverage: 2,
   /** "Make a cheaper plan": points for a dish that costs nothing, down to minus this for one that costs double the average. */
   lowCost: 40,
+  /** A home recipe or a fruit dish, only while a week inside the budget is looked for (`preferRecipeIds`). As much as a like. */
+  preferred: 15,
   /** Recipe style matches the user's food style. */
   styleMatch: 3,
   /** Recipe region matches the region the user picked (one of `regionChoiceSchema`). */
@@ -75,6 +77,8 @@ export interface ScoreContext {
   slotAverageCost?: number;
   /** "Make a cheaper plan": the average cost per kcal of the recipes for this slot. Turns on the low-cost points. */
   lowCostAverage?: number;
+  /** Recipes that get the `preferred` points. */
+  preferRecipeIds?: string[];
   /** What was eaten in the last 14 days. */
   recentMeals: MealEaten[];
   /** Main protein sources already used by the other meals of today. */
@@ -93,6 +97,7 @@ export interface ScoreReason {
     | 'pantry'
     | 'cheap'
     | 'low_cost'
+    | 'preferred'
     | 'style'
     | 'region'
     | 'eaten_7_days'
@@ -174,6 +179,8 @@ export function scoreRecipe(recipe: PlannerRecipe, context: ScoreContext): Score
     const relative = recipe.costPerServing / recipe.nutrition.kcal / context.lowCostAverage;
     add('low_cost', SCORE_WEIGHTS.lowCost * Math.max(-1, 1 - relative), 'cost compared with the average for this slot');
   }
+
+  if (context.preferRecipeIds?.includes(recipe.id)) add('preferred', SCORE_WEIGHTS.preferred, 'home recipe or fruit, kept in a week inside the budget');
 
   // Style and region
   if (context.foodStyle && recipe.styles.includes(context.foodStyle)) add('style', SCORE_WEIGHTS.styleMatch, `style: ${context.foodStyle}`);

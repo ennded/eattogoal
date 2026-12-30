@@ -12,6 +12,7 @@ import {
   createRng,
   fitWeekToBudget,
   mealNeeds,
+  smallestPackInr,
   totalNeeds,
   type BuiltWeek,
   type FoodGrams,
@@ -204,6 +205,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
         seed,
         limitInr,
         price: (built) => priceOf(built.days),
+        packInr: (foodId) => smallestPackInr(foodId, shop.pantry, shop.items),
         pause: async () => { await nextTurn(); },
       });
       if (fitted.list.totalCostInr >= shownInr) throw noCheaperPlan();

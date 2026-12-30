@@ -91,6 +91,8 @@ export interface DayContext {
   saveRecipeIds?: string[];
   /** "Make a cheaper plan": low-cost dishes score higher. Every other rule stays the same. */
   preferLowCost?: boolean;
+  /** Recipes that get extra points (`SCORE_WEIGHTS.preferred`). `fitWeekToBudget` uses it. */
+  preferRecipeIds?: string[];
 }
 
 export interface PlannedMealItem {
@@ -325,6 +327,7 @@ export function scoreContextFor(context: DayContext, slot: MealType, candidates:
     pantry: context.pantry,
     slotAverageCost: averageCostPerServing(candidates),
     lowCostAverage: context.preferLowCost ? averageCostPerKcal(candidates) : undefined,
+    preferRecipeIds: context.preferRecipeIds,
     recentMeals: context.recentMeals ?? [],
     proteinSourcesToday,
     proteinSourcesThisWeek: context.proteinSourcesThisWeek,

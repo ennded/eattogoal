@@ -168,60 +168,85 @@ function lightCombos(breakfast: SearchItem[] | undefined, snack: SearchItem[] | 
   return combos;
 }
 
-/** Every lunch with every dinner. */
-function mainPairs(lunch: (SearchItem | null)[], dinner: (SearchItem | null)[], maxSoyaMains: number, proteinPoints: number): Mains {
-  /** Runs `use` for each pair that may be eaten on one day. */
-  const eachPair = (use: (i: number, j: number, soyaMains: number) => void) => {
-    for (let i = 0; i < lunch.length; i++) {
-      for (let j = 0; j < dinner.length; j++) {
-        const soyaMains = (lunch[i]?.soya ? 1 : 0) + (dinner[j]?.soya ? 1 : 0);
-        if (soyaMains <= maxSoyaMains && !sameRecipe(lunch[i]!, dinner[j]!)) use(i, j, soyaMains);
-      }
-    }
+/** The numbers of a list of dishes, one list per number, so that the loops over all pairs stay fast. */
+function numbersOf(items: (SearchItem | null)[], recipeNumbers: Map<string, number>) {
+  const list = (pick: (item: SearchItem | null) => number) => Float64Array.from(items, pick);
+  const fitted = (item: SearchItem | null) => item?.fitted ?? NOTHING;
+  return {
+    kcal: list((item) => fitted(item).kcal),
+    protein: list((item) => fitted(item).protein),
+    fat: list((item) => fitted(item).fat),
+    cost: list((item) => fitted(item).costInr),
+    points: list((item) => item?.points ?? 0),
+    soya: list((item) => (item?.soya ? 1 : 0)),
+    /** The same number for the same recipe. -1: a treat meal. */
+    recipe: list((item) => {
+      if (!item) return -1;
+      const known = recipeNumbers.get(item.recipe.id) ?? recipeNumbers.size;
+      recipeNumbers.set(item.recipe.id, known);
+      return known;
+    }),
   };
-  const lunchNumbers = lunch.map((item) => item?.fitted ?? NOTHING);
-  const dinnerNumbers = dinner.map((item) => item?.fitted ?? NOTHING);
+}
+
+/** Every lunch with every dinner. This runs for most days of a week with high targets, so it is written for speed. */
+function mainPairs(lunch: (SearchItem | null)[], dinner: (SearchItem | null)[], maxSoyaMains: number, proteinPoints: number): Mains {
+  const recipeNumbers = new Map<string, number>();
+  const x = numbersOf(lunch, recipeNumbers);
+  const y = numbersOf(dinner, recipeNumbers);
+  /** False: the pair may not be eaten on one day. */
+  const allowed = (i: number, j: number) => x.soya[i]! + y.soya[j]! <= maxSoyaMains && (x.recipe[i]! < 0 || x.recipe[i] !== y.recipe[j]);
 
   // First count the pairs of each group, so that every pair can go straight to its place.
-  const counts = new Map<number, number>();
+  const mostKcal = (list: Float64Array) => list.reduce((most, kcal) => Math.max(most, kcal), 0);
+  const groupCount = groupOf(mostKcal(x.kcal) + mostKcal(y.kcal)) + 1;
+  const counts = new Uint32Array(groupCount);
   let size = 0;
-  eachPair((i, j) => {
-    const key = groupOf(lunchNumbers[i]!.kcal + dinnerNumbers[j]!.kcal);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-    size += 1;
-  });
-  const groups = new Map<number, Group>();
-  let start = 0;
-  for (const [key, count] of counts) {
-    groups.set(key, { start, end: start, mostProtein: -Infinity });
-    start += count;
+  for (let i = 0; i < lunch.length; i++) {
+    for (let j = 0; j < dinner.length; j++) {
+      if (!allowed(i, j)) continue;
+      counts[groupOf(x.kcal[i]! + y.kcal[j]!)]! += 1;
+      size += 1;
+    }
   }
+  /** Where the next pair of each group goes. */
+  const next = new Uint32Array(groupCount);
+  for (let key = 1; key < groupCount; key++) next[key] = next[key - 1]! + counts[key - 1]!;
+  const groupProtein = new Float64Array(groupCount).fill(-Infinity);
 
-  const numbers = () => new Float64Array(size);
-  const mains: Mains = {
-    size, groups, kcal: numbers(), protein: numbers(), fat: numbers(), cost: numbers(), points: numbers(),
-    soyaMains: new Uint8Array(size), first: new Uint32Array(size), second: new Uint32Array(size), mostPoints: -Infinity, mostProtein: -Infinity,
-  };
-  eachPair((i, j, soyaMains) => {
-    const x = lunchNumbers[i]!;
-    const y = dinnerNumbers[j]!;
-    const protein = x.protein + y.protein;
-    const points = (lunch[i]?.points ?? 0) + (dinner[j]?.points ?? 0) + protein * proteinPoints;
-    const group = groups.get(groupOf(x.kcal + y.kcal))!;
-    const at = group.end++;
-    mains.kcal[at] = x.kcal + y.kcal;
-    mains.protein[at] = protein;
-    mains.fat[at] = x.fat + y.fat;
-    mains.cost[at] = x.costInr + y.costInr;
-    mains.points[at] = points;
-    mains.soyaMains[at] = soyaMains;
-    mains.first[at] = i;
-    mains.second[at] = j;
-    group.mostProtein = Math.max(group.mostProtein, protein);
-    mains.mostPoints = Math.max(mains.mostPoints, points);
-    mains.mostProtein = Math.max(mains.mostProtein, protein);
-  });
-  return mains;
+  const [kcal, protein, fat, cost, points] = Array.from({ length: 5 }, () => new Float64Array(size)) as [Float64Array, Float64Array, Float64Array, Float64Array, Float64Array];
+  const soyaMains = new Uint8Array(size);
+  const first = new Uint32Array(size);
+  const second = new Uint32Array(size);
+  let mostPoints = -Infinity;
+  let mostProtein = -Infinity;
+  for (let i = 0; i < lunch.length; i++) {
+    for (let j = 0; j < dinner.length; j++) {
+      if (!allowed(i, j)) continue;
+      const pairKcal = x.kcal[i]! + y.kcal[j]!;
+      const pairProtein = x.protein[i]! + y.protein[j]!;
+      const pairPoints = x.points[i]! + y.points[j]! + pairProtein * proteinPoints;
+      const key = groupOf(pairKcal);
+      const at = next[key]!;
+      next[key] = at + 1;
+      kcal[at] = pairKcal;
+      protein[at] = pairProtein;
+      fat[at] = x.fat[i]! + y.fat[j]!;
+      cost[at] = x.cost[i]! + y.cost[j]!;
+      points[at] = pairPoints;
+      soyaMains[at] = x.soya[i]! + y.soya[j]!;
+      first[at] = i;
+      second[at] = j;
+      if (pairProtein > groupProtein[key]!) groupProtein[key] = pairProtein;
+      if (pairPoints > mostPoints) mostPoints = pairPoints;
+      if (pairProtein > mostProtein) mostProtein = pairProtein;
+    }
+  }
+  const groups = new Map<number, Group>();
+  for (let key = 0; key < groupCount; key++) {
+    if (counts[key]! > 0) groups.set(key, { start: next[key]! - counts[key]!, end: next[key]!, mostProtein: groupProtein[key]! });
+  }
+  return { size, groups, kcal, protein, fat, cost, points, soyaMains, first, second, mostPoints, mostProtein };
 }
 
 const sameRecipe = (x: SearchItem | null, y: SearchItem | null) => x !== null && y !== null && x.recipe.id === y.recipe.id;
