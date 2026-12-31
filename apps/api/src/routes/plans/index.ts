@@ -6,7 +6,7 @@ import {
   WEEK_DAYS,
   approvePlanRequestSchema,
   buildGroceryList,
-  balanceWeek,
+  balanceWeekWithFruit,
   buildWeek,
   createPlanRequestSchema,
   createRng,
@@ -194,7 +194,7 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
       // Most days are the same from one try to the next, so what a day needs is worked out once.
       const needsOfDay = new WeakMap<WeekDay, FoodGrams[]>();
       const priceOf = (days: WeekDay[], recipes: Pick<PlannerRecipe, 'id' | 'ingredients'>[] = context.recipes) => {
-        for (const day of days) if (!needsOfDay.has(day)) needsOfDay.set(day, mealNeeds(day.meals, { recipes, sides: context.sides ?? [], mealSides: context.mealSides }, householdSize));
+        for (const day of days) if (!needsOfDay.has(day)) needsOfDay.set(day, mealNeeds(day.meals, { recipes, sides: context.sides ?? [], mealSides: context.mealSides, foods: sources.foods }, householdSize));
         const needs = totalNeeds([rest, ...days.map((day) => needsOfDay.get(day)!)]);
         return buildGroceryList(needs.map((need) => ({ ...need, name: '' })), shop.pantry, shop.items);
       };
@@ -209,8 +209,8 @@ export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRo
         pause: async () => { await nextTurn(); },
       });
       if (fitted.list.totalCostInr >= shownInr) throw noCheaperPlan();
-      // Last: the average calories of the week close to the target, inside the same budget. The closest week is fine too.
-      const balanced = await balanceWeek(fitted.week, weekContext, { price: (days) => priceOf(days), limitInr, pause: async () => { await nextTurn(); } });
+      // The week has fruit next to its meals now. Last: the average calories of the week close to the target, inside the same budget. The closest week is fine too.
+      const balanced = await balanceWeekWithFruit(fitted.week, fitted.withoutFruit, weekContext, { price: (days) => priceOf(days), limitInr, pause: async () => { await nextTurn(); } });
       week = balanced.week;
 
       const plan = await MealPlanModel.create({

@@ -3,6 +3,7 @@ import type { MealSideId, MealType } from '../schemas/enums.js';
 import { BUDGET_WARNING, PROTEIN_SHORT_WARNING, SLOTS, buildDay, type BuiltDay, type DayContext, type DayTotals } from './buildDay.js';
 import { filterRecipes, rejectReason, slotCalorieShare } from './filter.js';
 import { isOtherVersion } from './pairMeal.js';
+import { isPlainFruit } from './plainFruit.js';
 import { portionOptions } from './portion.js';
 import { mainProteinSource } from './proteinSource.js';
 import { pickWeighted } from './rng.js';
@@ -58,7 +59,7 @@ export interface WeekMeal {
   isNewRecipe: boolean;
   isTreat: boolean;
   isPinned: boolean;
-  /** An extra dish the user added to this meal. Missing on the planned dish, and on older plans. */
+  /** An extra dish next to the planned one: added by the user, or a fruit from `addFruit`. Missing on the planned dish, and on older plans. */
   isAdded?: boolean;
 }
 
@@ -197,6 +198,12 @@ export function summarizeWeek(days: WeekDay[], profile: Pick<PlannerProfile, 'ho
 /** True for the warnings that `summarizeWeek` makes. After a swap they are replaced by new ones. */
 export function isNumberWarning(text: string): boolean {
   return text === BUDGET_WARNING || /^Protein is a bit short on \d+ days?$/.test(text) || /^This week may cost about Rs /.test(text) || /^\d+ days? do(es)? not fully meet your targets$/.test(text);
+}
+
+/** The week with other days: its numbers and number warnings are worked out again. */
+export function withDays(week: BuiltWeek, days: WeekDay[], misses: number, profile: PlannerProfile): BuiltWeek {
+  const { warnings, ...numbers } = summarizeWeek(days, profile);
+  return { ...week, days, ...numbers, misses, warnings: [...week.warnings.filter((w) => !isNumberWarning(w)), ...warnings] };
 }
 
 /** Every recipe the user has eaten or liked. An empty set means a brand-new user, for whom nothing is marked "new". */
@@ -394,7 +401,7 @@ function buildWeekOnce(context: WeekContext, rng: Rng, saveRecipeIds: string[]):
   }
 
   // One version of each dish for the whole week.
-  const weekRecipes = oneVersionEach(context, pinned.flatMap((slots) => Object.values(slots)), rng);
+  const weekRecipes = oneVersionEach(context, pinned.flatMap((slots) => Object.values(slots)), rng).filter((r) => !isPlainFruit(r, context.foods));
 
   // ---- 2. Treat cells ----
   const freeCells: Cell[] = [];

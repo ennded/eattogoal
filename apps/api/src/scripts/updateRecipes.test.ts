@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { Types } from 'mongoose';
 import { FoodModel } from '../models/Food.js';
 import { GroceryItemModel } from '../models/GroceryItem.js';
+import { PortionMeasureModel } from '../models/PortionMeasure.js';
 import { RecipeModel } from '../models/Recipe.js';
 import { importSampleData } from '../seed.js';
 import { clearMongoCollections, startMongoMemory, stopMongoMemory } from '../test/mongoMemory.js';
@@ -152,10 +153,21 @@ describe('updateRecipes', () => {
     expect(JSON.stringify(await MealPlanModel.find().lean())).toBe(before);
   });
 
+  it('adds a missing portion measure for a new dish, and never changes a saved one', async () => {
+    const data = { ...DATA, portionMeasures: [{ name: '1 katori', grams: 999 }, { name: '1 piece', grams: 150 }], recipes: [recipe('Guava', ['Rajma'], { servingMeasure: { portionMeasureName: '1 piece', quantity: 1 }, seasonings: [] })] } as unknown as UpdateData;
+    const preview = await updateRecipes(data, false);
+    expect(preview.report).toEqual(expect.arrayContaining(['Portion measure 1 piece: would be added', 'Recipe Guava: would be added as draft']));
+    expect(await PortionMeasureModel.countDocuments()).toBe(1);
+    await updateRecipes(data, true);
+    const piece = (await PortionMeasureModel.findOne({ name: '1 piece' }))!;
+    expect(await RecipeModel.findOne({ name: 'Guava' })).toMatchObject({ status: 'draft', servingMeasure: { portionMeasureId: piece._id } });
+    expect((await PortionMeasureModel.findOne({ name: '1 katori' }))?.grams).toBe(150);
+  });
+
   it('has nothing to do on a database made from the real files', async () => {
     await clearMongoCollections();
-    const data = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), recipes: await readDataFile('recipes') } as UpdateData;
-    await importSampleData({ ...data, portionMeasures: await readDataFile('portionMeasures') });
+    const data = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), portionMeasures: await readDataFile('portionMeasures'), recipes: await readDataFile('recipes') } as UpdateData;
+    await importSampleData({ ...data, portionMeasures: data.portionMeasures! });
     expect((await updateRecipes(data, true)).report).toEqual([]);
   }, 60_000);
 });

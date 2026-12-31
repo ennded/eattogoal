@@ -886,5 +886,73 @@
     "jainSafe": true,
     "allergens": [],
     "source": "No nutrition is counted: a few pieces only make the dish sour"
+  },
+  {
+    "name": "Guava",
+    "displayName": "Amrud (Guava)",
+    "localNames": ["Amrud"],
+    "category": "fruit",
+    "per100g": { "kcal": 68, "protein": 2.55, "carbs": 14.32, "fat": 0.95, "fibre": 5.4 },
+    "gramsPerPiece": 150,
+    "ediblePart": 0.78,
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 173044: Guavas, common, raw. Edible part: FAO Food composition tables for international use. Weight of one piece: our estimate."
+  },
+  {
+    "name": "Papaya",
+    "displayName": "Papita (Papaya)",
+    "localNames": ["Papita"],
+    "category": "fruit",
+    "per100g": { "kcal": 43, "protein": 0.47, "carbs": 10.82, "fat": 0.26, "fibre": 1.7 },
+    "ediblePart": 0.66,
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 169926: Papayas, raw. Edible part: FAO Food composition tables for international use."
+  },
+  {
+    "name": "Apple",
+    "displayName": "Seb (Apple)",
+    "localNames": ["Seb"],
+    "category": "fruit",
+    "per100g": { "kcal": 52, "protein": 0.26, "carbs": 13.81, "fat": 0.17, "fibre": 2.4 },
+    "gramsPerPiece": 178,
+    "ediblePart": 0.84,
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 171688: Apples, raw, with skin. Edible part: FAO Food composition tables for international use."
+  },
+  {
+    "name": "Orange",
+    "displayName": "Santra (Orange)",
+    "localNames": ["Santra"],
+    "category": "fruit",
+    "per100g": { "kcal": 47, "protein": 0.94, "carbs": 11.75, "fat": 0.12, "fibre": 2.4 },
+    "gramsPerPiece": 182,
+    "ediblePart": 0.72,
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 169097: Oranges, raw, all commercial varieties. Edible part: FAO Food composition tables for international use."
+  },
+  {
+    "name": "Watermelon",
+    "displayName": "Tarbooz (Watermelon)",
+    "localNames": ["Tarbooz"],
+    "category": "fruit",
+    "per100g": { "kcal": 30, "protein": 0.61, "carbs": 7.55, "fat": 0.15, "fibre": 0.4 },
+    "ediblePart": 0.53,
+    "verified": false,
+    "dietType": "vegan",
+    "jainSafe": true,
+    "allergens": [],
+    "source": "USDA FoodData Central, SR Legacy, FDC 167765: Watermelon, raw. Edible part: FAO Food composition tables for international use."
   }
 ]

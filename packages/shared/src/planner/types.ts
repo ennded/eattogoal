@@ -89,6 +89,8 @@ export interface PlannerFood {
   /** What the user sees, when it is not `name`. */
   displayName?: string;
   category?: FoodCategory;
+  /** The part that is eaten, without peel and seeds. Missing: all of it. */
+  ediblePart?: number;
   proteinPer100g: number;
 }
 /** Food id -> food. */

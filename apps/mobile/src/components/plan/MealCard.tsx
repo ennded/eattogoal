@@ -35,7 +35,7 @@ interface MealCardProps {
   /** "See more options": choose another dish from a list. */
   onOptions?: () => void;
   onAdd?: () => void;
-  /** Takes out a dish the user added, or a side that does not fit the user. */
+  /** Takes out an added dish or fruit, or a side that does not fit the user. */
   onRemove?: (meal: PlanMealResponse) => void;
   /** Opens how to cook the dish. Only a recipe opens: not a treat, a side or an empty slot. */
   onOpen?: (meal: PlanMealResponse) => void;

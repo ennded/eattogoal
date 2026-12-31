@@ -21,6 +21,8 @@ export interface FoodDocument {
   /** Estimated grams of one piece or one bunch, as sold. */
   gramsPerPiece?: number;
   gramsPerBunch?: number;
+  /** The part of the bought weight that is eaten, above 0 and at most 1. Missing: 1. */
+  ediblePart?: number;
   dietType: DietType;
   jainSafe: boolean;
   allergens: Allergen[];
@@ -47,6 +49,7 @@ const foodSchema = new Schema<FoodDocument>(
     densityGPerMl: { type: Number, min: 0 },
     gramsPerPiece: { type: Number, min: 0 },
     gramsPerBunch: { type: Number, min: 0 },
+    ediblePart: { type: Number, max: 1, validate: { validator: (part: number) => part > 0, message: 'ediblePart must be above 0' } },
     dietType: { type: String, required: true },
     jainSafe: { type: Boolean, default: false },
     allergens: { type: [String], default: [] },

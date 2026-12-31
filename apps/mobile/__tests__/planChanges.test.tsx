@@ -121,6 +121,24 @@ describe('Undo', () => {
     expect(screen.queryByText('Undo')).toBeNull();
   });
 
+  it('a swap that takes the fruit out says so in one line, and Undo brings both back', async () => {
+    const plan = planBody();
+    const day = plan.days.find((d) => d.date === DAY)!;
+    const snack = day.meals.find((m) => m.slot === 'snack')!;
+    const guava = { ...snack, recipeId: '65a1f0c2e4b0a1b2c3d4e5aa', name: 'Amrud (Guava)', homeMeasure: '1 guava (117 g to eat)', isAdded: true };
+    const withFruit = { ...plan, days: plan.days.map((d) => (d.date === DAY ? { ...d, meals: [...d.meals, guava] } : d)) };
+    current = withFruit;
+    onChange = (path) => jsonResponse(200, path === 'undo' ? { ...changedBody(withFruit), undoId: undefined } : changedBody(renamed('Chole')));
+    await open();
+    expect(await screen.findByText('+ Amrud (Guava)')).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId('swap-lunch'));
+    expect(await screen.findByText('Meal swapped to Chole. Amrud (Guava) removed so the meal fits')).toBeTruthy();
+    expect(screen.queryByText('+ Amrud (Guava)')).toBeNull();
+    await fireEvent.press(within(screen.getByTestId('toast')).getByText('Undo'));
+    expect(await screen.findByText('Rajma 1')).toBeTruthy();
+    expect(screen.getByText('+ Amrud (Guava)')).toBeTruthy();
+  });
+
   it('is offered for 6 seconds', async () => {
     await open();
     await screen.findByTestId('swap-lunch');

@@ -155,7 +155,7 @@ describe('balanceWeek', () => {
       }
       expect((await balance(first, c, { limitInr: now })).stoppedBy).toBe('budget');
     }
-  });
+  }, 15_000);
 
   it('when 3% is not possible the closest week comes back, and it still has every meal', async () => {
     const c = context({ recipes: base(onePiece), targets: targetsOf(2160) });

@@ -6,6 +6,7 @@ import {
   dietFits,
   foodInputSchema,
   groceryItemInputSchema,
+  portionMeasureInputSchema,
   recipeInputSchema,
   recipeSeasoningsSchema,
   stepsWithout,
@@ -32,6 +33,7 @@ import { applyWithBackup, runOnDevDatabase, type ApplyOptions } from './safeAppl
  * Brings a database that is already in use up to date with the files in data/:
  * - foods: adds new ones, fills an empty display name, adds missing allergens. Nutrition values are never changed.
  * - grocery items: adds new ones (mock prices).
+ * - portion measures: adds new ones, such as "1 piece". Saved ones are never changed.
  * - recipes: renames (the id, the status and the grams stay), records the masala where nothing is recorded, computes
  *   the numbers, allergens and Jain flag again, links versions of the same dish, and adds new dishes (also the home
  *   recipes of data/realRecipes.json) as DRAFT for a person to approve.
@@ -47,13 +49,15 @@ type RawRecipe = FileRecipe & { sameDish?: string; mainSide?: MainSideId; mealTy
 export interface UpdateData {
   foods: RawFood[];
   groceryItems: RawGroceryItem[];
+  /** Missing: no measure is added. */
+  portionMeasures?: { name: string; grams?: number; ml?: number; measured?: boolean }[];
   recipes: RawRecipe[];
 }
 
 export interface UpdateResult {
   report: string[];
   counts: { new: number; changed: number; unchanged: number; skipped: number; removed: number; onlyInDatabase: number };
-  /** Foods and grocery items that are new or changed. */
+  /** Foods, grocery items and portion measures that are new or changed. */
   otherChanges: number;
   /** Each saved recipe as it is after the update. In a preview: as it would be. */
   after: Map<string, SavedRecipe>;
@@ -112,6 +116,14 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
 
   // ---- Recipes ----
   const measures = new Map((await PortionMeasureModel.find().lean()).map((m) => [m.name, m._id.toString()]));
+  for (const row of data.portionMeasures ?? []) {
+    if (measures.has(row.name)) continue;
+    const input = portionMeasureInputSchema.parse(row);
+    otherChanges += 1;
+    // In a preview the name stands for the id: nothing is saved with it.
+    measures.set(input.name, apply ? (await PortionMeasureModel.create(input))._id.toString() : input.name);
+    say(`Portion measure ${input.name}`, 'added', 'would be added');
+  }
   for (const row of data.recipes) {
     const saved = (await RecipeModel.findOne({ name: row.name })) ?? (row.previousName ? await RecipeModel.findOne({ name: row.previousName }) : null);
     const fileSeasonings = recipeSeasoningsSchema.parse(row.seasonings ?? null);
@@ -292,7 +304,7 @@ export async function previewAndUpdate(data: UpdateData, apply: boolean, options
 }
 
 async function main(): Promise<void> {
-  await previewAndUpdate({ foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), recipes: await readAllRecipes() }, process.argv.includes('--apply'));
+  await previewAndUpdate({ foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), portionMeasures: await readDataFile('portionMeasures'), recipes: await readAllRecipes() }, process.argv.includes('--apply'));
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) await runOnDevDatabase(main);

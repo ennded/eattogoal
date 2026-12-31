@@ -191,7 +191,9 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
         : m.slot === ref.slot && m.kind === 'recipe' && (wanted.change === 'remove' ? m.isAdded && m.recipeId === wanted.recipeId : wanted.change === 'swap' && !m.isAdded),
     );
     if (!(await hasAlert(userId, day, dish))) throw dayLocked();
-    const context = await loadPlannerContext(profile, moment, isKeptDay ? today : plan.weekStart);
+    const context: PlanContext = await loadPlannerContext(profile, moment, isKeptDay ? today : plan.weekStart);
+    // The fruit of a meal that is over was eaten, so it stays.
+    context.fruitStaysIn = mealTypeSchema.options.filter((slot) => !mealIsAhead(slot, moment));
     return { plan, kept: new Map(), context, days: isKeptDay ? [day, ...days] : days, locked, isToday: true, isKeptDay };
   }
 

@@ -76,10 +76,15 @@ interface NeedSources {
   sides: { id: string; rawGrams: number }[];
   /** What is eaten with a dish: bhakri, rice, dal. */
   mealSides?: readonly { id: MealSideId; ingredients: Ingredient[] }[];
+  /** For food with a peel (`ediblePart`). A food that is not here is eaten whole. */
+  foods?: Record<string, { ediblePart?: number }>;
 }
 
+/** The grams to buy, with peel, for these grams to eat. */
+export const gramsToBuy = (eatenGrams: number, food: { ediblePart?: number } | undefined): number => eatenGrams / (food?.ediblePart ?? 1);
+
 /**
- * rawGrams x portion x household size for some meals, added up per food. Treat meals need nothing. Not rounded, so parts of
+ * rawGrams x portion x household size for some meals, added up per food, as they are bought: with peel (see `ediblePart`). Treat meals need nothing. Not rounded, so parts of
  * a week can be added up later (`totalNeeds`) without losing grams.
  * Throws when a recipe or side of the plan is missing: a list that is silently too short is worse than an error.
  */
@@ -99,7 +104,7 @@ export function mealNeeds(meals: NeedDay['meals'], sources: NeedSources, househo
     });
     for (const { foodId, rawGrams } of [...ingredients, ...withSides]) {
       if (rawGrams === 0) continue; // optional: it is there for the allergy and diet checks only
-      totals.set(foodId, (totals.get(foodId) ?? 0) + rawGrams * meal.portion * householdSize);
+      totals.set(foodId, (totals.get(foodId) ?? 0) + gramsToBuy(rawGrams, sources.foods?.[foodId]) * meal.portion * householdSize);
     }
   }
   return [...totals].map(([foodId, grams]) => ({ foodId, grams }));

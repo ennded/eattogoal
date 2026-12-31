@@ -1,3 +1,4 @@
+import { plainFruitOf } from './plainFruit.js';
 import type { FoodLookup, PlannerRecipe } from './types.js';
 
 /** Smallest portion of a serving: 2 rotis when the serving has 3. */
@@ -23,6 +24,8 @@ const servingOf = (recipe: PlannerRecipe) => ({
 interface WholeItems {
   rotis: number;
   eggs: number;
+  /** The dish is only this fruit, such as "guava". */
+  fruit?: string;
 }
 
 /**
@@ -39,7 +42,7 @@ function wholeItemsOf(recipe: PlannerRecipe, foods: FoodLookup): WholeItems {
   // A home recipe can have 1½ eggs for one person: that is not a whole number to count.
   const eggs = recipe.ingredients.filter((i) => EGGS.test(foods[i.foodId]?.name ?? '')).reduce((sum, i) => sum + i.rawGrams, 0) / EGG_GRAMS;
   const wholeEggs = Math.abs(eggs - Math.round(eggs)) <= 0.1;
-  return { rotis: hasRotis ? count(/atta|wheat flour/i, ROTI_FLOUR_GRAMS) : 0, eggs: wholeEggs ? count(EGGS, EGG_GRAMS) : 0 };
+  return { rotis: hasRotis ? count(/atta|wheat flour/i, ROTI_FLOUR_GRAMS) : 0, eggs: wholeEggs ? count(EGGS, EGG_GRAMS) : 0, fruit: plainFruitOf(recipe, foods)?.name.toLowerCase() };
 }
 
 /** Two servings are a normal plate for a plain katori of dal or sabzi, and for a single roti roll. Nothing else. */
@@ -98,6 +101,12 @@ export interface FittedPortion {
   costInr: number;
 }
 
+/** "1 guava (117 g to eat)" or "1 bowl papaya (145 g to eat)": without peel, as the numbers count it. */
+function fruitMeasure(recipe: PlannerRecipe, fruit: string, portion: number, amount: number, unit: string): string {
+  const what = isPieceUnit(unit) ? `${fruit}${amount > 1 ? 's' : ''}` : `${unitLabel(unit, amount)} ${fruit}`;
+  return `${formatQuantity(amount)} ${what} (${Math.round(recipe.ingredients[0]!.rawGrams * portion)} g to eat)`;
+}
+
 /** One portion of a recipe. All numbers are computed from the recipe, never typed by hand. */
 function portionOf(recipe: PlannerRecipe, exactPortion: number, whole: WholeItems): FittedPortion {
   const { unit, quantity } = servingOf(recipe);
@@ -112,7 +121,7 @@ function portionOf(recipe: PlannerRecipe, exactPortion: number, whole: WholeItem
   const scale = (value: number) => Math.round(value * portion * 10) / 10;
   return {
     portion,
-    homeMeasure: `${formatQuantity(amount)} ${unitLabel(unit, amount)}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`,
+    homeMeasure: whole.fruit ? fruitMeasure(recipe, whole.fruit, portion, amount, unit) : `${formatQuantity(amount)} ${unitLabel(unit, amount)}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`,
     kcal: Math.round(n.kcal * portion),
     protein: scale(n.protein),
     carbs: scale(n.carbs),

@@ -2,10 +2,11 @@ import type { GroceryList } from '../grocery/groceryList.js';
 import { CHECK_PLAN_CALORIE_TOLERANCE_PERCENT } from '../nutrition/constants.js';
 import { mealSplit } from '../nutrition/mealSplit.js';
 import { portionsFor, scoreContextFor } from './buildDay.js';
-import { WEEK_DAYS, eatenRecipeSet, isNumberWarning, summarizeWeek, type BuiltWeek, type WeekContext, type WeekDay, type WeekMeal } from './buildWeek.js';
+import { WEEK_DAYS, eatenRecipeSet, withDays, type BuiltWeek, type WeekContext, type WeekDay, type WeekMeal } from './buildWeek.js';
 import { dayContext, hasOtherVersion, mealClashes, toMeal, weekAround, withMeals } from './changeDay.js';
 import { rejectReason, slotCalorieShare } from './filter.js';
 import { mealName, recipeOfMeal } from './pairMeal.js';
+import { isPlainFruit } from './plainFruit.js';
 import { scoreRecipe } from './score.js';
 import { soyaProblems } from './soya.js';
 
@@ -163,13 +164,13 @@ export async function balanceWeek(first: BuiltWeek, context: WeekContext, { pric
     const eaten = eatenRecipeSet(context);
     const liked = new Set(context.likedRecipeIds ?? []);
     const split = mealSplit(context.targets);
-    const free = context.recipes.filter((r) => !hasOtherVersion(days, context, r));
+    const free = context.recipes.filter((r) => !hasOtherVersion(days, context, r) && !isPlainFruit(r, context.foods));
     return days.flatMap((day, index) => {
       const forDay = dayContext(context, day);
       const { used, neighbours, recentMeals, proteinSourcesThisWeek } = weekAround(days, index, context);
       const out = new Set([...neighbours, ...day.meals.map((m) => m.recipeId)]);
       return day.meals.flatMap((from): Change[] => {
-        if (from.kind !== 'recipe' || from.isPinned) return [];
+        if (from.kind !== 'recipe' || from.isPinned || from.isAdded) return [];
         const candidates = free.filter(
           (r) =>
             !out.has(r.id) &&
@@ -202,6 +203,5 @@ export async function balanceWeek(first: BuiltWeek, context: WeekContext, { pric
   }
 
   if (days === first.days) return { week: first, list, stoppedBy, tries };
-  const { warnings, ...numbers } = summarizeWeek(days, context.profile);
-  return { week: { ...first, days, ...numbers, misses, warnings: [...first.warnings.filter((w) => !isNumberWarning(w)), ...warnings] }, list, stoppedBy, tries };
+  return { week: withDays(first, days, misses, context.profile), list, stoppedBy, tries };
 }

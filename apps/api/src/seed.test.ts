@@ -126,15 +126,15 @@ describe('importSampleData: the shipped sample data', () => {
   it('imports every food, portion measure, grocery item and recipe with nothing skipped', async () => {
     const summary = await importSampleData(sampleData());
     expect(summary.skipped).toEqual([]);
-    expect(summary.inserted).toEqual({ foods: 81, portionMeasures: 6, groceryItems: 81, recipes: 139 });
+    expect(summary.inserted).toEqual({ foods: 86, portionMeasures: 7, groceryItems: 86, recipes: 144 });
   });
 
   it('every grocery item is a mock price, and every food has one', async () => {
     await importSampleData(sampleData());
     const items = await GroceryItemModel.find();
-    expect(items).toHaveLength(81);
+    expect(items).toHaveLength(86);
     expect(items.every((item) => item.priceSource === 'mock')).toBe(true);
-    expect(await GroceryItemModel.countDocuments({ priceSource: 'mock' })).toBe(81);
+    expect(await GroceryItemModel.countDocuments({ priceSource: 'mock' })).toBe(86);
     const foods = await FoodModel.find();
     const priced = new Set(items.flatMap((item) => item.foodIds.map((id) => id.toString())));
     for (const food of foods) expect(priced.has(food._id.toString()), food.name).toBe(true);
@@ -195,8 +195,10 @@ describe('importSampleData: the shipped sample data', () => {
     expect((await FoodModel.findOne({ name: 'Banana' }))?.gramsPerPiece).toBe(100);
     expect((await FoodModel.findOne({ name: 'Spinach' }))?.gramsPerBunch).toBe(250);
     expect((await FoodModel.findOne({ name: 'Rice' }))?.gramsPerPiece).toBeUndefined();
+    await FoodModel.updateOne({ name: 'Orange' }, { ediblePart: 0.7 });
     await FoodModel.updateOne({ name: 'Banana' }, { gramsPerPiece: 120 });
     await importSampleData(sampleData());
+    expect((await FoodModel.findOne({ name: 'Orange' }))?.ediblePart).toBe(0.7);
     expect((await FoodModel.findOne({ name: 'Banana' }))?.gramsPerPiece).toBe(120);
   });
 
@@ -218,7 +220,8 @@ describe('importSampleData: the shipped sample data', () => {
 
   it('keeps every recipe in a sensible calorie range, so a day can be built', async () => {
     await importSampleData(sampleData());
-    for (const recipe of await RecipeModel.find()) {
+    // Plain fruit is small: it goes next to a meal.
+    for (const recipe of await RecipeModel.find({ tags: { $ne: 'fruit' } })) {
       const { kcal } = recipe.computed.nutrition;
       expect(kcal, recipe.name).toBeGreaterThanOrEqual(130);
       expect(kcal, recipe.name).toBeLessThanOrEqual(720);
@@ -266,13 +269,13 @@ describe('importSampleData: the shipped sample data', () => {
     const saved = (await RecipeModel.findOneAndUpdate({ name: 'Dal Tadka (Tempered Lentils)' }, { name: 'Dal Tadka' }).lean())!;
     await importSampleData(sampleData());
     expect((await RecipeModel.findById(saved._id).lean())?.name).toBe('Dal Tadka (Tempered Lentils)');
-    expect(await RecipeModel.countDocuments()).toBe(139);
+    expect(await RecipeModel.countDocuments()).toBe(144);
   });
 
   it('imports recipes as draft by default', async () => {
     await importSampleData(sampleData());
     expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(0);
-    expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(139);
+    expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(144);
   });
 });
 
@@ -280,7 +283,7 @@ describe('importSampleData: the dev-only approveRecipes option', () => {
   it('imports recipes as approved when asked', async () => {
     const summary = await importSampleData(sampleData(), { approveRecipes: true });
     expect(summary.skipped).toEqual([]);
-    expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(139);
+    expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(144);
     expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(0);
   });
 
@@ -299,7 +302,7 @@ describe('importSampleData: the dev-only approveRecipes option', () => {
     vi.stubEnv('NODE_ENV', 'production');
     try {
       const summary = await importSampleData(sampleData());
-      expect(summary.inserted.recipes).toBe(139);
+      expect(summary.inserted.recipes).toBe(144);
     } finally {
       vi.unstubAllEnvs();
     }

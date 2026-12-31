@@ -177,7 +177,7 @@ describe('POST /plans', () => {
       const { computed } = recipes.get(meal.recipeId)!;
       expect(Math.abs(meal.kcal - computed.nutrition.kcal * meal.portion)).toBeLessThan(1);
       expect(Math.abs(meal.costInr - computed.costPerServing * meal.portion)).toBeLessThan(0.1);
-      expect(meal.homeMeasure).toMatch(/^[\d¼⅓½⅔¾]+ [a-z]+( \(.+\))?$/); // "1½ katori" or "1 plate (3 rotis)", never "1½ 1 katori"
+      expect(meal.homeMeasure).toMatch(/^[\d¼⅓½⅔¾]+ (bowl (papaya|watermelon) \(\d+ g to eat\)|[a-z]+( \(.+\))?)$/); // "1½ katori", "1 plate (3 rotis)" or "1 bowl papaya (145 g to eat)", never "1½ 1 katori"
     }
     for (const day of plan.days) expect(day.totals.kcal).toBe(day.meals.reduce((s: number, m: Json) => s + (m.isTreat ? 0 : m.kcal), 0));
   });

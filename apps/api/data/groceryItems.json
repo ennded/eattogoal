@@ -810,5 +810,56 @@
     "shelfLifeDays": 365,
     "pricePer100g": 60,
     "priceSource": "mock"
+  },
+  {
+    "name": "Guava (by the piece)",
+    "foodIds": ["Guava"],
+    "packSizes": [
+      { "label": "1 piece", "grams": 150 }
+    ],
+    "shelfLifeDays": 4,
+    "pricePer100g": 8,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Papaya (cut piece)",
+    "foodIds": ["Papaya"],
+    "packSizes": [
+      { "label": "500g cut piece", "grams": 500 }
+    ],
+    "shelfLifeDays": 3,
+    "pricePer100g": 5,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Apple (by the piece)",
+    "foodIds": ["Apple"],
+    "packSizes": [
+      { "label": "1 piece", "grams": 178 }
+    ],
+    "shelfLifeDays": 14,
+    "pricePer100g": 18,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Orange (by the piece)",
+    "foodIds": ["Orange"],
+    "packSizes": [
+      { "label": "1 piece", "grams": 182 }
+    ],
+    "shelfLifeDays": 10,
+    "pricePer100g": 10,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Watermelon (cut piece)",
+    "foodIds": ["Watermelon"],
+    "packSizes": [
+      { "label": "500g cut piece", "grams": 500 },
+      { "label": "1kg cut piece", "grams": 1000 }
+    ],
+    "shelfLifeDays": 3,
+    "pricePer100g": 3,
+    "priceSource": "mock"
   }
 ]

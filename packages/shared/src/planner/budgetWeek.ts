@@ -1,7 +1,9 @@
 import type { GroceryLine, GroceryList } from '../grocery/groceryList.js';
 import { mealTypeSchema, type MealType } from '../schemas/enums.js';
-import { buildWeek, type BuiltWeek, type WeekContext } from './buildWeek.js';
+import { ENOUGH_FRUIT_GRAMS, addFruit, fruitGramsOfDay, usableFruits } from './addFruit.js';
+import { WEEK_DAYS, buildWeek, type BuiltWeek, type WeekContext } from './buildWeek.js';
 import { rejectReason } from './filter.js';
+import { FRUIT_GRAMS, isPlainFruit } from './plainFruit.js';
 import { createRng } from './rng.js';
 
 /** A cheaper week keeps at least this many different dishes, or as many as the first week had when that is fewer. */
@@ -16,8 +18,6 @@ export const MIN_HOME_SHARE = 1 / 7;
 export const MIN_FRUIT_SHARE = 0.9;
 /** A small set keeps the foods of one home recipe for each this many foods: 8, 6 and 4 recipes. */
 const FOODS_PER_HOME_DISH = 3;
-/** From this many raw grams in a serving a fruit is eaten as fruit. Below it is a flavour, such as lemon juice. */
-const FRUIT_GRAMS = 30;
 /** About how many different foods the small sets have. The largest comes first: it leaves the most variety. */
 export const FOOD_SET_SIZES = [24, 18, 14] as const;
 /** A small set of foods keeps at least this many dishes for each meal, or all of them when there are fewer. */
@@ -38,6 +38,8 @@ export interface FitOptions {
 
 export interface FittedWeek {
   week: BuiltWeek;
+  /** The same week before fruit was added, with the portions it had then. `week` itself when there is no added fruit. */
+  withoutFruit: BuiltWeek;
   list: GroceryList;
   /** False: `week` has the lowest total that was found, and it is above the limit. */
   fits: boolean;
@@ -60,11 +62,12 @@ interface Dish {
   ownRegion: boolean;
 }
 
-/** The dishes this user may eat (diet, allergy, "I avoid"), whatever they cost. */
+/** The dishes this user may eat (diet, allergy, "I avoid"), whatever they cost. Plain fruit is added later (`addFruit`). */
 function usableDishes(context: WeekContext): Dish[] {
   const pinned = new Set((context.pins ?? []).map((p) => p.recipeId));
   const { region } = context.profile;
   return context.recipes
+    .filter((recipe) => !isPlainFruit(recipe, context.foods))
     .map((recipe) => ({
       id: recipe.id,
       foodIds: new Set(recipe.ingredients.filter((i) => i.rawGrams > 0).map((i) => i.foodId)),
@@ -152,11 +155,14 @@ function smallFoodSets(dishes: readonly Dish[], packInr: FitOptions['packInr'], 
 }
 
 interface Candidate {
+  /** Without added fruit. */
   week: BuiltWeek;
   list: GroceryList;
+  /** The same week with the fruit that the budget has room for. */
+  filled: Pick<FittedWeek, 'week' | 'list'>;
   /** Foods that this week was built without. */
   without: ReadonlySet<string>;
-  /** How well it keeps home recipes (counts double) and fruit: 3 is both. */
+  /** Home recipes count 4, the fruit that the first week had in its dishes 2, and enough fruit on an average day 1. */
   keeps: number;
 }
 
@@ -175,12 +181,14 @@ interface Candidate {
  * - the days are no further from their targets, and no meal is missing;
  * - there are enough different dishes (`MIN_DIFFERENT_DISHES`);
  * - no more foods are without a price (a total that is low because prices are missing is not cheaper).
+ * Every week that fits gets fruit next to its meals, as far as the budget has room (`addFruit`).
  * Diet, allergy and "I avoid" rules are those of `buildWeek`: they are never relaxed. Pinned dishes stay.
  */
 export async function fitWeekToBudget(first: BuiltWeek, context: WeekContext, options: FitOptions): Promise<FittedWeek> {
   const { seed, limitInr, price, packInr, pause, maxTries = MAX_BUDGET_TRIES } = options;
   const firstList = price(first);
-  if (firstList.totalCostInr <= limitInr) return { week: first, list: firstList, fits: true };
+  const fill = (week: BuiltWeek) => addFruit(week, context, { price: (days) => price({ ...week, days }), limitInr });
+  if (firstList.totalCostInr <= limitInr) return { ...fill(first), withoutFruit: first, fits: true };
 
   const pinned = new Set((context.pins ?? []).map((p) => p.recipeId));
   const minDishes = Math.min(MIN_DIFFERENT_DISHES, differentDishes(first));
@@ -193,10 +201,12 @@ export async function fitWeekToBudget(first: BuiltWeek, context: WeekContext, op
   const fruitGrams = (list: GroceryList) => list.items.reduce((sum, line) => sum + (fruit.has(line.foodId) ? line.neededGrams : 0), 0);
   const minHomeMeals = Math.min(home.size, Math.ceil(plannedDishes(first).length * MIN_HOME_SHARE));
   const minFruitGrams = fruitGrams(firstList) * MIN_FRUIT_SHARE;
-  const keepsOf = (week: BuiltWeek, list: GroceryList) =>
-    (plannedDishes(week).filter((id) => home.has(id)).length >= minHomeMeals ? 2 : 0) + (fruitGrams(list) >= minFruitGrams ? 1 : 0);
+  const canAddFruit = usableFruits(context).length > 0;
+  const enoughFruit = (week: BuiltWeek) => !canAddFruit || week.days.reduce((sum, day) => sum + fruitGramsOfDay(day, context), 0) >= ENOUGH_FRUIT_GRAMS * WEEK_DAYS;
+  const keepsOf = ({ week, list, filled }: Omit<Candidate, 'keeps'>) =>
+    (plannedDishes(week).filter((id) => home.has(id)).length >= minHomeMeals ? 4 : 0) + (fruitGrams(list) >= minFruitGrams ? 2 : 0) + (enoughFruit(filled.week) ? 1 : 0);
 
-  let cheapest: Candidate = { week: first, list: firstList, without: new Set(), keeps: 0 };
+  let cheapest: Candidate = { week: first, list: firstList, filled: { week: first, list: firstList }, without: new Set(), keeps: 0 };
   let fitting: Candidate | null = null;
   let tries = 0;
 
@@ -219,7 +229,8 @@ export async function fitWeekToBudget(first: BuiltWeek, context: WeekContext, op
     if (differentDishes(week) < minDishes) return null;
     const list = price(week);
     if (list.unpricedCount > firstList.unpricedCount) return null;
-    const found = { week, list, without, keeps: keepsOf(week, list) };
+    const built = { week, list, filled: list.totalCostInr <= limitInr ? fill(week) : { week, list }, without };
+    const found = { ...built, keeps: keepsOf(built) };
     if (list.totalCostInr < cheapest.list.totalCostInr) cheapest = found;
     if (list.totalCostInr <= limitInr && (fitting === null || found.keeps > fitting.keeps)) fitting = found;
     return found;
@@ -253,12 +264,12 @@ export async function fitWeekToBudget(first: BuiltWeek, context: WeekContext, op
 
   // Without home recipes there is nothing to give up in a last step.
   const keepingTries = home.size > 0 ? Math.ceil(maxTries * KEEPING_SHARE) : maxTries;
-  const keepsAll = () => fitting?.keeps === 3;
+  const keepsAll = () => fitting?.keeps === 7;
   if (keepingTries > 0) await tryWithout(new Set(), true);
   const homeDishes = homeDishesToKeep(dishes, packInr, Math.floor(FOOD_SET_SIZES[0] / FOODS_PER_HOME_DISH));
   if (!keepsAll()) await search(smallFoodSets(dishes, packInr, fruit, homeDishes), true, keepingTries, () => !keepsAll());
   if (!fitting && home.size > 0) await search(smallFoodSets(dishes, packInr, fruit, []), false, maxTries, () => !fitting);
 
-  const { week, list } = fitting ?? cheapest;
-  return { week, list, fits: list.totalCostInr <= limitInr };
+  const { week: withoutFruit, filled: { week, list } } = fitting ?? cheapest;
+  return { week, withoutFruit, list, fits: list.totalCostInr <= limitInr };
 }

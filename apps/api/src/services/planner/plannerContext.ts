@@ -136,11 +136,12 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
     id: doc._id.toString(),
     displayName: shownFoodName(doc),
     ...toFoodSource(doc),
+    ediblePart: doc.ediblePart,
   }));
   const sourceById = Object.fromEntries(foodSources.map((f) => [f.id, f]));
   const allergens = (profile.allergens ?? []) as Allergen[];
   const dishes = loaded.map((recipe) => withCurrentSafety(recipe, sourceById, allergens));
-  const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, displayName: f.displayName, category: f.category, proteinPer100g: f.per100g.protein }]));
+  const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, displayName: f.displayName, category: f.category, ...(f.ediblePart ? { ediblePart: f.ediblePart } : {}), proteinPer100g: f.per100g.protein }]));
 
   // Dislikes typed in About you: an exact food name (or local name) counts as "I avoid". Other words have no effect.
   const typed = new Set((profile.dislikes ?? []).map((text) => text.trim().toLowerCase()));

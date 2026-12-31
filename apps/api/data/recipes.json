@@ -2548,5 +2548,65 @@
       { "id": "hing", "sure": true },
       { "id": "goda_masala", "sure": false }
     ]
+  },
+  {
+    "name": "Amrud (Guava)",
+    "ingredients": [
+      { "foodName": "Guava", "rawGrams": 117 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 piece", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Papita (Papaya)",
+    "ingredients": [
+      { "foodName": "Papaya", "rawGrams": 145 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 bowl", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Seb (Apple)",
+    "ingredients": [
+      { "foodName": "Apple", "rawGrams": 149 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 piece", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Santra (Orange)",
+    "ingredients": [
+      { "foodName": "Orange", "rawGrams": 131 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 piece", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Tarbooz (Watermelon)",
+    "ingredients": [
+      { "foodName": "Watermelon", "rawGrams": 152 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 bowl", "quantity": 1 },
+    "seasonings": []
   }
 ]

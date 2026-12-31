@@ -12,7 +12,7 @@ export interface GrocerySources {
   sides?: ProteinSide[];
   /** Bhakri, rice, dal and so on that go with a dish. */
   mealSides?: MealSide[];
-  foods: Record<string, { name: string; displayName?: string }>;
+  foods: Record<string, { name: string; displayName?: string; ediblePart?: number }>;
 }
 
 const SLOTS: MealType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
@@ -21,13 +21,13 @@ type MealRows = NonNullable<PlanGrocery['byMeal']>;
 const toRow = ({ foodId, grams }: FoodGrams) => ({ foodId: new Types.ObjectId(foodId), rawGrams: grams });
 const addUp = (rows: MealRows) => totalNeeds(rows.map((row) => row.needs.map((n) => ({ foodId: n.foodId.toString(), grams: n.rawGrams }))));
 
-function rowsOf(day: WeekDay, slots: MealType[], { recipes, sides = [], mealSides }: GrocerySources, householdSize: number): MealRows {
+function rowsOf(day: WeekDay, slots: MealType[], { recipes, sides = [], mealSides, foods }: GrocerySources, householdSize: number): MealRows {
   return slots
-    .map((slot) => ({ date: new Date(`${day.date}T00:00:00Z`), slot, needs: mealNeeds(day.meals.filter((m) => m.slot === slot), { recipes, sides, mealSides }, householdSize).map(toRow) }))
+    .map((slot) => ({ date: new Date(`${day.date}T00:00:00Z`), slot, needs: mealNeeds(day.meals.filter((m) => m.slot === slot), { recipes, sides, mealSides, foods }, householdSize).map(toRow) }))
     .filter((row) => row.needs.length > 0);
 }
 
-/** The raw grams of each food for the whole household. Saved on approval, so later recipe or profile changes do not alter it. */
+/** The raw grams of each food for the whole household, as bought: fruit with its peel. Saved on approval, so later recipe or profile changes do not alter it. */
 export function planGrocery(days: WeekDay[], context: GrocerySources, householdSize: number): PlanGrocery {
   const byMeal = days.flatMap((day) => rowsOf(day, SLOTS, context, householdSize));
   return {

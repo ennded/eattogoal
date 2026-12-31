@@ -137,7 +137,7 @@ export async function withRetired<T extends GrocerySources>(meals: WeekDay['meal
       ...context.recipes,
       ...retired.map((r) => ({ id: r._id.toString(), ingredients: r.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })) })),
     ],
-    foods: { ...Object.fromEntries(foods.map((f) => [f._id.toString(), { name: shownFoodName(f) }])), ...context.foods },
+    foods: { ...Object.fromEntries(foods.map((f) => [f._id.toString(), { name: shownFoodName(f), ...(f.ediblePart ? { ediblePart: f.ediblePart } : {}) }])), ...context.foods },
   };
 }
 
@@ -163,7 +163,7 @@ export async function restOfTodayNeeds(plan: Pick<MealPlanDocument, 'userId' | '
   const keptToday = plan.replaces && (await loadKeptDays(plan, today)).get(dayText(today))?.day;
   if (!keptToday) return [];
   const { day, sources } = await restOfToday(plan.userId.toString(), keptToday, moment, context);
-  return mealNeeds(day.meals, { recipes: sources.recipes, sides: context.sides ?? [], mealSides: sources.mealSides }, context.profile.householdSize);
+  return mealNeeds(day.meals, { recipes: sources.recipes, sides: context.sides ?? [], mealSides: sources.mealSides, foods: sources.foods }, context.profile.householdSize);
 }
 
 /** What a grocery list needs to know. */
