@@ -380,5 +380,486 @@
     "shelfLifeDays": 5,
     "pricePer100g": 15,
     "priceSource": "mock"
+  },
+  {
+    "name": "Ginger 100g Pack",
+    "foodIds": ["Ginger"],
+    "packSizes": [
+      { "label": "100g", "grams": 100 }
+    ],
+    "shelfLifeDays": 14,
+    "pricePer100g": 12,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Garlic 100g Pack",
+    "foodIds": ["Garlic"],
+    "packSizes": [
+      { "label": "100g", "grams": 100 }
+    ],
+    "shelfLifeDays": 30,
+    "pricePer100g": 20,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Shallots 250g Pack",
+    "foodIds": ["Shallots"],
+    "packSizes": [
+      { "label": "250g", "grams": 250 }
+    ],
+    "shelfLifeDays": 14,
+    "pricePer100g": 10,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Carrot 500g Pack",
+    "foodIds": ["Carrot"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 10,
+    "pricePer100g": 6,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Brinjal 500g Pack",
+    "foodIds": ["Brinjal"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 5,
+    "pricePer100g": 5,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Okra 250g Pack",
+    "foodIds": ["Okra"],
+    "packSizes": [
+      { "label": "250g", "grams": 250 }
+    ],
+    "shelfLifeDays": 4,
+    "pricePer100g": 8,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Bottle Gourd 500g Piece",
+    "foodIds": ["Bottle Gourd"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 7,
+    "pricePer100g": 5,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Ridge Gourd 500g Pack",
+    "foodIds": ["Ridge Gourd"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 5,
+    "pricePer100g": 7,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Drumstick 250g Pack",
+    "foodIds": ["Drumstick"],
+    "packSizes": [
+      { "label": "250g", "grams": 250 }
+    ],
+    "shelfLifeDays": 5,
+    "pricePer100g": 12,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Knol Khol 500g Pack",
+    "foodIds": ["Knol Khol"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 7,
+    "pricePer100g": 8,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Amaranth Leaves 250g Bunch",
+    "foodIds": ["Amaranth Leaves"],
+    "packSizes": [
+      { "label": "250g", "grams": 250 }
+    ],
+    "shelfLifeDays": 3,
+    "pricePer100g": 6,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Mint Leaves 100g Bunch",
+    "foodIds": ["Mint Leaves"],
+    "packSizes": [
+      { "label": "100g", "grams": 100 }
+    ],
+    "shelfLifeDays": 4,
+    "pricePer100g": 15,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Sweet Corn 500g Pack",
+    "foodIds": ["Sweet Corn"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 5,
+    "pricePer100g": 8,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Tomato Puree 200g Pack",
+    "foodIds": ["Tomato Puree"],
+    "packSizes": [
+      { "label": "200g", "grams": 200 }
+    ],
+    "shelfLifeDays": 180,
+    "pricePer100g": 15,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Moong Sprouts 200g Pack",
+    "foodIds": ["Moong Sprouts"],
+    "packSizes": [
+      { "label": "200g", "grams": 200 }
+    ],
+    "shelfLifeDays": 3,
+    "pricePer100g": 15,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Lemon Juice 200g Pack",
+    "foodIds": ["Lemon Juice"],
+    "packSizes": [
+      { "label": "200g", "grams": 200 }
+    ],
+    "shelfLifeDays": 30,
+    "pricePer100g": 20,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Chana Dal 500g Pack",
+    "foodIds": ["Chana Dal"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 10,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Kala Chana 500g Pack",
+    "foodIds": ["Kala Chana"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 10,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Roasted Chana 200g Pack",
+    "foodIds": ["Roasted Chana"],
+    "packSizes": [
+      { "label": "200g", "grams": 200 }
+    ],
+    "shelfLifeDays": 120,
+    "pricePer100g": 18,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Masoor (Whole) 500g Pack",
+    "foodIds": ["Masoor (Whole)"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 11,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Moong (Whole Green) 500g Pack",
+    "foodIds": ["Moong (Whole Green)"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 13,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Urad (Whole Black) 500g Pack",
+    "foodIds": ["Urad (Whole Black)"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 14,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Dried White Peas 500g Pack",
+    "foodIds": ["Dried White Peas"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 9,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Rice Flour 500g Pack",
+    "foodIds": ["Rice Flour"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 120,
+    "pricePer100g": 7,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Bajra 500g Pack",
+    "foodIds": ["Bajra"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 180,
+    "pricePer100g": 6,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Bajra Flour 500g Pack",
+    "foodIds": ["Bajra Flour"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 60,
+    "pricePer100g": 7,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Dry Coconut 100g Pack",
+    "foodIds": ["Dry Coconut"],
+    "packSizes": [
+      { "label": "100g", "grams": 100 }
+    ],
+    "shelfLifeDays": 120,
+    "pricePer100g": 40,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Coconut Milk 200g Pack",
+    "foodIds": ["Coconut Milk"],
+    "packSizes": [
+      { "label": "200g", "grams": 200 }
+    ],
+    "shelfLifeDays": 180,
+    "pricePer100g": 30,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Cashews 100g Pack",
+    "foodIds": ["Cashews"],
+    "packSizes": [
+      { "label": "100g", "grams": 100 }
+    ],
+    "shelfLifeDays": 120,
+    "pricePer100g": 100,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Poppy Seeds 100g Pack",
+    "foodIds": ["Poppy Seeds"],
+    "packSizes": [
+      { "label": "100g", "grams": 100 }
+    ],
+    "shelfLifeDays": 180,
+    "pricePer100g": 180,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Coconut Oil 500g Pack",
+    "foodIds": ["Coconut Oil"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 30,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Peanut Oil 1kg Pack",
+    "foodIds": ["Peanut Oil"],
+    "packSizes": [
+      { "label": "1kg", "grams": 1000 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 20,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Sesame Oil 500g Pack",
+    "foodIds": ["Sesame Oil"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 35,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Butter 100g Pack",
+    "foodIds": ["Butter"],
+    "packSizes": [
+      { "label": "100g", "grams": 100 }
+    ],
+    "shelfLifeDays": 60,
+    "pricePer100g": 58,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Cream 200g Pack",
+    "foodIds": ["Cream"],
+    "packSizes": [
+      { "label": "200g", "grams": 200 }
+    ],
+    "shelfLifeDays": 7,
+    "pricePer100g": 35,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Tamarind 200g Pack",
+    "foodIds": ["Tamarind"],
+    "packSizes": [
+      { "label": "200g", "grams": 200 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 25,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Jaggery 500g Pack",
+    "foodIds": ["Jaggery"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 8,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Rohu 500g Pack",
+    "foodIds": ["Rohu"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 2,
+    "pricePer100g": 30,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Surmai 500g Pack",
+    "foodIds": ["Surmai"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 2,
+    "pricePer100g": 90,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Fish (Any) 500g Pack",
+    "foodIds": ["Fish (Any)"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 2,
+    "pricePer100g": 35,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Chicken, Curry Cut 500g Pack",
+    "foodIds": ["Chicken, Curry Cut"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 2,
+    "pricePer100g": 24,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Poha 500g Pack",
+    "foodIds": ["Poha"],
+    "packSizes": [
+      { "label": "500g", "grams": 500 }
+    ],
+    "shelfLifeDays": 120,
+    "pricePer100g": 8,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Kokum 100g Pack",
+    "foodIds": ["Kokum"],
+    "packSizes": [
+      { "label": "100g", "grams": 100 }
+    ],
+    "shelfLifeDays": 365,
+    "pricePer100g": 60,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Guava (by the piece)",
+    "foodIds": ["Guava"],
+    "packSizes": [
+      { "label": "1 piece", "grams": 150 }
+    ],
+    "shelfLifeDays": 4,
+    "pricePer100g": 8,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Papaya (cut piece)",
+    "foodIds": ["Papaya"],
+    "packSizes": [
+      { "label": "500g cut piece", "grams": 500 }
+    ],
+    "shelfLifeDays": 3,
+    "pricePer100g": 5,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Apple (by the piece)",
+    "foodIds": ["Apple"],
+    "packSizes": [
+      { "label": "1 piece", "grams": 178 }
+    ],
+    "shelfLifeDays": 14,
+    "pricePer100g": 18,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Orange (by the piece)",
+    "foodIds": ["Orange"],
+    "packSizes": [
+      { "label": "1 piece", "grams": 182 }
+    ],
+    "shelfLifeDays": 10,
+    "pricePer100g": 10,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Watermelon (cut piece)",
+    "foodIds": ["Watermelon"],
+    "packSizes": [
+      { "label": "500g cut piece", "grams": 500 },
+      { "label": "1kg cut piece", "grams": 1000 }
+    ],
+    "shelfLifeDays": 3,
+    "pricePer100g": 3,
+    "priceSource": "mock"
   }
 ]

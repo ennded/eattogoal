@@ -1,5 +1,5 @@
 import type { LeaveOutId } from '../nutrition/leaveOut.js';
-import type { Allergen, DietType, FoodCategory, MealType, Region, RecipeStatus, RecipeStyle, UserDietType } from '../schemas/enums.js';
+import type { Allergen, DietType, FoodCategory, MainSideId, MealSideId, MealType, Region, RecipeStatus, RecipeStyle, UserDietType } from '../schemas/enums.js';
 
 /**
  * A recipe as the planner sees it: plain data, no database types.
@@ -28,6 +28,32 @@ export interface PlannerRecipe {
   serving?: { unit: string; quantity: number };
   /** Per serving. */
   nutrition: { kcal: number; protein: number; carbs: number; fat: number; fibre: number };
+  /** The dish is eaten with this side (see `pairMeal`). Missing: it is a full meal, a snack or a breakfast by itself. */
+  mainSide?: MainSideId;
+  /** Recipes with the same word here are versions of the same dish (see `isOtherVersion`). */
+  sameDish?: string;
+  /** A home recipe from a named source. */
+  fromSource?: boolean;
+  /** Set when this is a dish WITH its sides: which ones, what they are made of, and the dish alone. */
+  sides?: MealSideId[];
+  sideParts?: MealSide[];
+  plain?: PlannerRecipe;
+}
+
+/** One serving of bhakri, poli, roti, rice, dal or curd next to a dish. The API builds it from `MEAL_SIDES` and the Food table. */
+export interface MealSide {
+  id: MealSideId;
+  name: string;
+  /** Never cut: 2 bhakri in one serving. */
+  pieces?: number;
+  /** The amount is our own, not from a source. */
+  ownAmount?: boolean;
+  ingredients: { foodId: string; rawGrams: number }[];
+  dietType: DietType;
+  jainSafe: boolean;
+  allergens: Allergen[];
+  nutrition: PlannerRecipe['nutrition'];
+  costPerServing: number;
 }
 
 /** A dislike the user gave to a recipe, with the date it was given (RecipeFeedback.createdAt). */
@@ -63,6 +89,8 @@ export interface PlannerFood {
   /** What the user sees, when it is not `name`. */
   displayName?: string;
   category?: FoodCategory;
+  /** The part that is eaten, without peel and seeds. Missing: all of it. */
+  ediblePart?: number;
   proteinPer100g: number;
 }
 /** Food id -> food. */

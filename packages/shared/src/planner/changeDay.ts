@@ -4,6 +4,8 @@ import type { MealType } from '../schemas/enums.js';
 import { BUDGET_WARNING, SLOTS, isDayNumberWarning, portionsFor, reviewItems, scoreContextFor, type DayContext, type PlannedMealItem } from './buildDay.js';
 import { eatenRecipeSet, summarizeWeek, type WeekDay, type WeekMeal, type WeekSummary } from './buildWeek.js';
 import { dietFits, rejectReason, slotCalorieShare } from './filter.js';
+import { isOtherVersion, mealName, recipeOfMeal } from './pairMeal.js';
+import { isPlainFruit } from './plainFruit.js';
 import { portionAt, portionOptions, type FittedPortion } from './portion.js';
 import { mainProteinSource } from './proteinSource.js';
 import { scoreRecipe } from './score.js';
@@ -20,7 +22,7 @@ export const MAX_ADDED_PER_MEAL = 2;
 export type DishChange = 'swap' | 'add';
 
 /** Why a dish can never be chosen here. Missing a target is not in this list: that is a warning. */
-export type DishBlock = 'allergen' | 'diet' | 'avoided_ingredient' | 'never' | 'in_meal' | 'meal_full';
+export type DishBlock = 'allergen' | 'diet' | 'avoided_ingredient' | 'never' | 'in_meal' | 'meal_full' | 'same_dish';
 
 export interface DishOption {
   recipe: PlannerRecipe;
@@ -34,11 +36,16 @@ export interface DishOption {
   belowFloor: boolean;
   /** The week would have more soya than `SOYA_LIMITS`, and has not now. */
   tooMuchSoya: boolean;
+  /** The day passes its checks with this dish only when its added fruit goes, so `day` has no added fruit. */
+  withoutFruit: boolean;
   score: number;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const recipeIdsOf = (day: WeekDay | undefined) => (day?.meals ?? []).filter((m) => m.kind === 'recipe').map((m) => m.recipeId!);
+/** A plain fruit next to a meal: added by the planner, or by the user. */
+export const isAddedFruit = (meal: WeekMeal, context: PlanContext): boolean =>
+  meal.isAdded === true && isPlainFruit(context.recipes.find((r) => r.id === meal.recipeId) ?? { ingredients: [] }, context.foods);
 const isPlanned = (meal: WeekMeal) => meal.kind !== 'side' && !meal.isAdded;
 
 /** What the rest of the week says about one day: recent meals, protein sources, and the dishes that would repeat. */
@@ -68,31 +75,31 @@ export function weekAround(days: WeekDay[], index: number, context: PlanContext)
 }
 
 /** Jain: curd in one dish and dal, besan or soya in another dish of the same meal. */
-export function mealClashes(meals: Pick<WeekMeal, 'kind' | 'recipeId'>[], context: PlanContext): boolean {
+export function mealClashes(meals: Pick<WeekMeal, 'kind' | 'recipeId' | 'sides'>[], context: PlanContext): boolean {
   if (context.profile.dietType !== 'jain') return false;
   const foodIds = meals.flatMap((meal) => {
     if (meal.kind === 'side') return [meal.recipeId!];
-    return context.recipes.find((r) => r.id === meal.recipeId)?.ingredients.map((i) => i.foodId) ?? [];
+    return recipeOfMeal(meal, context)?.ingredients.map((i) => i.foodId) ?? [];
   });
   return mixesCurdAndPulse(foodIds.flatMap((id) => context.foods[id] ?? []));
 }
 
 /** The day builder's view of this day. A dish the user picks may be one they disliked a while ago, so that is not a miss. */
-const dayContext = (context: PlanContext, day: WeekDay): DayContext => ({
+export const dayContext = (context: PlanContext, day: WeekDay): DayContext => ({
   ...context,
   profile: { ...context.profile, dislikes: [] },
   treatSlots: SLOTS.filter((slot) => day.meals.some((m) => m.slot === slot && m.isTreat)),
 });
 
 /** The day with other meals: totals, checks and warnings are worked out again. */
-function withMeals(context: PlanContext, day: WeekDay, meals: WeekMeal[]): { day: WeekDay; misses: number } {
+export function withMeals(context: PlanContext, day: WeekDay, meals: WeekMeal[]): { day: WeekDay; misses: number } {
   const items: PlannedMealItem[] = meals.flatMap((m) => (m.kind === 'treat' ? [] : [{ ...m, kind: m.kind, recipeId: m.recipeId! }]));
   const { misses, warnings, ...numbers } = reviewItems(dayContext(context, day), items, day.warnings.includes(BUDGET_WARNING));
   return { day: { ...day, meals, ...numbers, warnings: [...day.warnings.filter((w) => !isDayNumberWarning(w)), ...warnings] }, misses };
 }
 
-function toMeal(recipe: PlannerRecipe, slot: MealType, fitted: FittedPortion, isNewRecipe: boolean, added: boolean): WeekMeal {
-  return { slot, kind: 'recipe', recipeId: recipe.id, name: recipe.name, ...fitted, isNewRecipe, isTreat: false, isPinned: false, ...(added ? { isAdded: true } : {}) };
+export function toMeal(recipe: PlannerRecipe, slot: MealType, fitted: FittedPortion, isNewRecipe: boolean, added: boolean): WeekMeal {
+  return { slot, kind: 'recipe', recipeId: recipe.id, ...(recipe.sides ? { sides: recipe.sides } : {}), name: mealName(recipe, fitted.portion), ...fitted, isNewRecipe, isTreat: false, isPinned: false, ...(added ? { isAdded: true } : {}) };
 }
 
 /** The meals of the day with the dish in its place. Added dishes come last in their meal. */
@@ -101,7 +108,13 @@ function placeDish(meals: WeekMeal[], dish: WeekMeal): WeekMeal[] {
   return SLOTS.flatMap((slot) => [...meals.filter((m) => m.slot === slot), ...(slot === dish.slot ? [dish] : [])]);
 }
 
-function blockOf(recipe: PlannerRecipe, ref: MealRef, change: DishChange, day: WeekDay, newMeals: WeekMeal[], context: PlanContext): DishBlock | null {
+/** The week already has the other version of this dish, such as "Rajma Chawal" for "Rajma". */
+export function hasOtherVersion(days: WeekDay[], context: PlanContext, recipe: PlannerRecipe): boolean {
+  const planned = new Set(days.flatMap(recipeIdsOf));
+  return recipe.sameDish !== undefined && context.recipes.some((r) => planned.has(r.id) && isOtherVersion(r, recipe));
+}
+
+function blockOf(recipe: PlannerRecipe, ref: MealRef, change: DishChange, days: WeekDay[], day: WeekDay, newMeals: WeekMeal[], context: PlanContext): DishBlock | null {
   const { profile } = context;
   if (recipe.allergens.some((a) => profile.allergens.includes(a))) return 'allergen';
   if (!dietFits(recipe, profile)) return 'diet';
@@ -110,12 +123,13 @@ function blockOf(recipe: PlannerRecipe, ref: MealRef, change: DishChange, day: W
   const now = day.meals.filter((m) => m.slot === ref.slot);
   if (now.some((m) => m.recipeId === recipe.id)) return 'in_meal';
   if (change === 'add' && now.filter((m) => m.isAdded).length >= MAX_ADDED_PER_MEAL) return 'meal_full';
-  return mealClashes(newMeals.filter((m) => m.slot === ref.slot), context) ? 'diet' : null;
+  if (mealClashes(newMeals.filter((m) => m.slot === ref.slot), context)) return 'diet';
+  return hasOtherVersion(days, context, recipe) ? 'same_dish' : null;
 }
 
 /**
  * What each recipe would do to this day, best first and blocked ones last. An added dish is one serving. A swapped dish gets
- * the portion that keeps the day closest to its targets. Empty when there is no such day, or no planned dish to swap.
+ * the portion that keeps the day closest to its targets, and takes the added fruit out when the day passes only that way. Empty when there is no such day, or no planned dish to swap.
  */
 export function dishOptions(days: WeekDay[], context: PlanContext, ref: MealRef, change: DishChange, recipes = context.recipes): DishOption[] {
   const index = days.findIndex((d) => d.date === ref.date);
@@ -124,12 +138,15 @@ export function dishOptions(days: WeekDay[], context: PlanContext, ref: MealRef,
   if (change === 'swap' && !day.meals.some((m) => m.slot === ref.slot && m.kind === 'recipe' && !m.isAdded)) return [];
 
   const inSlot = (recipe: PlannerRecipe) => recipe.mealTypes.includes(ref.slot);
-  const candidates = recipes.filter((r) => r.status === 'approved' && !r.hidden && (change === 'add' || inSlot(r)));
+  const candidates = recipes
+    .filter((r) => r.status === 'approved' && !r.hidden && (change === 'add' || inSlot(r)))
+    .map((r) => (change === 'add' ? (r.plain ?? r) : r)); // an added dish comes without sides: the meal has them
   const forDay = dayContext(context, day);
   const { recentMeals, proteinSourcesThisWeek } = weekAround(days, index, context);
   const staying = day.meals.filter((m) => m.kind === 'recipe' && !(change === 'swap' && m.slot === ref.slot && !m.isAdded));
   const sourcesToday = staying.flatMap((m) => context.recipes.find((r) => r.id === m.recipeId) ?? []).map((r) => mainProteinSource(r, context.foods));
   const scoring = scoreContextFor({ ...forDay, recentMeals, proteinSourcesThisWeek }, ref.slot, candidates, sourcesToday);
+  const mayGo = (m: WeekMeal) => change === 'swap' && !context.fruitStaysIn?.includes(m.slot) && isAddedFruit(m, context);
   const slotKcal = mealSplit(context.targets)[ref.slot].calories;
   const eaten = eatenRecipeSet(context);
   const soyaBefore = soyaProblems(days, context.recipes, context.foods);
@@ -141,18 +158,23 @@ export function dishOptions(days: WeekDay[], context: PlanContext, ref: MealRef,
       const isNew = eaten.size > 0 && !eaten.has(recipe.id);
       const best = portions
         .map((fitted) => {
-          const result = withMeals(context, day, placeDish(day.meals, toMeal(recipe, ref.slot, fitted, isNew, change === 'add')));
-          return { fitted, ...result, belowFloor: result.day.failedRules.includes('floor'), gap: Math.abs(fitted.kcal - slotKcal) };
+          const meals = placeDish(day.meals, toMeal(recipe, ref.slot, fitted, isNew, change === 'add'));
+          const whole = withMeals(context, day, meals);
+          const free = !whole.day.checkPassed && meals.some(mayGo) ? withMeals(context, day, meals.filter((m) => !mayGo(m))) : null;
+          const withoutFruit = free?.day.checkPassed === true;
+          const result = withoutFruit ? free! : whole;
+          return { fitted, ...result, withoutFruit, belowFloor: result.day.failedRules.includes('floor'), gap: Math.abs(fitted.kcal - slotKcal) };
         })
-        .sort((a, b) => Number(a.belowFloor) - Number(b.belowFloor) || a.misses - b.misses || a.gap - b.gap)[0]!;
+        .sort((a, b) => Number(a.belowFloor) - Number(b.belowFloor) || a.misses - b.misses || Number(a.withoutFruit) - Number(b.withoutFruit) || a.gap - b.gap)[0]!;
       const newDays = days.map((d, i) => (i === index ? best.day : d));
       return {
         recipe,
         fitted: best.fitted,
-        blocked: blockOf(recipe, ref, change, day, best.day.meals, context),
+        blocked: blockOf(recipe, ref, change, days, day, best.day.meals, context),
         day: best.day,
         misses: best.misses,
         belowFloor: best.belowFloor,
+        withoutFruit: best.withoutFruit,
         tooMuchSoya: hasSoya(recipe) && soyaProblems(newDays, context.recipes, context.foods).some((problem) => !soyaBefore.includes(problem)),
         score: scoreRecipe(recipe, scoring).score,
       };
@@ -164,6 +186,7 @@ export function dishOptions(days: WeekDay[], context: PlanContext, ref: MealRef,
         Number(a.belowFloor) - Number(b.belowFloor) ||
         Number(a.tooMuchSoya) - Number(b.tooMuchSoya) ||
         a.misses - b.misses ||
+        Number(a.withoutFruit) - Number(b.withoutFruit) ||
         b.score - a.score ||
         a.recipe.id.localeCompare(b.recipe.id),
     );
@@ -179,11 +202,14 @@ export function bestInPlace(days: WeekDay[], context: PlanContext, ref: MealRef,
   const { used } = weekAround(days, index, context);
   const out = new Set([...exclude, ...recipeIdsOf(days[index])]);
   const liked = new Set(context.likedRecipeIds ?? []);
-  const options = dishOptions(days, context, ref, 'swap').filter((o) => !o.blocked && !o.belowFloor && !o.tooMuchSoya && !out.has(o.recipe.id));
+  const options = dishOptions(days, context, ref, 'swap').filter((o) => !o.blocked && !o.belowFloor && !o.tooMuchSoya && !out.has(o.recipe.id) && !isPlainFruit(o.recipe, context.foods));
   const slotShare = slotCalorieShare(mealSplit(context.targets), ref.slot);
-  // First inside the budget and not used yet this week, then used once, then over the budget.
-  for (const [ignoreBudget, strict] of [[false, true], [false, false], [true, true], [true, false]] as const) {
-    const found = options.find(
+  // On a day with added fruit: first the dishes that pass with it, then the ones that pass without it.
+  const hasFruit = days[index]!.meals.some((m) => isAddedFruit(m, context));
+  const groups = hasFruit ? [options.filter((o) => o.day.checkPassed && !o.withoutFruit), options.filter((o) => o.day.checkPassed), options] : [options];
+  // In each group: inside the budget and not used yet this week, then used once, then over the budget.
+  for (const group of groups) for (const [ignoreBudget, strict] of [[false, true], [false, false], [true, true], [true, false]] as const) {
+    const found = group.find(
       ({ recipe }) =>
         rejectReason(recipe, context.profile, ref.slot, { now: context.now, slotCalorieShare: slotShare, ignoreBudget }) === null &&
         (used.get(recipe.id) ?? 0) < (strict && !liked.has(recipe.id) ? 1 : 2),

@@ -2,9 +2,11 @@ import { Schema, model, Types } from 'mongoose';
 import type {
   Allergen,
   DietType,
+  MainSideId,
   MealType,
   Region,
   RecipeSeasonings,
+  RecipeSource,
   RecipeStatus,
   RecipeStyle,
 } from '@eat2goal/shared';
@@ -26,6 +28,15 @@ export interface RecipeDocument {
   seasonings?: RecipeSeasonings;
   /** Not planned or suggested any more. Plans that already have the dish still open it. Missing: not hidden. */
   hidden?: boolean;
+  /** Eaten with this side at lunch and dinner. Missing: a full meal, a breakfast or a snack. */
+  mainSide?: MainSideId;
+  /** The same word on two recipes: versions of one dish. */
+  sameDish?: string;
+  source?: RecipeSource;
+  /** Names of what the cook may add. Their foods are in `ingredients` with 0 grams, so allergies and diet count them. */
+  optionalItems?: string[];
+  /** Made with plain oil, although the source prefers another one. */
+  plainOil?: boolean;
   computed: {
     nutrition: {
       kcal: number;
@@ -65,6 +76,11 @@ const recipeSchema = new Schema<RecipeDocument>(
     // Not a plain array: null (not recorded) and [] (none) mean different things.
     seasonings: { type: [{ _id: false, id: { type: String, required: true }, sure: { type: Boolean, required: true } }], default: null },
     hidden: { type: Boolean },
+    mainSide: { type: String, enum: ['bhakri', 'poli', 'roti', 'rice'] },
+    sameDish: { type: String },
+    source: { type: new Schema({ name: { type: String, required: true }, url: { type: String, required: true } }, { _id: false }) },
+    optionalItems: { type: [String], default: undefined },
+    plainOil: { type: Boolean },
     computed: {
       nutrition: {
         kcal: { type: Number, required: true, default: 0 },

@@ -3,11 +3,13 @@ import {
   DISLIKE_COOLDOWN_DAYS,
   shownFoodName,
   isTooLightToLose,
+  pairMeal,
   type AddOnCard,
   type Allergen,
   type FoodLookup,
   type MainGoalCard,
   type PlanContext,
+  type PlannerProfile,
   type PlannerRecipe,
   type RecipeSeasonings,
   type RecipeStyle,
@@ -25,6 +27,7 @@ import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { plainSeasonings, toFoodSource } from '../../routes/admin/recipeComputation.js';
 import { addDays, daysBetween, indiaToday, toIndiaClock } from './planDates.js';
+import { MEAL_SIDE_FOOD_NAMES, loadMealSides } from './mealSides.js';
 import { withCurrentSafety } from './recipeSafety.js';
 import { SIDE_FOOD_NAMES, loadProteinSides } from './proteinSides.js';
 
@@ -96,6 +99,9 @@ async function loadRecipes(): Promise<LoadedRecipe[]> {
       tags: doc.tags,
       status: doc.status,
       ...(doc.hidden ? { hidden: true } : {}),
+      ...(doc.mainSide ? { mainSide: doc.mainSide } : {}),
+      ...(doc.sameDish ? { sameDish: doc.sameDish } : {}),
+      ...(doc.source ? { fromSource: true } : {}),
       dietType: doc.computed.dietType,
       jainSafe: doc.computed.jainSafe,
       allergens: doc.computed.allergens,
@@ -119,7 +125,7 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
   const loaded = await loadRecipes();
   const ingredientIds = [...new Set(loaded.flatMap((r) => r.ingredients.map((i) => i.foodId)))];
   const [foodDocs, feedback, recentRows, eatenIds, recentPlans] = await Promise.all([
-    FoodModel.find({ $or: [{ _id: { $in: ingredientIds } }, { name: { $in: SIDE_FOOD_NAMES } }] }).sort({ _id: 1 }).lean(),
+    FoodModel.find({ $or: [{ _id: { $in: ingredientIds } }, { name: { $in: [...SIDE_FOOD_NAMES, ...MEAL_SIDE_FOOD_NAMES] } }] }).sort({ _id: 1 }).lean(),
     loadFeedback(userId),
     MealHistoryModel.find({ userId, date: { $gte: addDays(weekStart, -RECENT_DAYS), $lt: weekStart } }).lean(),
     MealHistoryModel.distinct('recipeId', { userId, date: { $lt: weekStart } }),
@@ -130,11 +136,12 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
     id: doc._id.toString(),
     displayName: shownFoodName(doc),
     ...toFoodSource(doc),
+    ediblePart: doc.ediblePart,
   }));
   const sourceById = Object.fromEntries(foodSources.map((f) => [f.id, f]));
   const allergens = (profile.allergens ?? []) as Allergen[];
-  const recipes = loaded.map((recipe) => withCurrentSafety(recipe, sourceById, allergens));
-  const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, displayName: f.displayName, category: f.category, proteinPer100g: f.per100g.protein }]));
+  const dishes = loaded.map((recipe) => withCurrentSafety(recipe, sourceById, allergens));
+  const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, displayName: f.displayName, category: f.category, ...(f.ediblePart ? { ediblePart: f.ediblePart } : {}), proteinPer100g: f.per100g.protein }]));
 
   // Dislikes typed in About you: an exact food name (or local name) counts as "I avoid". Other words have no effect.
   const typed = new Set((profile.dislikes ?? []).map((text) => text.trim().toLowerCase()));
@@ -142,22 +149,27 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
     .filter((doc) => [doc.name, ...(doc.localNames ?? [])].some((name) => typed.has(name.trim().toLowerCase())))
     .map((doc) => doc._id.toString());
 
+  const plannerProfile: PlannerProfile = {
+    dietType: profile.dietType as UserDietType,
+    allergens,
+    avoidFoodIds: [...new Set([...profile.avoidFoodIds.map((id) => id.toString()), ...typedFoodIds])],
+    neverRecipeIds: feedback.neverRecipeIds,
+    dislikes: feedback.dislikes,
+    weeklyBudgetInr: profile.weeklyBudgetInr!,
+    budgetByList: true,
+    householdSize: profile.householdSize!,
+    foodStyle: profile.foodStyle as RecipeStyle | undefined,
+    region: profile.region as Region | undefined,
+  };
+  const mealSides = await loadMealSides(foodSources);
+
   return {
-    recipes,
+    // A curry, dal or sabzi comes with its sides, chosen for this user.
+    recipes: dishes.map((dish) => pairMeal(dish, mealSides, plannerProfile, foods)),
     foods,
     sides: await loadProteinSides(foodSources),
-    profile: {
-      dietType: profile.dietType as UserDietType,
-      allergens,
-      avoidFoodIds: [...new Set([...profile.avoidFoodIds.map((id) => id.toString()), ...typedFoodIds])],
-      neverRecipeIds: feedback.neverRecipeIds,
-      dislikes: feedback.dislikes,
-      weeklyBudgetInr: profile.weeklyBudgetInr!,
-      budgetByList: true,
-      householdSize: profile.householdSize!,
-      foodStyle: profile.foodStyle as RecipeStyle | undefined,
-      region: profile.region as Region | undefined,
-    },
+    mealSides,
+    profile: plannerProfile,
     targets: {
       calories: profile.targets!.calories,
       protein: profile.targets!.protein,

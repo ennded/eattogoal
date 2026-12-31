@@ -46,11 +46,35 @@ describe('masala and tempering', () => {
   });
 });
 
+describe('masala with hidden onion or garlic', () => {
+  const foods = { rice: food('Rice') };
+  const jain = (seasonings: Parameters<typeof seasoningAllergens>[0]) => computeRecipeNutrition({ ingredients: [{ foodId: 'rice', rawGrams: 50 }], seasonings }, foods).jainSafe;
+  it('is never Jain-safe', () => {
+    expect(jain([{ id: 'kashmiri_masala', sure: true }])).toBe(false);
+    expect(jain([{ id: 'kashmiri_masala', sure: false }])).toBe(false);
+    expect(jain([{ id: 'hing', sure: true }])).toBe(true);
+    expect(jain(null)).toBe(true);
+  });
+  it('the regional mixes give their allergens', () => {
+    const of = (id: keyof typeof SEASONING_ALLERGENS) => seasoningAllergens([{ id, sure: true }]).contains;
+    expect(of('panch_phoron')).toEqual(['mustard']);
+    expect(of('bisi_bele_bath_powder')).toEqual(['gluten', 'mustard']);
+    expect(of('jeeravan_masala')).toEqual(['gluten']);
+  });
+});
+
 describe('allergens from the food name', () => {
   it.each([
     ['Mustard Oil', ['mustard']], ['Soya Chunks', ['soy']], ['Tofu', ['soy']], ['Peanuts', ['peanut']], ['Low-Fat Curd', ['milk']], ['Paneer', ['milk']],
     ['Wheat Flour (Atta)', ['gluten']], ['Rava', ['gluten']], ['Oats', ['gluten']], ['Til', ['sesame']], ['Egg', ['egg']],
     ['Peanut Butter', ['peanut']], ['Coconut Milk', []], ['Soya Milk', ['soy']], ['Buckwheat', []], ['Rice', []], ['Eggplant', []], ['Jowar Flour', []],
+    // Fish and shellfish are two allergies: "shellfish" and "crayfish" are not fish
+    ['Rohu', ['fish']], ['Surmai', ['fish']], ['Fish (Any)', ['fish']], ['Machhli', ['fish']], ['Hilsa', ['fish']], ['Bangda (Mackerel)', ['fish']], ['Fish Sauce', ['fish']],
+    ['Prawns', ['shellfish']], ['Jhinga', ['shellfish']], ['Dried Shrimp', ['shellfish']], ['Crab', ['shellfish']], ['Shellfish', ['shellfish']], ['Shell fish', ['shellfish']], ['Crayfish', ['shellfish']], ['Squid', ['shellfish']],
+    ['Oyster Mushroom', []],
+    ['Cashews', ['tree_nut']], ['Kaju', ['tree_nut']], ['Cashew Nut Powder', ['tree_nut']], ['Badam', ['tree_nut']], ['Walnut', ['tree_nut']], ['Pista', ['tree_nut']], ['Coconut', []], ['Nutmeg', []],
+    ['Butter', ['milk']], ['Cream', ['milk']], ['Fresh Cream', ['milk']], ['Malai', ['milk']], ['Makhan', ['milk']], ['Buttermilk', ['milk']], ['Chaas', ['milk']],
+    ['Coconut Cream', []], ['Cashew Butter', ['tree_nut']], ['Almond Milk', ['tree_nut']], ['Cream of Tartar', []], ['Butter Beans', []],
   ])('%s: %j', (name, expected) => {
     expect(allergensFromName(name)).toEqual(expected);
   });

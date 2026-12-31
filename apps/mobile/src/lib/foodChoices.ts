@@ -5,6 +5,8 @@ export const REGIONS: Array<{ value: RegionChoice; label: string }> = [
   { value: 'north_indian', label: 'North Indian' },
   { value: 'south_indian', label: 'South Indian' },
   { value: 'maharashtrian', label: 'Maharashtrian' },
+  { value: 'west_indian', label: 'West' },
+  { value: 'east_indian', label: 'East & North-East' },
 ];
 
 export const ALLERGEN_LABELS: Record<Allergen, string> = {

@@ -8,16 +8,17 @@ import {
 } from '../nutrition/constants.js';
 import { mealSplit } from '../nutrition/mealSplit.js';
 import type { MacroTargets, PlannedDay, WeekPlan } from '../nutrition/schema.js';
-import type { DietType, MealType } from '../schemas/enums.js';
+import type { DietType, MealSideId, MealType } from '../schemas/enums.js';
 import { BUDGET_SLACK, filterRecipes, isDislikeActive, sideFits, slotCalorieShare } from './filter.js';
 import { isCurdFood, isPulseFood } from '../nutrition/curdAndPulse.js';
+import { mealName, recipeOfMeal } from './pairMeal.js';
 import { closestPortion, formatQuantity, portionAt, portionOptions, type FittedPortion } from './portion.js';
 import { mainProteinSource } from './proteinSource.js';
 import { pickWeighted } from './rng.js';
 import { SCORE_WEIGHTS, averageCostPerKcal, averageCostPerServing, scoreRecipe, type MealEaten, type PantryStock, type ScoreContext } from './score.js';
 import { createDaySearch, proteinCeiling, type DayLimits, type SearchItem } from './searchDay.js';
 import { SOYA_LIMITS, hasSoya, soyaPortionFits } from './soya.js';
-import type { FoodLookup, PlannerProfile, PlannerRecipe, ProteinSide, ProteinSource, Rng } from './types.js';
+import type { FoodLookup, MealSide, PlannerProfile, PlannerRecipe, ProteinSide, ProteinSource, Rng } from './types.js';
 
 export const SLOTS: readonly MealType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 /** The planner picks from the best 5 scored recipes of a slot. */
@@ -72,6 +73,8 @@ export interface DayContext {
   recentMeals?: MealEaten[];
   /** Simple protein sides (curd, eggs, roasted chana, milk) the planner may add if protein is short. */
   sides?: ProteinSide[];
+  /** Bhakri, roti, rice, dal and curd that go with a dish. Needed to read the saved meals of a plan. */
+  mealSides?: MealSide[];
   /** Recipes this day must not use (the week builder passes the ones used yesterday). */
   excludeRecipeIds?: string[];
   /** Recipes fixed for a slot (pins and "new to you" picks). The day builder keeps them and never swaps them. */
@@ -88,12 +91,16 @@ export interface DayContext {
   saveRecipeIds?: string[];
   /** "Make a cheaper plan": low-cost dishes score higher. Every other rule stays the same. */
   preferLowCost?: boolean;
+  /** Recipes that get extra points (`SCORE_WEIGHTS.preferred`). `fitWeekToBudget` uses it. */
+  preferRecipeIds?: string[];
 }
 
 export interface PlannedMealItem {
   slot: MealType;
   kind: 'recipe' | 'side';
   recipeId: string;
+  /** What is eaten with the dish. Missing: the dish alone. */
+  sides?: MealSideId[];
   name: string;
   portion: number;
   homeMeasure: string;
@@ -170,7 +177,8 @@ function toItem(recipe: PlannerRecipe, slot: MealType, fitted: FittedPortion): P
     slot,
     kind: 'recipe',
     recipeId: recipe.id,
-    name: recipe.name,
+    ...(recipe.sides ? { sides: recipe.sides } : {}),
+    name: mealName(recipe, fitted.portion),
     portion: fitted.portion,
     homeMeasure: fitted.homeMeasure,
     kcal: fitted.kcal,
@@ -205,7 +213,7 @@ function dayBudget(context: DayContext): number {
   return (context.profile.weeklyBudgetInr / (7 * Math.max(1, context.profile.householdSize))) * BUDGET_SLACK;
 }
 
-function runCheck(context: DayContext, items: PlannedMealItem[], recipesById: Map<string, PlannerRecipe>, sides: ProteinSide[], budgetRelaxed: boolean): string[] {
+function runCheck(context: DayContext, items: PlannedMealItem[], recipeOf: (item: PlannedMealItem) => PlannerRecipe | undefined, sides: ProteinSide[], budgetRelaxed: boolean): string[] {
   if (items.length === 0) return ['no_meals'];
   const totals = totalsOf(items);
   const day: PlannedDay = {
@@ -213,7 +221,7 @@ function runCheck(context: DayContext, items: PlannedMealItem[], recipesById: Ma
     protein: totals.protein,
     fat: totals.fat,
     meals: items.map((item) => {
-      const recipe = recipesById.get(item.recipeId);
+      const recipe = recipeOf(item);
       const side = sides.find((s) => s.id === item.recipeId);
       return {
         mealType: item.slot,
@@ -319,6 +327,7 @@ export function scoreContextFor(context: DayContext, slot: MealType, candidates:
     pantry: context.pantry,
     slotAverageCost: averageCostPerServing(candidates),
     lowCostAverage: context.preferLowCost ? averageCostPerKcal(candidates) : undefined,
+    preferRecipeIds: context.preferRecipeIds,
     recentMeals: context.recentMeals ?? [],
     proteinSourcesToday,
     proteinSourcesThisWeek: context.proteinSourcesThisWeek,
@@ -571,6 +580,7 @@ function searchBestDay(context: DayContext, rng: Rng): Attempt | null {
 export function buildDay(context: DayContext, rng: Rng): BuiltDay {
   const recipesById = new Map(context.recipes.map((r) => [r.id, r]));
   for (const fixed of Object.values(context.forced ?? {})) recipesById.set(fixed.id, fixed);
+  const recipeOf = (item: PlannedMealItem) => recipesById.get(item.recipeId);
   const split = mealSplit(context.targets);
   const treatSlots = SLOTS.filter((slot) => (context.treatSlots ?? []).includes(slot));
   const expectedMeals = SLOTS.length - treatSlots.length;
@@ -588,7 +598,7 @@ export function buildDay(context: DayContext, rng: Rng): BuiltDay {
     }
 
     const items = [...attempt.picks.map((p) => p.item), ...attempt.sides];
-    const failedRules = runCheck(context, items, recipesById, context.sides ?? [], attempt.budgetRelaxed);
+    const failedRules = runCheck(context, items, recipeOf, context.sides ?? [], attempt.budgetRelaxed);
     if (best === null || failedRules.length < best.failedRules.length) best = { attempt, failedRules, items };
     if (failedRules.length === 0) break;
     // A slot with no recipe at all cannot be fixed by trying again.
@@ -599,7 +609,7 @@ export function buildDay(context: DayContext, rng: Rng): BuiltDay {
     const attempt = searchBestDay(context, rng);
     if (attempt) {
       const items = [...attempt.picks.map((p) => p.item), ...attempt.sides];
-      const failedRules = runCheck(context, items, recipesById, context.sides ?? [], attempt.budgetRelaxed);
+      const failedRules = runCheck(context, items, recipeOf, context.sides ?? [], attempt.budgetRelaxed);
       if (failedRules.length <= best!.failedRules.length) best = { attempt, failedRules, items };
     }
   }
@@ -632,7 +642,7 @@ export function buildDay(context: DayContext, rng: Rng): BuiltDay {
 
 /** Checks a day whose meals are already chosen, with the same rules as `buildDay`. Nothing is swapped or added. */
 export function reviewItems(context: DayContext, items: PlannedMealItem[], budgetRelaxed: boolean) {
-  const failedRules = runCheck(context, items, new Map(context.recipes.map((r) => [r.id, r])), context.sides ?? [], budgetRelaxed);
+  const failedRules = runCheck(context, items, (item) => recipeOfMeal(item, context), context.sides ?? [], budgetRelaxed);
   const totals = totalsOf(items);
   const proteinABitShort = isProteinABitShort(context, failedRules, totals.protein);
   const warnings: string[] = budgetRelaxed ? [BUDGET_WARNING] : [];

@@ -15,6 +15,7 @@ export { scoreRecipe, averageCostPerServing, proteinPer100Kcal, SCORE_WEIGHTS } 
 export type { ScoreContext, ScoreResult, ScoreReason, PantryStock, MealEaten } from './score.js';
 export { SOYA_LIMITS, hasSoya, soyaProtein, soyaPortionFits, soyaProblems } from './soya.js';
 export type { SoyaLimits } from './soya.js';
+export { MEAL_SIDES, SECOND_SIDE_BELOW_PROTEIN, composeMeal, pairMeal, recipeOfMeal, mealName, isOtherVersion } from './pairMeal.js';
 export { createRng, pickWeighted } from './rng.js';
 export { fitPortion, formatQuantity, portionOptions, MIN_PORTION, MAX_PORTION, DOUBLE_PORTION } from './portion.js';
 export type { FittedPortion } from './portion.js';
@@ -28,6 +29,11 @@ export { buildWeek, summarizeWeek, isNumberWarning, WEEK_DAYS, NEW_MEAL_SHARE, M
 export type { WeekContext, WeekPin, WeekMeal, WeekDay, WeekAverages, WeekSummary, BuiltWeek } from './buildWeek.js';
 export { fitWeekToBudget, MIN_DIFFERENT_DISHES, MAX_BUDGET_TRIES } from './budgetWeek.js';
 export type { FittedWeek, FitOptions } from './budgetWeek.js';
+export { addFruit, balanceWeekWithFruit, fruitGramsOfDay, usableFruits, ENOUGH_FRUIT_GRAMS } from './addFruit.js';
+export type { FruitOptions } from './addFruit.js';
+export { isPlainFruit } from './plainFruit.js';
+export { balanceWeek, weekCalorieGap, WEEK_CALORIE_TOLERANCE, MAX_BALANCE_TRIES } from './balanceWeek.js';
+export type { BalancedWeek, BalanceOptions, BalanceStop } from './balanceWeek.js';
 export type {
   PlannerRecipe,
   PlannerProfile,
@@ -36,5 +42,6 @@ export type {
   FoodLookup,
   ProteinSource,
   ProteinSide,
+  MealSide,
   Rng,
 } from './types.js';

@@ -1,3 +1,4 @@
+import { plainFruitOf } from './plainFruit.js';
 import type { FoodLookup, PlannerRecipe } from './types.js';
 
 /** Smallest portion of a serving: 2 rotis when the serving has 3. */
@@ -9,6 +10,7 @@ export const DOUBLE_PORTION = 2;
 /** A 40 g roti is made from about 30 g of raw flour. */
 const ROTI_FLOUR_GRAMS = 30;
 const EGG_GRAMS = 50;
+const EGGS = /^eggs?\b(?! white)/i;
 
 const isRotiUnit = (unit: string) => /roti|chapati|chapatti|phulka/i.test(unit);
 const isPieceUnit = (unit: string) => /piece|\bpc\b|pcs/i.test(unit);
@@ -22,6 +24,8 @@ const servingOf = (recipe: PlannerRecipe) => ({
 interface WholeItems {
   rotis: number;
   eggs: number;
+  /** The dish is only this fruit, such as "guava". */
+  fruit?: string;
 }
 
 /**
@@ -33,8 +37,12 @@ function wholeItemsOf(recipe: PlannerRecipe, foods: FoodLookup): WholeItems {
     const grams = recipe.ingredients.filter((i) => name.test(foods[i.foodId]?.name ?? '')).reduce((sum, i) => sum + i.rawGrams, 0);
     return grams > 0 ? Math.max(1, Math.round(grams / each)) : 0;
   };
-  const hasRotis = !isRotiUnit(servingOf(recipe).unit) && /\b(roti|poli|chapati|phulka)s?\b/i.test(recipe.name);
-  return { rotis: hasRotis ? count(/atta|wheat flour/i, ROTI_FLOUR_GRAMS) : 0, eggs: count(/^eggs?\b(?! white)/i, EGG_GRAMS) };
+  // Bhakri and roti next to a dish are counted from its sides, and they are in the name of the meal.
+  const hasRotis = !recipe.plain && !isRotiUnit(servingOf(recipe).unit) && /\b(roti|poli|chapati|phulka)s?\b/i.test(recipe.name);
+  // A home recipe can have 1½ eggs for one person: that is not a whole number to count.
+  const eggs = recipe.ingredients.filter((i) => EGGS.test(foods[i.foodId]?.name ?? '')).reduce((sum, i) => sum + i.rawGrams, 0) / EGG_GRAMS;
+  const wholeEggs = Math.abs(eggs - Math.round(eggs)) <= 0.1;
+  return { rotis: hasRotis ? count(/atta|wheat flour/i, ROTI_FLOUR_GRAMS) : 0, eggs: wholeEggs ? count(EGGS, EGG_GRAMS) : 0, fruit: plainFruitOf(recipe, foods)?.name.toLowerCase() };
 }
 
 /** Two servings are a normal plate for a plain katori of dal or sabzi, and for a single roti roll. Nothing else. */
@@ -93,6 +101,12 @@ export interface FittedPortion {
   costInr: number;
 }
 
+/** "1 guava (117 g to eat)" or "1 bowl papaya (145 g to eat)": without peel, as the numbers count it. */
+function fruitMeasure(recipe: PlannerRecipe, fruit: string, portion: number, amount: number, unit: string): string {
+  const what = isPieceUnit(unit) ? `${fruit}${amount > 1 ? 's' : ''}` : `${unitLabel(unit, amount)} ${fruit}`;
+  return `${formatQuantity(amount)} ${what} (${Math.round(recipe.ingredients[0]!.rawGrams * portion)} g to eat)`;
+}
+
 /** One portion of a recipe. All numbers are computed from the recipe, never typed by hand. */
 function portionOf(recipe: PlannerRecipe, exactPortion: number, whole: WholeItems): FittedPortion {
   const { unit, quantity } = servingOf(recipe);
@@ -107,7 +121,7 @@ function portionOf(recipe: PlannerRecipe, exactPortion: number, whole: WholeItem
   const scale = (value: number) => Math.round(value * portion * 10) / 10;
   return {
     portion,
-    homeMeasure: `${formatQuantity(amount)} ${unitLabel(unit, amount)}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`,
+    homeMeasure: whole.fruit ? fruitMeasure(recipe, whole.fruit, portion, amount, unit) : `${formatQuantity(amount)} ${unitLabel(unit, amount)}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`,
     kcal: Math.round(n.kcal * portion),
     protein: scale(n.protein),
     carbs: scale(n.carbs),
@@ -123,10 +137,21 @@ function portionOf(recipe: PlannerRecipe, exactPortion: number, whole: WholeItem
  * - from 2/3 to 1.5 of the serving, and up to 2 only where that is a normal serving.
  * `foods` gives the food names, which are needed to see the rotis and eggs on a plate.
  */
-export function portionOptions(recipe: PlannerRecipe, foods: FoodLookup = {}): FittedPortion[] {
+export function portionOptions(recipe: PlannerRecipe, foods: FoodLookup = {}): readonly FittedPortion[] {
+  let ofRecipe = knownOptions.get(foods);
+  if (!ofRecipe) knownOptions.set(foods, (ofRecipe = new WeakMap()));
+  let options = ofRecipe.get(recipe);
+  if (!options) ofRecipe.set(recipe, (options = makeOptions(recipe, foods)));
+  return options;
+}
+
+/** The same dishes are asked for again and again while a week is built. Recipes and foods do not change after they are loaded. */
+const knownOptions = new WeakMap<FoodLookup, WeakMap<PlannerRecipe, readonly FittedPortion[]>>();
+
+function makeOptions(recipe: PlannerRecipe, foods: FoodLookup): FittedPortion[] {
   const { unit, quantity } = servingOf(recipe);
   const whole = wholeItemsOf(recipe, foods);
-  const counts = [isRotiUnit(unit) || isPieceUnit(unit) ? quantity : 0, whole.rotis, whole.eggs].filter((n) => n > 0);
+  const counts = [isRotiUnit(unit) || isPieceUnit(unit) ? quantity : 0, ...(recipe.sideParts ?? []).map((s) => s.pieces ?? 0), whole.rotis, whole.eggs].filter((n) => n > 0);
   // The amount that moves in steps: the first whole item, or quarters of the serving measure.
   const [base, step] = counts.length > 0 ? [counts[0]!, 1] : [quantity, 0.25];
   const max = allowsDouble(recipe) ? DOUBLE_PORTION : MAX_PORTION;
@@ -147,7 +172,7 @@ export function portionAt(recipe: PlannerRecipe, portion: number, foods: FoodLoo
 }
 
 /** The portion from this list that gets closest to `targetKcal`. Equal distance: the smaller one. */
-export function closestPortion(recipe: PlannerRecipe, targetKcal: number, options: FittedPortion[]): FittedPortion {
+export function closestPortion(recipe: PlannerRecipe, targetKcal: number, options: readonly FittedPortion[]): FittedPortion {
   const wanted = recipe.nutrition.kcal > 0 ? targetKcal / recipe.nutrition.kcal : 1;
   return options.reduce((best, option) =>
     Math.abs(option.portion - wanted) < Math.abs(best.portion - wanted) - 1e-9 ? option : best,

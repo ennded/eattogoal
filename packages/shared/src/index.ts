@@ -60,8 +60,12 @@ export {
   regionChoiceSchema,
   recipeStyleSchema,
   recipeStatusSchema,
+  mainSideSchema,
+  mealSideSchema,
 } from './schemas/enums.js';
 export type {
+  MainSideId,
+  MealSideId,
   DietType,
   UserDietType,
   FoodCategory,
@@ -73,7 +77,7 @@ export type {
   RecipeStatus,
 } from './schemas/enums.js';
 
-export { SEASONING_ALLERGENS, seasoningIdSchema, recipeSeasoningSchema, recipeSeasoningsSchema } from './schemas/seasonings.js';
+export { SEASONING_ALLERGENS, SEASONINGS_WITH_ONION_OR_GARLIC, seasoningIdSchema, recipeSeasoningSchema, recipeSeasoningsSchema } from './schemas/seasonings.js';
 export type { SeasoningId, RecipeSeasoning, RecipeSeasonings } from './schemas/seasonings.js';
 
 export { per100gSchema, foodInputSchema, foodUpdateSchema, foodSchema, shownFoodName } from './schemas/food.js';
@@ -96,6 +100,7 @@ export {
   nutritionPerServingSchema,
   recipeComputedSchema,
   recipeInputSchema,
+  recipeSourceSchema,
   recipeUpdateSchema,
   recipeStepsSchema,
   cookMinutesSchema,
@@ -108,6 +113,7 @@ export type {
   ServingMeasure,
   NutritionPerServing,
   RecipeComputed,
+  RecipeSource,
   RecipeInput,
   RecipeUpdate,
   Recipe,
@@ -340,7 +346,7 @@ export type {
 } from './plans/responses.js';
 export { dayMisses, worseMisses } from './plans/dayMisses.js';
 
-export { alsoBuy, mealNeeds, sumNeeds, totalNeeds, subtractPantry, choosePacks, buildGroceryList } from './grocery/groceryList.js';
+export { alsoBuy, gramsToBuy, mealNeeds, sumNeeds, totalNeeds, subtractPantry, choosePacks, smallestPackInr, buildGroceryList } from './grocery/groceryList.js';
 export type { FoodGrams, GroceryNeed, ShopItem, PackCount, GroceryLine, GroceryList } from './grocery/groceryList.js';
 export { MAX_PANTRY_ITEMS, MAX_PANTRY_GRAMS, pantryItemSchema, savePantryRequestSchema, confirmPantryRequestSchema } from './grocery/schema.js';
 export type { PantryItem } from './grocery/schema.js';
@@ -349,5 +355,7 @@ export type { GroceryLineResponse, GroceryListResponse, GroceryPreviewResponse, 
 export { FRESH_SHELF_LIFE_DAYS, isFreshFood, keepsUntilTomorrow, estimateLeftovers } from './grocery/leftovers.js';
 export type { Leftover } from './grocery/leftovers.js';
 
-export { recipeDetailIngredientSchema, recipeDetailResponseSchema, scaleIngredients } from './recipes/detail.js';
-export type { RecipeDetailIngredient, RecipeDetailResponse, PortionIngredient } from './recipes/detail.js';
+export { recipeDetailIngredientSchema, recipeDetailResponseSchema, recipePartSchema, scaleIngredients } from './recipes/detail.js';
+export type { RecipeDetailIngredient, RecipeDetailResponse, RecipePart, PortionIngredient } from './recipes/detail.js';
+export { middle, parseIngredient, parseServings } from './recipes/amounts.js';
+export type { AmountProblem, FoodWeight, IngredientAmount, ParsedIngredient } from './recipes/amounts.js';

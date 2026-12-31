@@ -39,6 +39,7 @@
   },
   {
     "name": "Palak Paneer (Spinach with Cottage Cheese)",
+    "sameDish": "palak-paneer",
     "hidden": true,
     "previousName": "Palak Paneer",
     "ingredients": [
@@ -59,6 +60,7 @@
   },
   {
     "name": "Chicken Curry",
+    "sameDish": "chicken-curry",
     "hidden": true,
     "ingredients": [
       { "foodName": "Chicken Breast", "rawGrams": 205 },
@@ -188,6 +190,7 @@
   },
   {
     "name": "Anda Bhurji with Roti (Scrambled Eggs, Flatbread)",
+    "sameDish": "anda-bhurji",
     "previousName": "Egg Bhurji with Roti",
     "ingredients": [
       { "foodName": "Egg", "rawGrams": 100 },
@@ -328,6 +331,7 @@
   },
   {
     "name": "Paneer Bhurji with Roti (Scrambled Cottage Cheese, Flatbread)",
+    "sameDish": "paneer-bhurji",
     "previousName": "Paneer Bhurji with Roti",
     "ingredients": [
       { "foodName": "Paneer", "rawGrams": 60 },
@@ -424,6 +428,7 @@
   },
   {
     "name": "Varan Bhaat (Plain Lentils with Rice)",
+    "sameDish": "varan-bhaat",
     "previousName": "Varan Bhaat",
     "ingredients": [
       { "foodName": "Toor Dal", "rawGrams": 53 },
@@ -681,6 +686,7 @@
   },
   {
     "name": "Palak Paneer with Roti (Spinach with Cottage Cheese, Flatbread)",
+    "sameDish": "palak-paneer",
     "previousName": "Palak Paneer with Roti",
     "ingredients": [
       { "foodName": "Spinach", "rawGrams": 150 },
@@ -701,6 +707,7 @@
   },
   {
     "name": "Palak Paneer with Chawal (Spinach with Cottage Cheese, Rice)",
+    "sameDish": "palak-paneer",
     "previousName": "Palak Paneer with Rice",
     "ingredients": [
       { "foodName": "Spinach", "rawGrams": 150 },
@@ -721,6 +728,7 @@
   },
   {
     "name": "Jain Palak Paneer with Roti (Spinach with Cottage Cheese, Flatbread)",
+    "sameDish": "palak-paneer",
     "previousName": "Jain Palak Paneer with Roti",
     "ingredients": [
       { "foodName": "Spinach", "rawGrams": 150 },
@@ -779,6 +787,7 @@
   },
   {
     "name": "Aloo Gobi with Roti (Potato and Cauliflower, Flatbread)",
+    "sameDish": "aloo-gobi",
     "previousName": "Aloo Gobi with Roti",
     "ingredients": [
       { "foodName": "Potato", "rawGrams": 120 },
@@ -840,6 +849,7 @@
   },
   {
     "name": "Masale Bhaat (Spiced Rice with Cauliflower and Peanuts)",
+    "sameDish": "masale-bhat",
     "previousName": "Masale Bhaat",
     "ingredients": [
       { "foodName": "Rice", "rawGrams": 79 },
@@ -900,6 +910,7 @@
   },
   {
     "name": "Anda Curry with Chawal (Egg Curry, Rice)",
+    "sameDish": "anda-masala",
     "previousName": "Egg Curry with Rice",
     "ingredients": [
       { "foodName": "Egg", "rawGrams": 150 },
@@ -920,6 +931,7 @@
   },
   {
     "name": "Anda Curry with Roti (Egg Curry, Flatbread)",
+    "sameDish": "anda-masala",
     "previousName": "Egg Curry with Roti",
     "ingredients": [
       { "foodName": "Egg", "rawGrams": 150 },
@@ -940,6 +952,7 @@
   },
   {
     "name": "Chicken Curry with Chawal (Chicken Curry, Rice)",
+    "sameDish": "chicken-curry",
     "previousName": "Chicken Curry with Rice",
     "ingredients": [
       { "foodName": "Chicken Breast", "rawGrams": 205 },
@@ -960,6 +973,7 @@
   },
   {
     "name": "Chicken Curry with Roti (Chicken Curry, Flatbread)",
+    "sameDish": "chicken-curry",
     "previousName": "Chicken Curry with Roti",
     "ingredients": [
       { "foodName": "Chicken Breast", "rawGrams": 205 },
@@ -1522,6 +1536,7 @@
   },
   {
     "name": "Soya Curry with Roti (Soya Chunks in Onion Gravy)",
+    "sameDish": "soya-chunks-curry",
     "ingredients": [
       { "foodName": "Soya Chunks", "rawGrams": 50 },
       { "foodName": "Onion", "rawGrams": 40 },
@@ -1727,6 +1742,7 @@
   },
   {
     "name": "Bisi Bele Bath (Spiced Rice, Lentils, Vegetables)",
+    "sameDish": "bisi-bele-bath",
     "ingredients": [
       { "foodName": "Rice", "rawGrams": 55 },
       { "foodName": "Toor Dal", "rawGrams": 60 },
@@ -1929,6 +1945,7 @@
   },
   {
     "name": "Moong Kosambari (Moong and Cucumber Salad)",
+    "sameDish": "kosambari",
     "ingredients": [
       { "foodName": "Moong Dal", "rawGrams": 40 },
       { "foodName": "Cucumber", "rawGrams": 60 },
@@ -2027,6 +2044,7 @@
   },
   {
     "name": "Pesarattu with Dahi (Green Gram Dosa, Low-Fat Curd)",
+    "sameDish": "pesarattu",
     "ingredients": [
       { "foodName": "Moong Dal", "rawGrams": 60 },
       { "foodName": "Rice", "rawGrams": 10 },
@@ -2092,6 +2110,7 @@
   },
   {
     "name": "Rajma Chawal with Dahi (Kidney Beans, Rice, Low-Fat Curd)",
+    "sameDish": "rajma",
     "ingredients": [
       { "foodName": "Rajma", "rawGrams": 65 },
       { "foodName": "Onion", "rawGrams": 30 },
@@ -2148,6 +2167,7 @@
   },
   {
     "name": "Kadhi Chawal (Low-Fat Curd and Gram Flour Curry, Rice)",
+    "sameDish": "kadhi",
     "ingredients": [
       { "foodName": "Low-Fat Curd", "rawGrams": 300 },
       { "foodName": "Besan (Gram Flour)", "rawGrams": 35 },
@@ -2201,6 +2221,7 @@
   },
   {
     "name": "Keerai Kootu with Dahi (Spinach and Moong Stew, Low-Fat Curd)",
+    "sameDish": "keerai-kootu",
     "ingredients": [
       { "foodName": "Moong Dal", "rawGrams": 60 },
       { "foodName": "Spinach", "rawGrams": 120 },
@@ -2258,6 +2279,7 @@
   },
   {
     "name": "Thayir Sadam (Low-Fat Curd Rice with Cucumber)",
+    "sameDish": "thayir-sadam",
     "ingredients": [
       { "foodName": "Low-Fat Curd", "rawGrams": 350 },
       { "foodName": "Rice", "rawGrams": 40 },
@@ -2275,6 +2297,7 @@
   },
   {
     "name": "Chawli Usal with Bhakri and Dahi (Black-Eyed Beans, Low-Fat Curd)",
+    "sameDish": "chawli-usal",
     "ingredients": [
       { "foodName": "Chawli", "rawGrams": 60 },
       { "foodName": "Onion", "rawGrams": 30 },
@@ -2295,6 +2318,7 @@
   },
   {
     "name": "Pithla Bhakri with Dahi (Gram Flour Curry, Low-Fat Curd)",
+    "sameDish": "pithla",
     "ingredients": [
       { "foodName": "Besan (Gram Flour)", "rawGrams": 50 },
       { "foodName": "Onion", "rawGrams": 30 },
@@ -2415,6 +2439,7 @@
   },
   {
     "name": "Rajma Chawal (Kidney Beans with Rice)",
+    "sameDish": "rajma",
     "ingredients": [
       { "foodName": "Rajma", "rawGrams": 75 },
       { "foodName": "Onion", "rawGrams": 30 },
@@ -2488,6 +2513,7 @@
   },
   {
     "name": "Chawli Usal with Poli (Black-Eyed Beans, Flatbread)",
+    "sameDish": "chawli-usal",
     "ingredients": [
       { "foodName": "Chawli", "rawGrams": 75 },
       { "foodName": "Onion", "rawGrams": 30 },
@@ -2522,5 +2548,65 @@
       { "id": "hing", "sure": true },
       { "id": "goda_masala", "sure": false }
     ]
+  },
+  {
+    "name": "Amrud (Guava)",
+    "ingredients": [
+      { "foodName": "Guava", "rawGrams": 117 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 piece", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Papita (Papaya)",
+    "ingredients": [
+      { "foodName": "Papaya", "rawGrams": 145 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 bowl", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Seb (Apple)",
+    "ingredients": [
+      { "foodName": "Apple", "rawGrams": 149 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 piece", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Santra (Orange)",
+    "ingredients": [
+      { "foodName": "Orange", "rawGrams": 131 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 piece", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Tarbooz (Watermelon)",
+    "ingredients": [
+      { "foodName": "Watermelon", "rawGrams": 152 }
+    ],
+    "mealTypes": ["snack", "breakfast"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["fruit"],
+    "servingMeasure": { "portionMeasureName": "1 bowl", "quantity": 1 },
+    "seasonings": []
   }
 ]

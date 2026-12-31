@@ -1,5 +1,5 @@
 import { Schema, model, Types } from 'mongoose';
-import type { MealType, PlanBuiltWith, PlanMealKind, PlanStatus } from '@eat2goal/shared';
+import type { MealSideId, MealType, PlanBuiltWith, PlanMealKind, PlanStatus } from '@eat2goal/shared';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SLOTS: MealType[] = ['breakfast', 'lunch', 'snack', 'dinner'];
@@ -11,6 +11,8 @@ export interface PlanMealDocument {
   recipeId?: Types.ObjectId;
   /** Set for kind "side" only (the Food a protein side is built from). */
   foodId?: Types.ObjectId;
+  /** What is eaten with the dish. Missing: the dish alone, also on every older plan. */
+  sides?: MealSideId[];
   name: string;
   portion: number;
   homeMeasure: string;
@@ -140,6 +142,7 @@ const mealSchema = new Schema<PlanMealDocument>(
     kind: { type: String, enum: ['recipe', 'side', 'treat'], required: true },
     recipeId: { type: Schema.Types.ObjectId, ref: 'Recipe' },
     foodId: { type: Schema.Types.ObjectId, ref: 'Food' },
+    sides: { type: [String], enum: ['bhakri', 'poli', 'roti', 'rice', 'dal', 'curd'], default: undefined },
     name: { type: String, required: true, trim: true },
     portion: num,
     homeMeasure: { type: String, required: true },

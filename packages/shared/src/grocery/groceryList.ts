@@ -1,4 +1,4 @@
-import type { MealType } from '../schemas/enums.js';
+import type { MealSideId, MealType } from '../schemas/enums.js';
 import type { PriceSource } from '../schemas/groceryItem.js';
 
 /** Raw grams of one food. */
@@ -58,34 +58,53 @@ export interface GroceryList {
   unpricedCount: number;
 }
 
+const NO_PRICE_INR = 1_000_000;
+
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The parts of a planned day that decide what to buy. */
 interface NeedDay {
-  meals: { slot: MealType; kind: 'recipe' | 'side' | 'treat'; recipeId: string | null; portion: number }[];
+  meals: { slot: MealType; kind: 'recipe' | 'side' | 'treat'; recipeId: string | null; portion: number; sides?: MealSideId[] }[];
 }
+
+type Ingredient = { foodId: string; rawGrams: number };
 
 interface NeedSources {
-  recipes: { id: string; ingredients: { foodId: string; rawGrams: number }[] }[];
+  /** A dish that comes with its sides has the dish alone in `plain`. */
+  recipes: { id: string; ingredients: Ingredient[]; plain?: { ingredients: Ingredient[] } }[];
   sides: { id: string; rawGrams: number }[];
+  /** What is eaten with a dish: bhakri, rice, dal. */
+  mealSides?: readonly { id: MealSideId; ingredients: Ingredient[] }[];
+  /** For food with a peel (`ediblePart`). A food that is not here is eaten whole. */
+  foods?: Record<string, { ediblePart?: number }>;
 }
 
+/** The grams to buy, with peel, for these grams to eat. */
+export const gramsToBuy = (eatenGrams: number, food: { ediblePart?: number } | undefined): number => eatenGrams / (food?.ediblePart ?? 1);
+
 /**
- * rawGrams x portion x household size for some meals, added up per food. Treat meals need nothing. Not rounded, so parts of
+ * rawGrams x portion x household size for some meals, added up per food, as they are bought: with peel (see `ediblePart`). Treat meals need nothing. Not rounded, so parts of
  * a week can be added up later (`totalNeeds`) without losing grams.
  * Throws when a recipe or side of the plan is missing: a list that is silently too short is worse than an error.
  */
 export function mealNeeds(meals: NeedDay['meals'], sources: NeedSources, householdSize: number): FoodGrams[] {
-  const recipes = new Map(sources.recipes.map((r) => [r.id, r.ingredients]));
+  const recipes = new Map(sources.recipes.map((r) => [r.id, (r.plain ?? r).ingredients]));
+  const mealSides = new Map(sources.mealSides?.map((s) => [s.id, s.ingredients]));
   const sides = new Map(sources.sides.map((s) => [s.id, [{ foodId: s.id, rawGrams: s.rawGrams }]]));
   const totals = new Map<string, number>();
   for (const meal of meals) {
     if (meal.kind === 'treat') continue;
     const ingredients = (meal.kind === 'side' ? sides : recipes).get(meal.recipeId ?? '');
     if (!ingredients) throw new RangeError(`The ${meal.kind} ${meal.recipeId} of this plan is not in the list`);
-    for (const { foodId, rawGrams } of ingredients) {
-      totals.set(foodId, (totals.get(foodId) ?? 0) + rawGrams * meal.portion * householdSize);
+    const withSides = (meal.sides ?? []).flatMap((id) => {
+      const side = mealSides.get(id);
+      if (!side) throw new RangeError(`The side ${id} of this plan is not in the list`);
+      return side;
+    });
+    for (const { foodId, rawGrams } of [...ingredients, ...withSides]) {
+      if (rawGrams === 0) continue; // optional: it is there for the allergy and diet checks only
+      totals.set(foodId, (totals.get(foodId) ?? 0) + gramsToBuy(rawGrams, sources.foods?.[foodId]) * meal.portion * householdSize);
     }
   }
   return [...totals].map(([foodId, grams]) => ({ foodId, grams }));
@@ -158,8 +177,23 @@ export function choosePacks(grams: number, packSizes: ShopItem['packSizes']): Pa
 
 const gramsOf = (packs: PackCount[]) => round1(packs.reduce((sum, p) => sum + p.grams * p.count, 0));
 
+type Offer = { item: ShopItem; packs: PackCount[]; packGrams: number; cost: number };
+/**
+ * Making a plan prices hundreds of nearly equal lists with the same shop items, so each answer is kept for as long as that
+ * list of items is in use. Do not change the items of a list after it was used: make a new list.
+ */
+const knownOffers = new WeakMap<readonly ShopItem[], Map<string, Offer | undefined>>();
+
+function cheapestOffer(foodId: string, toBuyGrams: number, items: ShopItem[]): Offer | undefined {
+  const known = knownOffers.get(items) ?? new Map<string, Offer | undefined>();
+  knownOffers.set(items, known);
+  const key = `${foodId}|${toBuyGrams}`;
+  if (!known.has(key)) known.set(key, findOffer(foodId, toBuyGrams, items));
+  return known.get(key);
+}
+
 /** The shop item that covers the grams for the lowest total. Equal totals: fewer grams, then by id. */
-function cheapestOffer(foodId: string, toBuyGrams: number, items: ShopItem[]) {
+function findOffer(foodId: string, toBuyGrams: number, items: ShopItem[]): Offer | undefined {
   return items
     .filter((item) => item.foodIds.includes(foodId))
     .flatMap((item) => {
@@ -169,6 +203,20 @@ function cheapestOffer(foodId: string, toBuyGrams: number, items: ShopItem[]) {
       return [{ item, packs, packGrams, cost: round2((packGrams / 100) * item.pricePer100g) }];
     })
     .sort((a, b) => a.cost - b.cost || a.packGrams - b.packGrams || a.item.id.localeCompare(b.item.id))[0];
+}
+
+/**
+ * What it costs to have a food in the week at all: its cheapest pack, less the part of it that is at home. For comparing
+ * foods only, never shown. A food without a price counts as very expensive.
+ */
+export function smallestPackInr(foodId: string, pantry: FoodGrams[], items: ShopItem[]): number {
+  const atHome = pantry.find((p) => p.foodId === foodId)?.grams ?? 0;
+  const packs = items
+    .filter((item) => item.foodIds.includes(foodId))
+    .flatMap((item) => item.packSizes.filter((p) => p.grams > 0).map((p) => ({ grams: p.grams, inr: (p.grams / 100) * item.pricePer100g })))
+    .sort((a, b) => a.inr - b.inr || a.grams - b.grams);
+  if (!packs[0]) return NO_PRICE_INR;
+  return packs[0].inr * Math.max(0, 1 - atHome / packs[0].grams);
 }
 
 /** Needs minus pantry, rounded up to packs, with prices. Sorted by food name. */
@@ -196,7 +244,7 @@ export function buildGroceryList(needs: GroceryNeed[], pantry: FoodGrams[], item
     return {
       ...base,
       itemName: offer.item.name,
-      packs: offer.packs,
+      packs: offer.packs.map((pack) => ({ ...pack })),
       packGrams: offer.packGrams,
       leftoverGrams: round1(offer.packGrams - toBuyGrams),
       costInr: offer.cost,

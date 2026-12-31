@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import type { PlanResponse, RecipeDetailResponse } from '@eat2goal/shared';
 import * as RootLayout from '../app/_layout';
@@ -110,6 +111,68 @@ beforeEach(() => {
 });
 afterEach(() => {
   globalThis.fetch = originalFetch;
+});
+
+describe('Recipe: a home recipe with sides', () => {
+  const pithla: RecipeDetailResponse = {
+    ...rajma,
+    name: 'Pithla (Besan curry)',
+    cookMinutes: null,
+    steps: [],
+    parts: [
+      { name: 'Pithla (Besan curry)', ingredients: [{ foodId: RAJMA, name: 'Besan', rawGrams: 25 }] },
+      { name: 'Jowar bhakri', pieces: 2, ingredients: [{ foodId: RICE, name: 'Jowar Flour', rawGrams: 60 }] },
+      { name: 'Dal', ownAmount: true, ingredients: [{ foodId: ONION, name: 'Toor Dal', rawGrams: 30 }, { foodId: SALT, name: 'Sunflower Oil', rawGrams: 3 }] },
+    ],
+    optionalItems: ['Coriander', 'Coconut'],
+    source: { name: 'Mock kitchen', url: 'https://example.com/pithla' },
+    plainOil: true,
+  };
+  function planWithSides() {
+    const plan = lunchPlan('Pithla with 3 jowar bhakri and dal');
+    plan.days[0]!.meals = plan.days[0]!.meals.map((m) => (m.slot === 'lunch' ? { ...m, sides: ['bhakri', 'dal'] } : m));
+    return plan;
+  }
+
+  it('lists each part, the optional items and the source, and asks the API for the same sides', async () => {
+    const api = setApi({ current: ok(planWithSides()), recipe: ok(pithla) });
+    await openLunchRecipe();
+    expect(await screen.findByText('Pithla with 3 jowar bhakri and dal')).toBeTruthy();
+    expect(api.calls()).toContain(`GET /recipes/${RAJMA}?sides=bhakri%2Cdal`);
+
+    const [dish, bhakri, dal] = [0, 1, 2].map((n) => within(screen.getByTestId(`part-${n}`)));
+    expect(dish!.getByText('38 g raw')).toBeTruthy(); // 25 g x 1.5
+    expect(bhakri!.getByText('3 Jowar bhakri')).toBeTruthy(); // 2 x 1.5
+    expect(bhakri!.getByText('90 g raw')).toBeTruthy();
+    expect(dal!.getByText('45 g raw')).toBeTruthy();
+    expect(dal!.getByText('This amount is our own. It is not from a recipe source.')).toBeTruthy();
+    expect(dish!.queryByText(/our own/)).toBeNull();
+    expect(screen.getByTestId('recipe-optional')).toHaveTextContent('Optional: Coriander, Coconut. Not in the numbers or the grocery list.');
+    expect(screen.getByTestId('recipe-plain-oil')).toBeTruthy();
+    expect(screen.getByTestId('recipe-no-steps')).toHaveTextContent(/on the page of the source/);
+    await fireEvent.press(screen.getByTestId('people-2'));
+    expect(within(screen.getByTestId('part-1')).getByText('6 Jowar bhakri')).toBeTruthy();
+  });
+
+  it('opens the source in the browser, and says so when that fails', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    setApi({ current: ok(planWithSides()), recipe: ok(pithla) });
+    await openLunchRecipe();
+    await fireEvent.press(await screen.findByTestId('recipe-source'));
+    expect(open).toHaveBeenCalledWith('https://example.com/pithla');
+    open.mockRejectedValue(new Error('no browser'));
+    await fireEvent.press(screen.getByTestId('recipe-source'));
+    expect(await screen.findByText('We could not open the page. Please try again.')).toBeTruthy();
+    open.mockRestore();
+  });
+
+  it('a recipe without these fields looks as before', async () => {
+    setApi();
+    await openLunchRecipe();
+    expect(await screen.findByTestId('ingredient-3')).toBeTruthy();
+    expect(screen.queryByTestId('part-1')).toBeNull();
+    for (const id of ['recipe-optional', 'recipe-source', 'recipe-plain-oil']) expect(screen.queryByTestId(id)).toBeNull();
+  });
 });
 
 describe('Recipe: opened from Plan', () => {

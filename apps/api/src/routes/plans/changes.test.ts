@@ -95,12 +95,13 @@ const stored = async (planId: string) => {
   const { days, summary, warnings, swappedAway } = (await MealPlanModel.findById(planId).lean())!;
   return { days, summary, warnings, swappedAway };
 };
-/** Raw grams of each food in the recipes of these meals, for one person. */
+/** Raw grams to buy of each food in the recipes of these meals, for one person. A fruit is bought with its peel. */
 const gramsFor = async (meals: Json[]) => {
   const recipes = new Map((await RecipeModel.find().lean()).map((r) => [r._id.toString(), r]));
+  const ediblePart = new Map((await FoodModel.find().lean()).map((f) => [f._id.toString(), f.ediblePart ?? 1]));
   const grams = new Map<string, number>();
   for (const m of meals.filter((x) => x.kind === 'recipe')) {
-    for (const i of recipes.get(m.recipeId)!.ingredients) grams.set(i.foodId.toString(), (grams.get(i.foodId.toString()) ?? 0) + i.rawGrams * m.portion);
+    for (const i of recipes.get(m.recipeId)!.ingredients) grams.set(i.foodId.toString(), (grams.get(i.foodId.toString()) ?? 0) + (i.rawGrams * m.portion) / ediblePart.get(i.foodId.toString())!);
   }
   return grams;
 };

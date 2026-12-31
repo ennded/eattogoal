@@ -358,10 +358,11 @@ describe('approving the new plan', () => {
     const cost = approved.days.reduce((sum: number, d: Json) => sum + d.totals.costInr, 0);
     expect(approved.summary.estimatedGroceryCostInr).toBe(Math.round(cost));
     const recipes = new Map((await RecipeModel.find().lean()).map((r) => [r._id.toString(), r]));
+    const ediblePart = new Map((await FoodModel.find().lean()).map((f) => [f._id.toString(), f.ediblePart ?? 1])); // a fruit is bought with its peel
     const grams = new Map<string, number>();
     const toCome = [...approved.days[0].meals.filter((m: Json) => m.slot !== 'breakfast'), ...approved.days.slice(1).flatMap((d: Json) => d.meals)];
     for (const m of toCome.filter((x: Json) => x.kind === 'recipe')) {
-      for (const i of recipes.get(m.recipeId)!.ingredients) grams.set(i.foodId.toString(), (grams.get(i.foodId.toString()) ?? 0) + i.rawGrams * m.portion);
+      for (const i of recipes.get(m.recipeId)!.ingredients) grams.set(i.foodId.toString(), (grams.get(i.foodId.toString()) ?? 0) + (i.rawGrams * m.portion) / ediblePart.get(i.foodId.toString())!);
     }
     const inSides = new Set(approved.days.flatMap((d: Json) => d.meals).filter((m: Json) => m.kind === 'side').map((m: Json) => m.foodId));
     for (const need of saved.grocery!.needs.filter((n) => !inSides.has(n.foodId.toString()))) {

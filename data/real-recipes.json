@@ -1,0 +1,8085 @@
+[
+ {
+  "localName": "Kanda Pohe",
+  "englishName": "Onion flattened rice",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "4-5",
+  "mainIngredients": [
+   "thick poha 2 cups",
+   "onion 1 medium",
+   "peanuts 1 tbsp",
+   "oil 3-4 tbsp",
+   "sugar 1 tbsp",
+   "lemon juice 1.5 tsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "cumin seeds 1 tsp",
+   "hing 0.5 tsp",
+   "turmeric 1 tsp",
+   "curry leaves 5-6",
+   "green chillies 3-4",
+   "salt to taste",
+   "optional coriander, fresh coconut, sev"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "peanut"
+  ],
+  "sourceName": "WOTR village cookbook (4 Maharashtra villages)",
+  "sourceUrl": "https://www.sahapedia.org/sites/default/files/What%27s%20cooking_WOTR%20FINAL%20edit.pdf",
+  "notes": "Second source: vegrecipesofindia.com/kanda-poha-or-onion-poha/ (serves 3: poha 1.5 cups, 1 potato, peanuts 2 tbsp, oil 2-2.5 tbsp, no hing)"
+ },
+ {
+  "localName": "Batatyachi Bhaji",
+  "englishName": "Dry potato sabzi",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "potatoes 4 medium",
+   "onion 1 large",
+   "oil 4 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "hing 0.5 tsp",
+   "turmeric 1 tsp",
+   "curry leaves 5-6",
+   "red chilli powder 2 tbsp",
+   "coriander leaves 4 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "WOTR village cookbook (4 Maharashtra villages)",
+  "sourceUrl": "https://www.sahapedia.org/sites/default/files/What%27s%20cooking_WOTR%20FINAL%20edit.pdf",
+  "notes": "Second source uses much less: archanaskitchen.com/recipe/maharastrian-batatyachi-bhaji-recipe-quick-and-simple-aloo-sabzi (serves 4: 2 potatoes, 1 onion, oil 1 tbsp)"
+ },
+ {
+  "localName": "Vangi Batatyacha Rassa",
+  "englishName": "Brinjal and potato curry",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "brinjal 1 medium",
+   "potato 1 large",
+   "onion 1 large",
+   "tomatoes 2 large",
+   "ginger 1 inch",
+   "garlic 3-4 cloves",
+   "jaggery 1 tsp",
+   "peanut powder 2 tsp",
+   "peanut oil 2 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "hing 0.5 tsp",
+   "turmeric 0.5 tsp",
+   "red chilli powder 1 tsp",
+   "green chillies 1-2",
+   "curry leaves 4-5",
+   "coriander leaves 3-4 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "peanut"
+  ],
+  "sourceName": "WOTR village cookbook (4 Maharashtra villages)",
+  "sourceUrl": "https://www.sahapedia.org/sites/default/files/What%27s%20cooking_WOTR%20FINAL%20edit.pdf",
+  "notes": ""
+ },
+ {
+  "localName": "Methichi Patal Bhaji",
+  "englishName": "Thin fenugreek leaf curry",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4-5",
+  "mainIngredients": [
+   "fenugreek leaves 250 g",
+   "garlic 2-3 cloves",
+   "roasted peanut powder 1 tbsp",
+   "lemon juice 1 tbsp",
+   "sugar 1 tsp",
+   "oil 2 tsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "cumin seeds 1 tsp",
+   "turmeric 1 tsp",
+   "green chillies 1-2",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "peanut"
+  ],
+  "allergyWords": [
+   "mustard",
+   "peanut"
+  ],
+  "sourceName": "WOTR village cookbook (4 Maharashtra villages)",
+  "sourceUrl": "https://www.sahapedia.org/sites/default/files/What%27s%20cooking_WOTR%20FINAL%20edit.pdf",
+  "notes": ""
+ },
+ {
+  "localName": "Kulithache Shengole",
+  "englishName": "Horse gram noodles in gravy",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4-5",
+  "mainIngredients": [
+   "horse gram flour 1 cup",
+   "onion 1 small",
+   "garlic 1 clove",
+   "ginger-garlic paste 1 tbsp",
+   "dry coconut 3-4 tbsp",
+   "poppy seeds 1 tbsp",
+   "oil 3-4 tbsp"
+  ],
+  "spices": [
+   "red chilli powder 0.5 tsp in dough + 1 tbsp in gravy",
+   "turmeric 0.75 tsp",
+   "coriander powder 1 tbsp",
+   "cumin powder 1 tbsp",
+   "cumin seeds 1 tsp",
+   "garam masala 0.5 tbsp",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [],
+  "sourceName": "WOTR village cookbook (4 Maharashtra villages)",
+  "sourceUrl": "https://www.sahapedia.org/sites/default/files/What%27s%20cooking_WOTR%20FINAL%20edit.pdf",
+  "notes": ""
+ },
+ {
+  "localName": "Uradachi Dal",
+  "englishName": "Black gram dal with coconut",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "split urad dal with skin 2 cups",
+   "onions 2",
+   "garlic 5-6 cloves",
+   "fresh coconut 0.5 cup + 2 tbsp",
+   "oil 6 tbsp"
+  ],
+  "spices": [
+   "coriander seeds 4 tbsp",
+   "whole garam masala 2 tbsp",
+   "coriander powder 2 tbsp",
+   "garam masala 1 tbsp",
+   "turmeric 1.5 tsp",
+   "green chillies 4",
+   "curry leaves 6-8",
+   "coriander leaves 4 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [],
+  "sourceName": "WOTR village cookbook (4 Maharashtra villages)",
+  "sourceUrl": "https://www.sahapedia.org/sites/default/files/What%27s%20cooking_WOTR%20FINAL%20edit.pdf",
+  "notes": "Heavy: 2 cups dal for 4 people. Check the portion"
+ },
+ {
+  "localName": "Gavran Kombdi Rassa",
+  "englishName": "Village chicken curry",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "whole chicken 1 kg",
+   "onions 2 medium",
+   "tomatoes 2 medium",
+   "ginger 2 inch",
+   "garlic 7-8 cloves",
+   "dry coconut 2-3 tsp",
+   "roasted whole Bengal gram 2 tsp",
+   "oil 4-5 tsp"
+  ],
+  "spices": [
+   "red chillies 2-3",
+   "coriander seeds 2 tsp",
+   "turmeric 1 tsp",
+   "cardamom 2",
+   "peppercorns 4-5",
+   "bay leaves 2",
+   "cinnamon 0.5 inch",
+   "cloves 4-5",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [],
+  "sourceName": "WOTR village cookbook (4 Maharashtra villages)",
+  "sourceUrl": "https://www.sahapedia.org/sites/default/files/What%27s%20cooking_WOTR%20FINAL%20edit.pdf",
+  "notes": "1 kg is whole chicken with bone"
+ },
+ {
+  "localName": "Moong or Matki Usal",
+  "englishName": "Sprouts curry",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "sprouted matki 200 g",
+   "onion 0.5 cup",
+   "tomatoes 100 g",
+   "garlic 4-5 cloves",
+   "ginger 1 inch",
+   "oil 2 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "curry leaves 6-7",
+   "Kashmiri chilli powder 1 tsp",
+   "turmeric 0.25-0.5 tsp",
+   "goda masala 3-4 tsp",
+   "coriander leaves 2 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "mustard",
+   "sesame"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/matki-amti-recipe-amti-recipes/",
+  "notes": "Second source: WOTR village book (serves 4-5: sprouts 2 cups, onion 0.25 cup, oil 2 tsp, has hing). Goda masala often contains sesame"
+ },
+ {
+  "localName": "Kadhi (Takachi Kadhi)",
+  "englishName": "Spiced buttermilk curry",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3-4",
+  "mainIngredients": [
+   "curd 1 cup",
+   "besan 2-3 tbsp",
+   "ghee or oil 1 tbsp",
+   "ginger 0.5 inch",
+   "sugar 0.25 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp (optional)",
+   "hing 2 pinches",
+   "turmeric 0.25 tsp",
+   "curry leaves 5-6",
+   "green chillies 1-2",
+   "coriander leaves 1-2 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/maharashtrian-kadhi-recipe-kadhi-recipes/",
+  "notes": "Second source: WOTR village book (serves 4-5: curd 2 cups, besan 2 tbsp, garlic, kokum)"
+ },
+ {
+  "localName": "Varan Bhaat",
+  "englishName": "Plain dal and rice",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "toor dal 1 cup",
+   "rice 1 cup",
+   "ghee 2 tbsp"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 1 pinch",
+   "turmeric 0.25 tsp",
+   "salt 1.25 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Shweta in the Kitchen",
+  "sourceUrl": "https://shwetainthekitchen.com/varan-bhaat-varan-recipe/",
+  "notes": "Second source: cdn.tarladalal.com/varan-bhaat-maharashtrian-varan-bhaat-40855r (same 1 cup dal + 1 cup rice for 4; adds onion, tomato, mustard seeds)"
+ },
+ {
+  "localName": "Amti",
+  "englishName": "Sweet and sour toor dal",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "toor dal 1 cup",
+   "tamarind 20 g",
+   "jaggery 0.5 tsp",
+   "oil 1 tsp",
+   "ghee 1 tsp"
+  ],
+  "spices": [
+   "goda masala 2 tsp",
+   "mustard seeds 1 tsp",
+   "cumin seeds 1 tsp",
+   "hing 0.5 tsp",
+   "turmeric 0.5 tsp",
+   "curry leaves 1 sprig",
+   "green chillies 2",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "sesame",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/maharashtrain-amti-recipe",
+  "notes": "1 cup dal for 2 people is a lot. Second source madhurasrecipe.com/lentils-dal/maharashtrian-amti-marathi-recipe uses 2 cups COOKED dal + kokum + coconut, servings not given"
+ },
+ {
+  "localName": "Pithla",
+  "englishName": "Besan curry",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "besan 0.5 cup",
+   "onion 0.5",
+   "ginger + garlic grated 1 tbsp",
+   "oil 2 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "cumin 0.5 tsp",
+   "hing 1 pinch",
+   "turmeric 0.75 tsp",
+   "chilli powder 0.25 tsp",
+   "green chillies 3",
+   "curry leaves",
+   "coriander leaves 2 tbsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "besan"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Hebbar's Kitchen",
+  "sourceUrl": "https://hebbarskitchen.com/pithla-recipe-maharashtrian-pitla-bhaji/",
+  "notes": "Eaten with bhakri"
+ },
+ {
+  "localName": "Zunka",
+  "englishName": "Dry besan bhaji",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "besan 1 cup",
+   "onions 0.5 cup",
+   "garlic 2 tsp",
+   "ginger 2 tsp",
+   "peanut oil 4 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 0.25 tsp",
+   "turmeric 0.5 tsp",
+   "Kashmiri chilli powder 2 tsp",
+   "garam masala 1 tsp",
+   "green chillies 1 tsp",
+   "coriander leaves 1 tbsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "besan",
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "peanut"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/zunka-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Jowar Bhakri",
+  "englishName": "Sorghum flatbread",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "6 small bhakri",
+  "mainIngredients": [
+   "jowar flour 100 g (1 cup)"
+  ],
+  "spices": [
+   "salt 0.125 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/jowar-roti-recipe-jowar-bhakri/",
+  "notes": "Second source: WOTR book (1 cup jowar, bajra or ragi flour for 4)"
+ },
+ {
+  "localName": "Bajra Bhakri",
+  "englishName": "Pearl millet flatbread",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "8 bhakri",
+  "mainIngredients": [
+   "bajra flour 2-2.5 cups",
+   "oil or ghee 1 tsp"
+  ],
+  "spices": [
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/bajra-roti-bajra-bhakri/",
+  "notes": "Some wheat flour may be used for dusting (gluten)"
+ },
+ {
+  "localName": "Thalipeeth",
+  "englishName": "Multigrain flatbread",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "jowar flour 1 cup",
+   "besan 0.25 cup",
+   "atta 0.25 cup",
+   "bajra flour 0.25 cup",
+   "rice flour 0.25 cup",
+   "onion 1",
+   "oil for roasting (no amount)"
+  ],
+  "spices": [
+   "ginger-garlic paste 1 tsp",
+   "green chillies 2",
+   "turmeric 0.25 tsp",
+   "coriander powder 0.5 tsp",
+   "cumin powder 0.5 tsp",
+   "ajwain 0.25 tsp",
+   "sesame seeds 2 tsp",
+   "coriander leaves 2 tbsp",
+   "salt 0.5 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "besan"
+  ],
+  "allergyWords": [
+   "sesame",
+   "gluten"
+  ],
+  "sourceName": "Hebbar's Kitchen",
+  "sourceUrl": "https://hebbarskitchen.com/thalipeeth-recipe-maharashtrian-thalipit/",
+  "notes": ""
+ },
+ {
+  "localName": "Methi Thalipeeth",
+  "englishName": "Fenugreek multigrain flatbread",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "atta 1 cup",
+   "besan 0.5 cup",
+   "jowar flour 0.5 cup",
+   "methi leaves 0.5 cup",
+   "curd 0.5 cup",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "sesame seeds 2 tbsp",
+   "hing 0.25 tsp",
+   "green chilli 1",
+   "ginger 1 inch",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "sesame",
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/methi-thalipeeth-recipe-fresh-fenugreek-leaves-flat-bread",
+  "notes": ""
+ },
+ {
+  "localName": "Misal Pav",
+  "englishName": "Spicy sprouts with bread",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "breakfast",
+   "lunch"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "matki sprouts 2 cups",
+   "potatoes 2 small-medium",
+   "onions 1 + 0.5 cup",
+   "tomatoes 0.5 cup (optional)",
+   "pav 8-10",
+   "sev or farsan 0.5-1 cup",
+   "curd 0.5 cup (optional)",
+   "oil 3 tbsp",
+   "tamarind 1.5 tsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "cumin seeds 1 tsp",
+   "curry leaves 10-12",
+   "goda masala 1-1.5 tbsp",
+   "red chilli powder 0.5 tsp",
+   "turmeric 0.75 tsp",
+   "coriander powder 1 tsp",
+   "cumin powder 1 tsp",
+   "ginger-garlic paste 1-1.5 tsp",
+   "green chillies 1-2",
+   "lemon 1",
+   "coriander leaves 0.33 cup",
+   "salt"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "dal / pulses",
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "mustard",
+   "sesame",
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/misal-pav-recipe-misal-pav/",
+  "notes": "Weekend dish more than daily"
+ },
+ {
+  "localName": "Chawli Usal",
+  "englishName": "Black-eyed bean curry",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "chawli (lobia) 0.5 cup",
+   "onions 2 small",
+   "tomato 1 medium",
+   "fresh coconut 0.5 cup",
+   "dry coconut 2 tbsp",
+   "oil 2 tbsp + 1-2 tsp"
+  ],
+  "spices": [
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.5 tsp",
+   "garam, Malvani or goda masala 0.5-1 tsp",
+   "fennel seeds 1 tbsp",
+   "coriander seeds 0.5 tbsp",
+   "ginger 1 inch",
+   "garlic 3-4 cloves"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "sesame"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/chawli-usal/",
+  "notes": ""
+ },
+ {
+  "localName": "Akkha Masoor",
+  "englishName": "Whole masoor, Kolhapur style",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "whole masoor 0.5 cup",
+   "onion 1 medium",
+   "tomato 1 medium",
+   "dry coconut 3 tbsp",
+   "oil 2 tbsp"
+  ],
+  "spices": [
+   "sesame seeds 1 tbsp",
+   "ginger-garlic paste 1 tsp",
+   "red chilli powder 1 tsp",
+   "coriander powder 1 tsp",
+   "cumin powder 0.5 tsp",
+   "garam or goda masala 0.5 tsp",
+   "turmeric 0.25 tsp",
+   "coriander leaves 3-4 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "sesame"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/akkha-masoor-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Masoor Palak",
+  "englishName": "Whole masoor with spinach",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "whole masoor 1 cup",
+   "spinach 2 cups",
+   "onion 1",
+   "tomatoes 2",
+   "oil or ghee 1-2 tbsp",
+   "garlic 1 tbsp",
+   "ginger 0.5 tbsp",
+   "lemon juice 1 tbsp"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 1 pinch",
+   "turmeric 0.25 tsp",
+   "red chilli powder 1 tsp",
+   "coriander powder 0.5 tbsp",
+   "garam masala 0.5 tsp",
+   "coriander leaves 2 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Shweta in the Kitchen",
+  "sourceUrl": "https://shwetainthekitchen.com/masoor-palak-lentils-curry-with-spinach/",
+  "notes": "Author files it under Maharashtrian; also common elsewhere"
+ },
+ {
+  "localName": "Bharli Vangi",
+  "englishName": "Stuffed small brinjals",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "small brinjals 250 g",
+   "peanuts 0.25 cup",
+   "dry coconut 0.5 cup",
+   "onions 0.5 cup",
+   "tomatoes 0.5 cup",
+   "garlic 5-6 cloves",
+   "ginger 1 inch",
+   "oil 3-4 tbsp"
+  ],
+  "spices": [
+   "sesame seeds 1 tbsp",
+   "hing 1 pinch (optional)",
+   "goda masala 2 tsp",
+   "turmeric 0.5 tsp",
+   "chilli powder 0.5 tsp",
+   "coriander powder 0.5 tsp",
+   "cumin powder 0.5 tsp",
+   "coriander leaves 2-3 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "sesame",
+   "peanut"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/bharli-vangi-recipe-bharli-vangi/",
+  "notes": ""
+ },
+ {
+  "localName": "Dhobli Mirchi Peeth Perun",
+  "englishName": "Capsicum with besan",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "capsicum 300 g",
+   "onion 50 g",
+   "besan 0.25 cup",
+   "garlic 3-4 cloves",
+   "oil 2 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.25 tsp",
+   "curry leaves 8-10",
+   "green chillies 1-2",
+   "coriander leaves 2 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "besan"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/capsicum-besan-sabzi-recipe/",
+  "notes": "Source title: Capsicum Besan Bhaji"
+ },
+ {
+  "localName": "Dodkyachi Bhaji",
+  "englishName": "Ridge gourd with moong dal",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "ridge gourd 200-250 g",
+   "moong dal 2 tbsp",
+   "onion 60 g",
+   "fresh coconut 0.25 cup",
+   "garlic 4-5 cloves",
+   "oil 1.5 tbsp"
+  ],
+  "spices": [
+   "hing 1 pinch",
+   "turmeric 1 pinch",
+   "green chilli 1",
+   "coriander leaves 2 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/ridge-gourd-sabzi-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Kobichi Bhaji",
+  "englishName": "Cabbage, potato and peas",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "cabbage 0.5 medium",
+   "potatoes 3 medium",
+   "green peas 0.5 cup",
+   "oil 1-2 tbsp",
+   "lemon 0.5"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch",
+   "curry leaves 10-12",
+   "green chillies 3-4",
+   "turmeric 0.5 tsp",
+   "sugar 0.5 tsp (optional)",
+   "coriander leaves",
+   "salt 1 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Shweta in the Kitchen",
+  "sourceUrl": "https://shwetainthekitchen.com/cabbage-potato-and-green-peas-stir-fry-kobichi-bhaji/",
+  "notes": "Source does not give servings"
+ },
+ {
+  "localName": "Tendli Bhaji",
+  "englishName": "Ivy gourd with peanuts",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "tendli (tindora) 500 g",
+   "roasted peanuts 0.25 cup + 3 tbsp",
+   "oil 1 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "cumin seeds 1 tsp",
+   "sesame seeds 1 tsp",
+   "hing 0.25 tsp",
+   "green chillies 2",
+   "turmeric 0.5 tsp",
+   "red chilli powder 1 tsp",
+   "coriander powder 1 tsp",
+   "coriander leaves 6 sprigs",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "sesame",
+   "peanut"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/maharashtrian-tendli-bhaji-recipe-with-peanuts-ivy-gourd-stir-fry-tindora-sabzi",
+  "notes": ""
+ },
+ {
+  "localName": "Lal Mathachi Bhaji",
+  "englishName": "Red amaranth leaves with moong sprouts",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "red amaranth leaves 2 cups",
+   "green moong sprouts 1 cup",
+   "onion 1",
+   "garlic 4 cloves",
+   "jaggery 1 tsp",
+   "oil (not listed)"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "hing 0.25 tsp",
+   "turmeric 0.5 tsp",
+   "red chilli powder 1 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/lal-mathachi-bhaji-recipe-amaranth-leaves-moong-sprouts-sabzi",
+  "notes": "Source does not list oil"
+ },
+ {
+  "localName": "Tomato Bhaji",
+  "englishName": "Tomato with peanut and coconut",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "tomatoes 500 g",
+   "peanuts 0.25 cup",
+   "dry coconut 0.25 cup",
+   "jaggery 1-1.5 tbsp",
+   "oil 2 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "hing 1 pinch",
+   "turmeric 0.25 tsp",
+   "green chillies 2",
+   "curry leaves 5-6",
+   "coriander leaves 2 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "peanut"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/tomato-bhaji-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Masale Bhat",
+  "englishName": "Spiced vegetable rice",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3-4",
+  "mainIngredients": [
+   "rice 1 cup",
+   "cauliflower 1 cup",
+   "carrot 1 small",
+   "brinjals 2 small",
+   "capsicum 1 small-medium",
+   "potato 1 small (optional)",
+   "tomato 1 or curd 2 tbsp",
+   "cashews 15-20",
+   "oil 2 tbsp",
+   "ghee 1 tsp",
+   "coconut 1 tbsp"
+  ],
+  "spices": [
+   "goda masala 3-4 tsp",
+   "mustard seeds 1 tsp",
+   "hing 1 pinch",
+   "Kashmiri chilli powder 0.5 tsp",
+   "bay leaf 1 or curry leaves 7-8",
+   "coriander leaves 1 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "sesame",
+   "tree nuts",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/masala-bhaat-recipe-masale-bhat/",
+  "notes": "Cashews are only a garnish and cost the most"
+ },
+ {
+  "localName": "Phodnicha Bhaat",
+  "englishName": "Tempered leftover rice",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "COOKED rice 2 cups",
+   "onion 1 small",
+   "green peas 0.25 cup (optional)",
+   "oil or ghee 2 tbsp",
+   "lemon juice 1 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 0.25 tsp",
+   "curry leaves 10-15",
+   "green chillies 1-2",
+   "turmeric 0.5 tsp",
+   "sugar 0.5 tsp (optional)",
+   "coriander leaves 0.25 cup",
+   "salt 0.5 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Shweta in the Kitchen",
+  "sourceUrl": "https://shwetainthekitchen.com/phodnicha-bhaat-spicy-tempered-leftover-rice/",
+  "notes": "Rice amount is cooked, not raw. Servings not given"
+ },
+ {
+  "localName": "Khamang Kakdi",
+  "englishName": "Cucumber peanut salad",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner (side)"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "cucumber 2 medium",
+   "peanuts 0.25 cup",
+   "fresh coconut 0.25 cup",
+   "oil 1 tbsp",
+   "lemon juice 1 tsp",
+   "sugar 0.5 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "curry leaves 7-8",
+   "green chilli 1",
+   "coriander leaves 1 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "peanut"
+  ],
+  "allergyWords": [
+   "mustard",
+   "peanut"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/khamang-kakdi-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Anda Rassa",
+  "englishName": "Kolhapuri egg curry",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "eggs 6",
+   "dry coconut 1 cup",
+   "onions 0.5 cup",
+   "tomatoes 0.5 cup",
+   "oil 5 tbsp"
+  ],
+  "spices": [
+   "sesame seeds 1 tbsp",
+   "coriander seeds 1 tbsp",
+   "cumin seeds 2 tsp",
+   "cloves 6-8",
+   "cinnamon 1 inch",
+   "black cardamom 1",
+   "peppercorns 4-5",
+   "kanda lasun masala 2 tsp",
+   "Kashmiri chilli powder 2.25 tsp",
+   "turmeric 0.75 tsp",
+   "green chillies 2 tsp",
+   "coriander leaves 2 tbsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "sesame",
+   "egg"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/kolhapuri-anda-rassa-egg-curry/",
+  "notes": "High oil and coconut"
+ },
+ {
+  "localName": "Malvani Masa Curry",
+  "englishName": "Konkan fish curry",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "king fish 2 fillets (no weight)",
+   "onion 1",
+   "tomatoes 2",
+   "coconut milk 0.5 cup",
+   "tamarind water 0.25 cup",
+   "garlic 4 cloves",
+   "ginger 1 inch",
+   "lemon 1",
+   "mustard oil 1 tsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "red chilli powder 1 tsp",
+   "turmeric 0.5 tsp",
+   "cumin powder 1 tsp",
+   "coriander powder 1 tsp",
+   "coriander seeds 1 tsp",
+   "cumin seeds 0.5 tsp",
+   "fennel 1 tsp",
+   "cinnamon 1 inch",
+   "cloves 2",
+   "bay leaf 1",
+   "nutmeg 1 pinch",
+   "peppercorns 0.5 tsp",
+   "dry chillies 4",
+   "star anise 1",
+   "curry leaves 1 sprig",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "mustard",
+   "fish"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/malvani-fish-curry-recipe-delicious-and-spicy-fish-curry",
+  "notes": "Source gives no fish weight"
+ },
+ {
+  "localName": "Sambar",
+  "englishName": "Toor dal and vegetable stew",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "toor dal 100 g",
+   "mixed vegetables 1-1.5 cups",
+   "drumsticks 1-2",
+   "onion 1 small-medium or pearl onions 6-7",
+   "tomato 1 small-medium",
+   "tamarind 1 tbsp",
+   "sesame oil 2 tbsp (other oil or ghee works)"
+  ],
+  "spices": [
+   "sambar powder 1-1.5 tbsp",
+   "mustard seeds 0.5 tsp",
+   "hing 2 pinches",
+   "turmeric 0.5 tsp",
+   "red chilli powder 0.5 tsp (optional)",
+   "dry red chillies 1-2",
+   "curry leaves 10-12",
+   "fenugreek seeds 5-6 (optional)",
+   "coriander leaves 1 tbsp (optional)",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "sesame",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/sambhar-recipe-a-method-made-easy/",
+  "notes": ""
+ },
+ {
+  "localName": "Beans Poriyal",
+  "englishName": "French beans with coconut",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "French beans 225-250 g",
+   "fresh coconut 2-3 tbsp",
+   "oil 2 tbsp",
+   "urad dal 0.75 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.75 tsp",
+   "hing 1 pinch",
+   "turmeric 0.25 tsp",
+   "dry red chillies 2",
+   "curry leaves 10-12",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/french-beans-poriyal-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Ven Pongal",
+  "englishName": "Rice and moong dal breakfast",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "rice 100 g",
+   "moong dal 60 g",
+   "ghee 2-3 tbsp",
+   "cashews 10-12",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "cumin seeds 1.5 tsp",
+   "black peppercorns 1 tsp",
+   "hing 0.125 tsp",
+   "curry leaves 10-12",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "tree nuts",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/ven-pongal-recipe-khara-pongal-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Adai",
+  "englishName": "Mixed dal dosa (no fermenting)",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "breakfast",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "rice 0.5 cup",
+   "chana dal 0.25 cup",
+   "urad dal 0.25 cup",
+   "toor dal 0.25 cup",
+   "onions 0.33 cup",
+   "coconut 0.25 cup (optional)",
+   "oil as needed (no amount)"
+  ],
+  "spices": [
+   "dry red chillies 2",
+   "hing 1 pinch",
+   "ginger 1.5 tsp",
+   "green chilli 1 (optional)",
+   "cumin seeds 0.5 tsp (optional)",
+   "curry leaves 2 tsp",
+   "coriander leaves 0.25 cup",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/adai-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Dosa",
+  "englishName": "Plain dosa",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "breakfast",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "16 dosas",
+  "mainIngredients": [
+   "idli rice 100 g",
+   "regular rice 100 g",
+   "urad dal 50 g",
+   "thick poha 2 tbsp",
+   "oil as needed (no amount)"
+  ],
+  "spices": [
+   "fenugreek seeds 0.125 tsp",
+   "salt 0.5 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/dosa-recipe-dosa-batter-recipe/",
+  "notes": "Batter must ferment overnight"
+ },
+ {
+  "localName": "Thayir Sadam",
+  "englishName": "Curd rice",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "rice 100 g",
+   "curd 250 g",
+   "milk 0.25 cup (optional)",
+   "sesame oil 1 tbsp",
+   "urad dal 0.5 tsp (optional)",
+   "ginger 1 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "hing 0.125 tsp",
+   "green chilli 1",
+   "curry leaves 10",
+   "coriander leaves 2 tbsp",
+   "pomegranate (optional)",
+   "salt (amount not listed)"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "sesame",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/curd-rice/",
+  "notes": ""
+ },
+ {
+  "localName": "Thakkali Rasam",
+  "englishName": "Tomato rasam",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "tomatoes 275 g",
+   "garlic 7-8 cloves",
+   "ginger 1 inch",
+   "oil 1 tbsp",
+   "urad dal 0.5 tsp"
+  ],
+  "spices": [
+   "cumin seeds 2 tsp",
+   "peppercorns 0.25 tsp",
+   "mustard seeds 0.5 tsp",
+   "dry red chillies 1-2",
+   "hing 1 pinch",
+   "turmeric 0.25 tsp",
+   "curry leaves 10-12",
+   "coriander stems and leaves",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/tomato-rasam-recipe-tomato-rasam/",
+  "notes": "Oil can be sesame, sunflower or peanut"
+ },
+ {
+  "localName": "Rajma Sundal",
+  "englishName": "Kidney beans with coconut",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "rajma 1 cup",
+   "fresh coconut 0.25 cup",
+   "oil 2 tbsp",
+   "urad dal 2 tsp",
+   "lime juice 2 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "hing 0.25 tsp",
+   "dry red chillies 2-3",
+   "curry leaves 10-12",
+   "coriander leaves 2 tbsp",
+   "salt 2 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "rajma",
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/rajma-sundal-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Muttai Kulambu",
+  "englishName": "Egg curry",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "eggs 6",
+   "onions 1 cup",
+   "tomato puree 1 cup",
+   "fresh coconut 0.5 cup",
+   "cashews 5-6",
+   "poppy seeds 1 tbsp",
+   "sesame oil 4 tbsp (any oil works)",
+   "garlic 5-6 cloves",
+   "ginger 2 inch",
+   "tamarind paste 1 tsp"
+  ],
+  "spices": [
+   "fennel seeds 1.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "cloves 2-3",
+   "peppercorns 4-5",
+   "black cardamoms 2",
+   "star anise 1",
+   "cinnamon 1 inch",
+   "bay leaf 1",
+   "green chillies 2-3",
+   "coriander powder 1 tsp",
+   "turmeric 0.5 tsp",
+   "Kashmiri chilli powder 2 tsp",
+   "coriander leaves 2 tbsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "sesame",
+   "tree nuts",
+   "egg"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/muttai-kulambu-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Puttu",
+  "englishName": "Steamed rice flour and coconut",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "2 large puttu",
+  "mainIngredients": [
+   "puttu (rice) flour 1 cup",
+   "fresh coconut 0.5 cup"
+  ],
+  "spices": [
+   "salt 0.33 tsp"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [],
+  "allergyWords": [],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/puttu-recipe/",
+  "notes": "Eaten with kadala curry. Needs a puttu maker"
+ },
+ {
+  "localName": "Kadala Curry",
+  "englishName": "Black chana curry",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "black chana 172 g (1 cup)",
+   "fresh coconut 0.5 cup",
+   "shallots 0.33 cup",
+   "coconut oil 2 tbsp",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "fennel seeds 0.5 tsp",
+   "mace 2-3 strands",
+   "cinnamon 1 inch",
+   "cloves 3",
+   "nutmeg 3 pinches",
+   "green chillies 1-2",
+   "curry leaves 10-12",
+   "turmeric 0.25 tsp",
+   "red chilli powder 1 tsp",
+   "coriander powder 1 tsp",
+   "black pepper 0.25 tsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chana"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/kadala-curry-recipe-kadala-kari/",
+  "notes": ""
+ },
+ {
+  "localName": "Cabbage Thoran",
+  "englishName": "Cabbage with coconut",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "cabbage 1 medium",
+   "onions 0.33 cup",
+   "fresh coconut 0.5 cup",
+   "coconut oil 2 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "cumin seeds 1 tsp",
+   "hing 1 pinch (optional)",
+   "green chilli 1",
+   "turmeric 0.5 tsp",
+   "curry leaves 10-12",
+   "coriander leaves (optional)",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/cabbage-thoran/",
+  "notes": ""
+ },
+ {
+  "localName": "Moru Curry",
+  "englishName": "Curd and coconut curry",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "sour curd 250 g",
+   "fresh coconut 0.5 cup",
+   "pearl onions 0.25 cup",
+   "coconut oil 2 tbsp",
+   "ginger 0.5 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 1 tsp",
+   "fenugreek seeds 7-8",
+   "green chillies 2-3",
+   "dry red chillies 2",
+   "turmeric 0.25 tsp",
+   "curry leaves 10-12",
+   "coriander leaves (optional)",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/moru-curry/",
+  "notes": ""
+ },
+ {
+  "localName": "Parippu Curry",
+  "englishName": "Moong dal with coconut",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "moong dal 70 g",
+   "fresh coconut 0.33 cup",
+   "pearl onions 3-4",
+   "coconut oil or ghee 1 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.33 tsp",
+   "cumin seeds 0.5 tsp",
+   "green chilli 1",
+   "dry red chillies 1-2",
+   "turmeric 0.125 tsp",
+   "curry leaves 9-10",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/kerala-parippu-curry-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Avial",
+  "englishName": "Mixed vegetables in coconut and curd",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "ash gourd 1 cup",
+   "pumpkin 1 cup",
+   "drumsticks 1 cup",
+   "elephant foot yam 1 cup",
+   "Mangalore cucumber 1 cup",
+   "raw banana 1 cup",
+   "French beans 0.5 cup",
+   "fresh coconut 1 cup",
+   "curd 1 cup",
+   "coconut oil 1-2 tbsp"
+  ],
+  "spices": [
+   "cumin 1 tsp",
+   "green chillies 2-3",
+   "curry leaves 12-15",
+   "turmeric 0.5 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/avial-recipe-kerala-avial-recipe/",
+  "notes": "Seven vegetables: hard for one person to buy in small amounts"
+ },
+ {
+  "localName": "Cherupayar Curry",
+  "englishName": "Whole green gram curry",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "whole green gram 1 cup",
+   "onion 1 medium",
+   "tomato 1 medium",
+   "oil 1 tbsp"
+  ],
+  "spices": [
+   "ginger-garlic paste 1 tbsp",
+   "green chillies 2",
+   "mustard seeds 1 tsp",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.5 tsp",
+   "coriander powder 0.5 tsp",
+   "garam masala 1 tsp",
+   "curry leaves 1 sprig",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Kothiyavunu",
+  "sourceUrl": "https://www.kothiyavunu.com/2009/12/cherupayar-curry-whole-green-gram-curry/",
+  "notes": "Servings come from the author's reply in the comments"
+ },
+ {
+  "localName": "Cherupayar Thoran",
+  "englishName": "Dry green gram with coconut",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "green gram 1 bowl",
+   "coconut 1 small cup",
+   "coconut oil 2 tbsp",
+   "garlic 2 cloves"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.25 tsp",
+   "red chillies 2",
+   "curry leaves 2 sprigs",
+   "chilli powder 0.5 tsp",
+   "turmeric 0.25 tsp",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Kerala Tourism",
+  "sourceUrl": "https://www.keralatourism.org/kerala-food/cherupayar-thoran/178/",
+  "notes": "Government tourism site. \"1 bowl\" has no size, so weigh it yourself"
+ },
+ {
+  "localName": "Mathi Curry",
+  "englishName": "Sardine curry",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "5",
+  "mainIngredients": [
+   "sardines (fish) 150 g (15 pieces)",
+   "shallots 4-5",
+   "garlic 3-4 pods",
+   "ginger 0.5 inch",
+   "kudampuli 2 pieces",
+   "coconut oil 2 tbsp"
+  ],
+  "spices": [
+   "Kashmiri chilli powder 1 tbsp",
+   "red chilli powder 1.5 tsp",
+   "turmeric 0.5 tsp",
+   "coriander powder 1 tbsp",
+   "fenugreek powder 0.25 tsp",
+   "curry leaves 6 sprigs",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "fish"
+  ],
+  "sourceName": "Kothiyavunu",
+  "sourceUrl": "https://www.kothiyavunu.com/2010/10/nadan-mathi-chaala-curry-kerala/",
+  "notes": "150 g fish for 5 people looks very low. Check the weight"
+ },
+ {
+  "localName": "Bisi Bele Bath",
+  "englishName": "Rice, dal and vegetables",
+  "state": "Karnataka",
+  "region": "South",
+  "meals": [
+   "breakfast",
+   "lunch"
+  ],
+  "diet": "veg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "rice 1 cup",
+   "toor dal 0.75 cup",
+   "carrot 100-120 g",
+   "French beans 80-100 g",
+   "green peas 60-70 g",
+   "brinjals 80-100 g",
+   "onion 80-100 g",
+   "tomato 80-100 g",
+   "peanuts 0.25 cup",
+   "dry coconut 2 tbsp",
+   "cashews 18-20",
+   "ghee or oil 3-4 tbsp",
+   "tamarind 1 tbsp"
+  ],
+  "spices": [
+   "bisi bele bath powder 3 tbsp",
+   "mustard seeds 1 tsp",
+   "hing 0.25 tsp",
+   "turmeric 0.5 tsp",
+   "dry red chillies 2-3",
+   "curry leaves 12-15",
+   "marathi moggu 1-2 (optional)",
+   "salt 1.5 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses",
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "peanut",
+   "tree nuts",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/bisi-bele-bath-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Ragi Mudde",
+  "englishName": "Finger millet balls",
+  "state": "Karnataka",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "5 balls",
+  "mainIngredients": [
+   "ragi flour 1 cup"
+  ],
+  "spices": [
+   "salt 0.25 tsp (optional)"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/ragi-mudde/",
+  "notes": "Eaten with saaru. The page also has a chilli chutney, left out here"
+ },
+ {
+  "localName": "Akki Roti",
+  "englishName": "Rice flour roti with vegetables",
+  "state": "Karnataka",
+  "region": "South",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "rice flour 225 g",
+   "carrots 120 g",
+   "onions 80 g",
+   "dill leaves 20 g (optional)",
+   "fresh coconut 0.33 cup",
+   "oil as needed (no amount)"
+  ],
+  "spices": [
+   "coriander leaves 10 g",
+   "ginger 1.5 tsp",
+   "green chillies 2-3",
+   "cumin seeds 1 tsp",
+   "curry leaves 1-1.5 tbsp (optional)",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/akki-roti-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Chitranna",
+  "englishName": "Lemon rice",
+  "state": "Karnataka",
+  "region": "South",
+  "meals": [
+   "breakfast",
+   "lunch"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "rice 1 cup heaped",
+   "peanuts 0.25 cup (optional)",
+   "cashews 1 tbsp (optional)",
+   "sesame oil 3 tbsp (any oil works)",
+   "urad dal 1 tsp",
+   "lemon juice 1.5-2 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "hing 1 pinch",
+   "turmeric 0.5 tsp",
+   "dry red chillies 2",
+   "green chillies 1-2",
+   "curry leaves 12-15",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses",
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "sesame",
+   "peanut",
+   "tree nuts"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/lemon-rice/",
+  "notes": "Also everyday food in Tamil Nadu and Andhra"
+ },
+ {
+  "localName": "Kosambari",
+  "englishName": "Moong dal cucumber salad",
+  "state": "Karnataka",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner (side)",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "moong dal 0.25 cup",
+   "cucumber 1.5 cups",
+   "coconut 3 tbsp",
+   "oil 2 tsp",
+   "lemon juice 0.5 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "hing 1 pinch",
+   "green chilli 1",
+   "curry leaves 5-6",
+   "coriander leaves 2 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/kosambari-recipe-moong-dal-kosambari/",
+  "notes": ""
+ },
+ {
+  "localName": "Togari Bele Tovve",
+  "englishName": "Plain toor dal",
+  "state": "Karnataka",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "toor dal 1 cup",
+   "ghee 1 tbsp",
+   "tamarind 30 g",
+   "lemon 0.5",
+   "ginger 1 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "hing 0.25 tsp",
+   "turmeric 1 tsp",
+   "green chillies 5",
+   "curry leaves",
+   "coriander leaves",
+   "salt (not listed)"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/togaribele-tovve-recipe-red-gram-dal-rasam",
+  "notes": ""
+ },
+ {
+  "localName": "Harive Soppina Saaru",
+  "englishName": "Amaranth leaves with toor dal",
+  "state": "Karnataka",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "toor dal 1 cup",
+   "amaranth leaves 8 sprigs",
+   "tomatoes 2",
+   "onion 1",
+   "fresh coconut 0.5 cup",
+   "garlic 5 cloves",
+   "tamarind 1 small lemon size",
+   "jaggery 0.5 tbsp",
+   "oil 1 tbsp + 1 tsp",
+   "urad dal 2 tsp",
+   "chana dal 2 tsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "cumin seeds 3 tsp",
+   "hing 0.5 tsp",
+   "turmeric 1 tsp",
+   "dry red chillies 3",
+   "Byadagi chillies 2",
+   "coriander seeds 1 tbsp",
+   "peppercorns 0.5 tsp",
+   "cinnamon 1 inch",
+   "cloves 2",
+   "curry leaves 1 sprig",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/harive-soppina-saaru-recipe-karnataka-style-amaranth-leaves-cooked-with-lentils",
+  "notes": ""
+ },
+ {
+  "localName": "Kadle Kaalu Saaru",
+  "englishName": "Black chana curry",
+  "state": "Karnataka",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "black chana 1 cup",
+   "onions 2",
+   "tomatoes 2",
+   "fresh coconut 0.5 cup",
+   "garlic 4 cloves",
+   "jaggery 1 tsp",
+   "oil (not listed)"
+  ],
+  "spices": [
+   "sambar powder 2 tbsp",
+   "red chilli powder 1 tbsp",
+   "mustard seeds 1 tsp",
+   "cumin seeds 0.5 tsp",
+   "curry leaves 4 sprigs",
+   "coriander leaves 2 sprigs",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chana"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/karnatak-style-kadle-kaalu-saru-recipe-black-chickpea-curry",
+  "notes": "Source does not list oil"
+ },
+ {
+  "localName": "Tomato Pappu",
+  "englishName": "Tomato toor dal",
+  "state": "Andhra Pradesh",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "toor dal 0.5 cup",
+   "tomatoes 2 medium",
+   "ghee or oil 1.5 tbsp",
+   "tamarind 0.5-1 tbsp",
+   "garlic 2-3 cloves"
+  ],
+  "spices": [
+   "mustard seeds 0.25 tsp",
+   "cumin seeds 0.25 tsp",
+   "hing 1 pinch (optional)",
+   "turmeric 0.125 tsp",
+   "green chillies 1-2",
+   "red chilli 1",
+   "red chilli powder 0.5 tsp",
+   "curry leaves 1 sprig",
+   "salt 0.33 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/tomato-pappu-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Pesarattu",
+  "englishName": "Whole moong dosa",
+  "state": "Andhra Pradesh",
+  "region": "South",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "14 pesarattu",
+  "mainIngredients": [
+   "whole green moong 1 cup",
+   "onions 2 medium (optional)",
+   "raw rice 1-2 tbsp (optional)",
+   "ghee or oil 2 tbsp"
+  ],
+  "spices": [
+   "ginger 0.75 inch",
+   "green chillies 2",
+   "cumin seeds 0.5-1 tsp",
+   "salt 0.25 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/andhra-pesarattu-whole-moong-dosa/",
+  "notes": ""
+ },
+ {
+  "localName": "Dondakaya Vepudu",
+  "englishName": "Ivy gourd fry",
+  "state": "Andhra Pradesh",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "tindora 250 g",
+   "coconut 2-4 tbsp",
+   "peanuts 2 tbsp (optional)",
+   "oil 2 tbsp",
+   "chana dal 1 tsp",
+   "urad dal 1 tsp",
+   "garlic 1-2 cloves"
+  ],
+  "spices": [
+   "mustard seeds 0.25 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch (optional)",
+   "turmeric 0.125 tsp",
+   "dry red chilli 1",
+   "red chilli powder 0.25-0.5 tsp",
+   "curry leaves 1 sprig",
+   "salt 0.33 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses",
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "peanut"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/dondakaya-vepudu-recipe/",
+  "notes": "The page also gives a spice-powder version, which may use sesame"
+ },
+ {
+  "localName": "Bendakaya Pulusu",
+  "englishName": "Okra in tamarind gravy",
+  "state": "Andhra Pradesh",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "okra 250 g",
+   "onion 1 medium",
+   "tomato 1 medium (optional)",
+   "potato 1 medium (optional)",
+   "tamarind 2 tbsp",
+   "jaggery 1-2 tbsp (optional)",
+   "oil 2-3 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.25 tsp",
+   "cumin powder 0.5 tsp",
+   "fenugreek powder 0.125 tsp",
+   "red chilli powder 0.5-1 tsp",
+   "coriander powder 1.5 tsp",
+   "turmeric 0.125 tsp",
+   "green chilli 1 (optional)",
+   "curry leaves 1 sprig",
+   "coriander leaves 2 tbsp",
+   "salt 0.5-0.75 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/bendakaya-pulusu-okra-in-tamarind-gravy-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Sorakaya Senagapappu Kura",
+  "englishName": "Bottle gourd with chana dal",
+  "state": "Andhra Pradesh",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "bottle gourd 2 cups",
+   "chana dal 0.25 cup",
+   "onion 1 medium (optional)",
+   "tomato 1 large",
+   "oil or ghee 2 tbsp",
+   "coconut milk 2-4 tbsp",
+   "garlic 2-3 cloves",
+   "ginger 0.5 inch"
+  ],
+  "spices": [
+   "mustard seeds 0.25 tsp",
+   "cumin seeds 0.5-0.75 tsp",
+   "hing 1 pinch (optional)",
+   "green chilli 1 (optional)",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.5 tsp",
+   "curry leaves 1 sprig",
+   "salt 0.5 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/bottle-gourd-curry-sorakaya-senagapappu-kura/",
+  "notes": ""
+ },
+ {
+  "localName": "Gongura Pappu",
+  "englishName": "Sorrel leaf dal",
+  "state": "Andhra Pradesh",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "toor dal 0.75 cup",
+   "gongura leaves 1 cup",
+   "onion 1 small-medium",
+   "ghee 2 tbsp or oil 1 tbsp",
+   "garlic 1-2 cloves"
+  ],
+  "spices": [
+   "mustard seeds 0.25-0.5 tsp",
+   "cumin seeds 0.5-0.75 tsp",
+   "hing 1 pinch (optional)",
+   "turmeric 0.125 tsp",
+   "green chillies 1-3",
+   "dry red chillies 1-2",
+   "red chilli powder 0.5 tsp (optional)",
+   "curry leaves 1 sprig",
+   "salt 0.5-0.75 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/gongura-pappu-recipe-andhra-pappu-recipe/",
+  "notes": "Gongura is hard to find outside the South"
+ },
+ {
+  "localName": "Kodi Kura",
+  "englishName": "Andhra chicken curry",
+  "state": "Andhra Pradesh",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "chicken 600 g",
+   "onion 1",
+   "dry coconut 2 tbsp",
+   "poppy seeds 2 tsp",
+   "oil 2 tbsp",
+   "garlic 6 cloves",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "cinnamon 1.5 inch",
+   "cloves 7",
+   "cardamom 2",
+   "bay leaf 1",
+   "green chillies 2",
+   "red chilli powder 2 tsp",
+   "turmeric 0.75 tsp",
+   "garam masala 0.5 tsp",
+   "curry leaves 1 sprig",
+   "coriander leaves 0.5 cup",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/classic-andhra-style-chicken-curry-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Barada Palya",
+  "englishName": "Dry chana dal sabzi",
+  "state": "Telangana",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner (side)"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "chana dal 0.75 cup",
+   "oil 2 tbsp",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "cumin seeds 1 tsp",
+   "turmeric 0.125 tsp",
+   "green chillies 6",
+   "curry leaves 2 sprigs",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/telangana-style-barada-palya-recipe-chana-dal-dry-sabzi",
+  "notes": ""
+ },
+ {
+  "localName": "Pachi Pulusu",
+  "englishName": "Raw tamarind rasam",
+  "state": "Telangana",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "6-8",
+  "mainIngredients": [
+   "tamarind 0.75-1 cup loosely packed",
+   "onion 1 small-medium",
+   "oil 1.5 tbsp",
+   "sugar 1-2 tsp",
+   "garlic 1 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.125 tsp",
+   "cumin 0.25 tsp",
+   "green chillies 3",
+   "dry red chillies 1-2",
+   "curry leaves 10",
+   "turmeric",
+   "coriander leaves",
+   "salt 1.5-2 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "My Spicy Kitchen",
+  "sourceUrl": "https://www.myspicykitchen.net/pappu-pachi-pulusu/",
+  "notes": "Eaten with plain toor dal and rice"
+ },
+ {
+  "localName": "Kodi Guddu Pulusu",
+  "englishName": "Egg in tamarind gravy",
+  "state": "Telangana",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "eggs 10-12",
+   "onions 2 medium",
+   "tamarind 0.25 cup",
+   "oil 4 tbsp",
+   "curd 1.5 tbsp",
+   "sesame powder 2 tsp (optional)",
+   "sugar 1 tsp (optional)"
+  ],
+  "spices": [
+   "ginger-garlic paste 1 tbsp",
+   "garlic paste 1 tsp",
+   "cumin seeds 1 tsp",
+   "fenugreek seeds 0.5 tsp",
+   "fenugreek powder 0.5 tsp",
+   "coriander powder 1 tbsp",
+   "chilli powder 2 tsp",
+   "turmeric 0.5 tsp",
+   "curry leaves 8",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "sesame",
+   "milk",
+   "egg"
+  ],
+  "sourceName": "My Spicy Kitchen",
+  "sourceUrl": "https://www.myspicykitchen.net/egg-pulusu/",
+  "notes": ""
+ },
+ {
+  "localName": "Sarva Pindi",
+  "englishName": "Rice flour pancake with chana dal",
+  "state": "Telangana",
+  "region": "South",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "rice flour 1 cup",
+   "chana dal 2 tbsp",
+   "onion 1",
+   "oil (not listed)"
+  ],
+  "spices": [
+   "sesame seeds 1 tbsp",
+   "ginger-garlic paste 1 tsp",
+   "green chilli 1",
+   "turmeric 1 tsp",
+   "red chilli powder 1 tsp",
+   "curry leaves 1 sprig",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "sesame"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://archanaskitchen.com/andhra-style-sarva-pindi-gine-pindi-recipe-rice-flour-and-chana-dal-flatbread-recipe",
+  "notes": "Source does not list oil"
+ },
+ {
+  "localName": "Keerai Kootu",
+  "englishName": "Spinach with moong dal",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "spinach 120 g",
+   "moong dal 0.33 cup",
+   "onion 1 small",
+   "tomato 1 small",
+   "fresh coconut 0.25 cup",
+   "ghee or oil 2 tbsp",
+   "garlic 3-4 cloves"
+  ],
+  "spices": [
+   "mustard seeds 0.25 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch (optional)",
+   "turmeric 0.125 tsp",
+   "red chilli powder 0.25-0.5 tsp",
+   "coriander powder 0.75 tsp",
+   "cumin powder 0.33 tsp",
+   "green chilli 1",
+   "dry red chilli 1",
+   "curry leaves 1 sprig",
+   "salt (not listed)"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/keerai-kootu/",
+  "notes": ""
+ },
+ {
+  "localName": "Bajre ki Khichdi",
+  "englishName": "Pearl millet and moong dal khichdi",
+  "state": "Rajasthan",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "bajra 0.5 cup",
+   "moong dal 0.5 cup",
+   "ghee or oil 2 tbsp"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 1 pinch",
+   "ginger 1 tsp",
+   "green chilli 1",
+   "turmeric 0.25 tsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/bajra-khichdi-recipe/",
+  "notes": "Also everyday winter food in Haryana"
+ },
+ {
+  "localName": "Rajma",
+  "englishName": "Kidney bean curry",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "5",
+  "mainIngredients": [
+   "rajma 200 g",
+   "onion 150 g",
+   "tomatoes 250 g",
+   "butter 3 tbsp (or butter 2 tbsp + oil 1 tbsp)",
+   "garlic 3-4 cloves",
+   "ginger 1 inch",
+   "cream 2-3 tbsp (optional)"
+  ],
+  "spices": [
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch (optional)",
+   "green chillies 1-2",
+   "coriander powder 1 tsp",
+   "red chilli powder 0.5 tsp",
+   "turmeric 0.25 tsp",
+   "garam masala 0.5 tsp",
+   "kasuri methi 1 tsp (optional)",
+   "coriander leaves (optional)",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "rajma"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/rajma-masala-recipe-restaurant-style/",
+  "notes": "Source calls this restaurant style; at home the cream can be left out (source marks it optional)"
+ },
+ {
+  "localName": "Kala Chana",
+  "englishName": "Black chana curry",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "black chana 172 g",
+   "onion 63 g",
+   "tomatoes 185 g",
+   "oil or ghee 2 tbsp",
+   "garlic 4-5 cloves",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 1 pinch (optional)",
+   "green chillies 1-2",
+   "Kashmiri chilli powder 1 tsp",
+   "turmeric 0.25 tsp",
+   "coriander powder 1 tsp",
+   "garam masala 0.5 tsp",
+   "coriander leaves (optional)",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chana"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/kala-chana-curry-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Aloo Gobi",
+  "englishName": "Potato and cauliflower curry",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "cauliflower 2.5-3 cups",
+   "potatoes 2 medium",
+   "tomatoes 2-2.5 cups",
+   "onions 0.5 cup",
+   "cashews 15",
+   "oil 2 tbsp",
+   "butter 1 tbsp",
+   "cream 2 tbsp"
+  ],
+  "spices": [
+   "ginger-garlic paste 1-1.25 tsp",
+   "turmeric 0.25 tsp",
+   "Kashmiri chilli powder 0.5 tsp",
+   "coriander powder 1 tsp",
+   "kasuri methi 0.5 tsp",
+   "garam masala 0.25-0.5 tsp",
+   "cinnamon 1 inch",
+   "bay leaf 1",
+   "green cardamoms 2-3",
+   "cloves 2-3",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "tree nuts",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/aloo-gobi-recipe-punjabialoo-gobi/",
+  "notes": "This version is rich (cashew, cream, butter). A plain dry one is needed for budget plans"
+ },
+ {
+  "localName": "Methi Paratha",
+  "englishName": "Fenugreek leaf paratha",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "9 parathas",
+  "mainIngredients": [
+   "atta 240 g",
+   "methi leaves 1 cup packed",
+   "garlic 7-8 cloves",
+   "oil or ghee 2 tsp + more for roasting (no amount)"
+  ],
+  "spices": [
+   "green chillies 1-2",
+   "salt 0.5 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/methi-paratha/",
+  "notes": ""
+ },
+ {
+  "localName": "Lauki Chana Dal",
+  "englishName": "Bottle gourd with chana dal",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "bottle gourd 1.5-2 cups",
+   "chana dal 0.25 cup",
+   "onion 1 medium",
+   "tomatoes 2 medium",
+   "oil or ghee 1.5-2 tbsp",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "cumin seeds 0.5-0.75 tsp",
+   "hing 1 pinch (optional)",
+   "green chilli 1",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.25 tsp",
+   "garam masala 0.5 tsp",
+   "coriander leaves 1-1.5 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/lauki-chana-dal-curry-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Baingan Bharta",
+  "englishName": "Mashed roasted brinjal",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "large brinjal 1",
+   "onion 1 medium",
+   "tomatoes 2 medium",
+   "garlic 5-6 cloves",
+   "oil 2 tbsp"
+  ],
+  "spices": [
+   "green chillies 0.5 tsp",
+   "red chilli powder 0.25 tsp",
+   "coriander leaves 1 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/baingan-bharta-recipe-punjabi-baingan-bharta-recipe/",
+  "notes": "Oil can be mustard, peanut or sunflower"
+ },
+ {
+  "localName": "Paneer Bhurji",
+  "englishName": "Scrambled paneer",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "breakfast",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "paneer 200-250 g",
+   "onion 1 medium",
+   "tomatoes 2 medium-large",
+   "oil, ghee or butter 3 tbsp",
+   "garlic 3-4 cloves",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "cumin seeds 0.5 tsp",
+   "green chillies 1-2",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.5 tsp",
+   "coriander powder 0.5 tsp",
+   "garam masala 0.25-0.5 tsp",
+   "coriander leaves 3 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "paneer"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/paneer-bhurji-scrambled-cottage-cheese-with-spices/",
+  "notes": ""
+ },
+ {
+  "localName": "Besan ki Masala Roti",
+  "englishName": "Spiced besan roti",
+  "state": "Haryana",
+  "region": "North",
+  "meals": [
+   "breakfast",
+   "lunch"
+  ],
+  "diet": "veg",
+  "sourceServings": "6 rotis",
+  "mainIngredients": [
+   "besan 1 cup",
+   "atta 0.5 cup",
+   "ghee 4 tbsp"
+  ],
+  "spices": [
+   "cumin powder 1.5 tsp",
+   "coriander powder 1 tsp",
+   "amchur 1.5 tsp (page text also says 0.5 tsp)",
+   "red chilli powder 0.75 tsp",
+   "turmeric 0.25 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "besan"
+  ],
+  "allergyWords": [
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "My Cooking Journey",
+  "sourceUrl": "https://mycookingjourney.com/besan-ki-masala-roti-with-gajar-methi/",
+  "notes": ""
+ },
+ {
+  "localName": "Gajar Methi Sabzi",
+  "englishName": "Carrot and fenugreek leaves",
+  "state": "Haryana",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "carrots 4 cups",
+   "methi leaves 1 bunch",
+   "onion 1 large",
+   "tomatoes 2",
+   "oil 2 tbsp",
+   "ginger 1 tsp"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "green chillies 2",
+   "turmeric 0.5 tsp",
+   "red chilli powder 1 tsp",
+   "amchur 1 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [],
+  "sourceName": "My Cooking Journey",
+  "sourceUrl": "https://mycookingjourney.com/besan-ki-masala-roti-with-gajar-methi/",
+  "notes": ""
+ },
+ {
+  "localName": "Tehri",
+  "englishName": "Spiced vegetable rice",
+  "state": "Uttar Pradesh",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "basmati rice 2 cups",
+   "green peas 1 cup",
+   "potatoes 1 cup",
+   "cauliflower 2 cups",
+   "onions 1 cup",
+   "tomatoes 0.5 cup",
+   "oil 1 tbsp",
+   "ghee 1 tbsp"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 0.25 tsp",
+   "cloves 3-4",
+   "peppercorns 4-6",
+   "black cardamoms 2",
+   "coriander powder 3 tsp",
+   "Kashmiri chilli powder 1 tsp",
+   "turmeric 1 tsp",
+   "garam masala 0.5 tsp",
+   "salt 2 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/aloo-matar-gobhi-ki-tahri-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Matar ka Nimona",
+  "englishName": "Green pea curry",
+  "state": "Uttar Pradesh",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "green peas 150 g",
+   "potato 100 g",
+   "onion 75 g",
+   "tomato 1 medium",
+   "mustard oil 2 tbsp",
+   "garlic 1 tsp",
+   "ginger 0.5 inch"
+  ],
+  "spices": [
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch",
+   "bay leaf 1",
+   "cloves 3",
+   "green chillies 2",
+   "turmeric 0.25 tsp",
+   "Kashmiri chilli powder 0.5 tsp",
+   "coriander powder 0.5 tsp",
+   "garam masala 0.25-0.5 tsp",
+   "coriander leaves 5 tbsp",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/matar-ka-nimona-recipe/",
+  "notes": "The page prints the tomato as 5 grams, which looks like a typing mistake"
+ },
+ {
+  "localName": "Satpaita Dal",
+  "englishName": "Chana and urad dal with spinach",
+  "state": "Uttar Pradesh",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "spinach 500 g",
+   "chana dal 0.5 cup",
+   "urad dal 0.25 cup",
+   "onion 1",
+   "tomatoes 2",
+   "ghee 1 tbsp",
+   "oil as needed (no amount)",
+   "garlic 4 cloves"
+  ],
+  "spices": [
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch",
+   "ginger-garlic paste 0.5 tbsp",
+   "green chillies 5",
+   "turmeric 0.5 tsp",
+   "cumin powder 1 tsp",
+   "coriander powder 1 tsp",
+   "peppercorns 0.5 tsp",
+   "red chilli powder 0.5 tsp",
+   "garam masala 0.5 tsp",
+   "bay leaves 2",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/uttar-pradesh-style-satpaita-dal-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Banarasi Gobhi",
+  "englishName": "Cauliflower with kalonji",
+  "state": "Uttar Pradesh",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "cauliflower 500 g",
+   "onion 1",
+   "mustard oil 3 tsp",
+   "garlic 5 cloves",
+   "ginger 1 tbsp"
+  ],
+  "spices": [
+   "kalonji 1.5 tsp",
+   "cumin seeds 3 tsp",
+   "fenugreek seeds 0.5 tsp",
+   "fennel seeds 0.5 tsp",
+   "dry red chillies 2",
+   "turmeric 0.5 tsp",
+   "black pepper 0.25 tsp",
+   "coriander leaves 3 sprigs",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/banarasi-gobhi-ki-sabzi-recipe-cauliflower-cooked-with-nigella",
+  "notes": ""
+ },
+ {
+  "localName": "Aloo ke Gutke",
+  "englishName": "Spiced pahadi potatoes",
+  "state": "Uttarakhand",
+  "region": "North",
+  "meals": [
+   "breakfast",
+   "lunch"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "potatoes 4",
+   "mustard oil 1 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "fennel seeds 1 tsp",
+   "hing 0.25 tsp",
+   "dry red chillies 2",
+   "red chilli powder 0.25 tsp",
+   "turmeric 1 tsp",
+   "coriander powder 1 tsp",
+   "coriander leaves 3 sprigs",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/uttarakhand-aloo-ke-gutke-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Kafuli",
+  "englishName": "Thick spinach curry",
+  "state": "Uttarakhand",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "spinach 2 bunches",
+   "methi leaves 0.5 bunch (optional)",
+   "mustard oil 2 tbsp",
+   "rice paste 1 tbsp",
+   "curd 2 tbsp (optional)",
+   "garlic 4-5 cloves",
+   "ginger 3 cm"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 1 pinch",
+   "green chillies 4-5",
+   "coriander powder 0.5 tsp",
+   "turmeric 0.25 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "eUttaranchal",
+  "sourceUrl": "https://www.euttaranchal.com/culture/kafuli.php",
+  "notes": "Servings not given"
+ },
+ {
+  "localName": "Gahat ki Dal",
+  "englishName": "Horse gram dal",
+  "state": "Uttarakhand",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "gahat (horse gram) 300 g",
+   "rice paste 50 g",
+   "oil 50 ml",
+   "ginger 20 g",
+   "garlic 4-5 cloves"
+  ],
+  "spices": [
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch",
+   "turmeric 1 tsp",
+   "coriander powder 1 tsp",
+   "red chilli powder 1 tsp",
+   "gandherin (local herb) 1 small piece",
+   "salt (not listed)"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing"
+  ],
+  "sourceName": "eUttaranchal",
+  "sourceUrl": "https://www.euttaranchal.com/culture/gahat-kulath-ki-dal.php",
+  "notes": "Servings not given"
+ },
+ {
+  "localName": "Chainsoo",
+  "englishName": "Roasted whole urad dal",
+  "state": "Uttarakhand",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "whole black urad 1 cup",
+   "mustard oil 0.5 cup",
+   "garlic 4-5 cloves"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 1 pinch",
+   "black peppercorns 4",
+   "dry red chillies 4-5",
+   "coriander powder 0.5 tsp",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.5 tsp",
+   "garam masala 0.5 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "eUttaranchal",
+  "sourceUrl": "https://www.euttaranchal.com/culture/chainsoo.php",
+  "notes": "Half a cup of oil is very high. Servings not given"
+ },
+ {
+  "localName": "Mandua ki Roti",
+  "englishName": "Ragi and wheat roti",
+  "state": "Uttarakhand",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "ragi (mandua) flour 600 g",
+   "wheat flour 200 g"
+  ],
+  "spices": [],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [
+   "gluten"
+  ],
+  "sourceName": "eUttaranchal",
+  "sourceUrl": "https://www.euttaranchal.com/culture/mandua-ki-roti.php",
+  "notes": "A big family batch. Servings not given"
+ },
+ {
+  "localName": "Chana Madra",
+  "englishName": "Chickpeas in curd gravy",
+  "state": "Himachal Pradesh",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "kabuli chana 2 cups",
+   "hung curd 2 cups",
+   "mustard oil 2-3 tbsp",
+   "ghee 1 tbsp",
+   "onion 1 (optional)",
+   "rice flour 1.5 tbsp"
+  ],
+  "spices": [
+   "cumin seeds 1.5 tsp",
+   "hing 0.25 tsp",
+   "cloves 2-3",
+   "cinnamon 1 inch",
+   "peppercorns 3-4",
+   "green chillies 2-3",
+   "coriander powder 1 tbsp",
+   "turmeric 0.5 tbsp",
+   "garam masala 0.75 tsp",
+   "red chilli powder",
+   "salt to taste"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "chana",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/himachali-chana-madra-recipe-chickpeas-in-yogurt-based-gravy",
+  "notes": "Feast (dham) dish that is also cooked at home"
+ },
+ {
+  "localName": "Teliya Mah",
+  "englishName": "Horse gram in curd gravy",
+  "state": "Himachal Pradesh",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "horse gram dal 0.5 cup",
+   "curd 1 cup",
+   "cream 1 tbsp",
+   "ghee (no amount)",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 1 pinch",
+   "bay leaf 1",
+   "cardamom 1",
+   "cinnamon 1 inch",
+   "black pepper 1 tsp",
+   "coriander powder 1 tsp",
+   "red chilli powder 1 tsp",
+   "turmeric 0.5 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/himachal-pahari-style-teliah-mah-recipe-brown-horse-gram-curry",
+  "notes": ""
+ },
+ {
+  "localName": "Aloo Palda",
+  "englishName": "Potato in curd gravy",
+  "state": "Himachal Pradesh",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "potatoes 2",
+   "curd 1 cup",
+   "onion 1",
+   "rice 2 tsp",
+   "mustard oil (no amount)"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 1 pinch",
+   "cloves 3",
+   "cinnamon 1 inch",
+   "cardamom powder 2 (unit not given)",
+   "turmeric 0.5 tsp",
+   "coriander powder 1 tsp",
+   "red chilli powder 1 tsp",
+   "garam masala 1 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/himachali-style-pahari-aloo-palda-recipe-potatoes-in-yogurt-gravy",
+  "notes": ""
+ },
+ {
+  "localName": "Panchkuti Khichdi",
+  "englishName": "Bajra and five-dal khichdi",
+  "state": "Himachal Pradesh",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "bajra 1 cup",
+   "chana dal 0.25 cup",
+   "toor dal 0.25 cup",
+   "split green moong dal 0.25 cup",
+   "yellow moong dal 0.25 cup",
+   "whole masoor 0.25 cup",
+   "ghee (in the method, no amount)"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "mustard seeds 1 tsp",
+   "peppercorns 1 tsp",
+   "dry red chillies 2",
+   "cinnamon 1 inch",
+   "cloves 3",
+   "turmeric and salt (in the method, no amount)"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/himachal-style-panchkuti-khichdi-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Sarson ka Saag",
+  "englishName": "Mustard greens",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "8",
+  "mainIngredients": [
+   "mustard greens 1 bunch",
+   "bathua 0.5 bunch",
+   "spinach 0.5 bunch",
+   "radish leaves 1 cup",
+   "radish 3-4 inch",
+   "methi leaves 1 cup",
+   "onions 2 medium",
+   "tomatoes 3 medium",
+   "garlic 7-8 cloves",
+   "ginger 2 inch",
+   "maize flour 2 tbsp",
+   "for tempering 3 servings: onion 1 small-medium, oil or ghee 1-2 tbsp"
+  ],
+  "spices": [
+   "hing 2-3 pinches",
+   "green chillies 2",
+   "red chilli powder 0.5 tsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/sarson-ka-saag/",
+  "notes": "Winter dish"
+ },
+ {
+  "localName": "Panchmel Dal",
+  "englishName": "Five-dal mix",
+  "state": "Rajasthan",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "toor dal 0.25 cup",
+   "whole masoor 0.25 cup",
+   "chana dal 0.25 cup",
+   "whole black urad 0.25 cup",
+   "whole green moong 0.25 cup",
+   "onion 1",
+   "tomato 1",
+   "ghee 3 tbsp",
+   "garlic 4 cloves",
+   "ginger 1 inch",
+   "lemon 1"
+  ],
+  "spices": [
+   "cumin seeds 2 tsp",
+   "hing 0.25 tsp",
+   "green chillies 2",
+   "dry red chillies 2",
+   "bay leaf 1",
+   "cinnamon 1 inch",
+   "turmeric 0.5 tsp",
+   "red chilli powder 0.5 tsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/panchkuti-panchmel-dal-rajasthani-five-dal-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Gatte ki Kadhi",
+  "englishName": "Besan dumplings in curd curry",
+  "state": "Rajasthan",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "besan 1 cup + 2 tbsp",
+   "curd 2 cups + 2 tbsp",
+   "oil 1 tbsp",
+   "ghee 1 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 0.25 tsp",
+   "ajwain 0.5 tsp",
+   "turmeric 1 tsp",
+   "red chilli powder 0.5 tsp",
+   "bay leaf 1",
+   "cinnamon 1 inch",
+   "curry leaves 1 sprig",
+   "coriander leaves 4 sprigs",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/no-onion-no-garlic-rajasthani-gatte-ki-kadhi-recipe",
+  "notes": "No vegetable to buy, so useful on a low budget"
+ },
+ {
+  "localName": "Rajasthani Kadhi",
+  "englishName": "Curd curry with garlic",
+  "state": "Rajasthan",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "curd 1 cup",
+   "besan 2 tbsp",
+   "ghee 1 tbsp",
+   "garlic 5 cloves"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "fenugreek seeds 1 tsp",
+   "hing 0.25 tsp",
+   "dry red chillies 2",
+   "green chillies 2",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.5 tsp",
+   "curry leaves 2 sprigs",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/rajasthani-kadhi-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Monj Haakh",
+  "englishName": "Knol khol with its leaves",
+  "state": "Jammu and Kashmir",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "knol khol 500 g",
+   "knol khol leaves 2 stalks",
+   "mustard oil 2-3 tbsp"
+  ],
+  "spices": [
+   "hing 2 pinches",
+   "dry red chillies 2",
+   "Kashmiri masala powder 1 tsp",
+   "baking soda 1 pinch",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/kashmiri-munj-haakh-recipe-knol-khol-flavored-with-asafoetida",
+  "notes": ""
+ },
+ {
+  "localName": "Rajma Gogji",
+  "englishName": "Kidney beans with turnip",
+  "state": "Jammu and Kashmir",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "Kashmiri rajma 2 cups",
+   "turnips 3",
+   "onion 1 (+ 2 to garnish)",
+   "tomato 1",
+   "mustard oil 2 tbsp",
+   "garlic 3 cloves",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "dry ginger powder 1 tsp",
+   "Kashmiri chilli powder 1 tsp",
+   "turmeric 0.25 tsp",
+   "fennel powder 1 tsp",
+   "Kashmiri masala 0.25 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "rajma"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/kashmiri-rajma-gogji-recipe",
+  "notes": "2 cups rajma is a lot for 4 people. Check the portion"
+ },
+ {
+  "localName": "Haak t Thool",
+  "englishName": "Greens with eggs",
+  "state": "Jammu and Kashmir",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "greens (collard, spinach or knol khol) \"4\", no unit",
+   "eggs 2",
+   "mustard oil 3-4 tbsp",
+   "oil for frying the eggs (no amount)"
+  ],
+  "spices": [
+   "hing 1 tsp",
+   "dry red chillies 2",
+   "green chilli 1 (optional)",
+   "salt (not listed)"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "egg"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/kashmiri-haak-t-thool-recipe-greens-cooked-with-eggs",
+  "notes": "Source does not give the unit for the greens"
+ },
+ {
+  "localName": "Dahi Baingan",
+  "englishName": "Brinjal in curd",
+  "state": "Jammu and Kashmir",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "brinjal 500 g",
+   "curd 2 cups",
+   "mustard oil 3 tbsp"
+  ],
+  "spices": [
+   "dry ginger powder 2 tsp",
+   "Kashmiri chilli powder 2 tsp",
+   "turmeric 0.5 tsp",
+   "fennel seeds 1 tsp",
+   "cardamom 4",
+   "hing 0.25 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/kashmiri-dahi-baingan-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Sattu Paratha",
+  "englishName": "Roasted chana flour paratha",
+  "state": "Bihar",
+  "region": "East",
+  "meals": [
+   "breakfast",
+   "lunch"
+  ],
+  "diet": "veg",
+  "sourceServings": "8 parathas",
+  "mainIngredients": [
+   "atta 240 g",
+   "sattu 130 g",
+   "onion 0.5 cup",
+   "garlic 2-3 cloves",
+   "ginger 1 tsp",
+   "mustard oil 2 tbsp",
+   "oil 1 tsp",
+   "ghee or oil for roasting (no amount)",
+   "lemon juice or amchur 1 tbsp"
+  ],
+  "spices": [
+   "green chillies 2",
+   "ajwain 0.5 tsp",
+   "kalonji 0.5 tsp",
+   "mango pickle masala 2 tbsp",
+   "coriander leaves 3 tbsp",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chana"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/sattu-paratha/",
+  "notes": "Mango pickle masala usually has mustard"
+ },
+ {
+  "localName": "Dhuska",
+  "englishName": "Fried rice and dal bread",
+  "state": "Jharkhand",
+  "region": "East",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "rice 200 g",
+   "chana dal 100 g",
+   "urad dal 50 g",
+   "oil for deep frying (no amount)",
+   "ginger 0.75 inch"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 0.5 pinch",
+   "green chillies 4",
+   "turmeric 0.25 tsp",
+   "coriander leaves 2 tbsp",
+   "Eno 0.25 tsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing"
+  ],
+  "sourceName": "Nisha Madhulika",
+  "sourceUrl": "https://nishamadhulika.com/en/1868-dhuska_recipe_traditional_recipe_of_dhuska.html",
+  "notes": "Deep fried, so weekend only"
+ },
+ {
+  "localName": "Indori Poha",
+  "englishName": "Poha with fennel and sev",
+  "state": "Madhya Pradesh",
+  "region": "Central",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "thick poha 2 cups",
+   "onions 0.25-0.33 cup",
+   "sev 0.25 cup",
+   "masala boondi 0.25 cup",
+   "oil 2 tbsp",
+   "sugar 2-3 tsp",
+   "pomegranate 0.25 cup (optional)"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "fennel seeds 1 tsp",
+   "green chilli 1",
+   "turmeric 0.25 tsp",
+   "jeeravan masala",
+   "coriander leaves 0.25 cup",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "besan"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/indori-poha-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Bhutte ka Kees",
+  "englishName": "Grated corn cooked in milk",
+  "state": "Madhya Pradesh",
+  "region": "Central",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "corn cobs 3 medium-large",
+   "milk 0.5 cup (or water)",
+   "oil 1 tbsp",
+   "fresh coconut to garnish"
+  ],
+  "spices": [
+   "mustard seeds 0.25 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch",
+   "ginger 1 tsp",
+   "green chilli 1",
+   "turmeric 0.25 tsp",
+   "Kashmiri chilli powder 0.25 tsp (optional)",
+   "coriander powder 0.25 tsp (optional)",
+   "coriander leaves",
+   "lemon juice",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/bhutte-ka-kees-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Chila",
+  "englishName": "Rice flour crepe",
+  "state": "Chhattisgarh",
+  "region": "Central",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "rice flour 1 cup",
+   "oil for cooking (no amount)"
+  ],
+  "spices": [
+   "salt 1 pinch"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [],
+  "sourceName": "My Spicy Kitchen",
+  "sourceUrl": "https://www.myspicykitchen.net/chila-from-chhattisgarh/comment-page-1/",
+  "notes": "Low protein alone. Pair with dal, curd or egg"
+ },
+ {
+  "localName": "Fara",
+  "englishName": "Steamed rice flour rolls",
+  "state": "Chhattisgarh",
+  "region": "Central",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "rice flour 1 cup",
+   "oil 2 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "curry leaves 1 handful",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Spicing Your Life",
+  "sourceUrl": "https://www.spicingyourlife.com/fara-how-to-make-chawal-ke-fare/",
+  "notes": ""
+ },
+ {
+  "localName": "Chamthong (Kangshoi)",
+  "englishName": "Boiled vegetable stew",
+  "state": "Manipur",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "bottle gourd 2 cups",
+   "potatoes 1 cup",
+   "French beans 1 cup",
+   "fresh kidney beans 1 handful",
+   "green peas 0.5 cup",
+   "amaranth greens 2 cups",
+   "spring onions 3-4",
+   "jackfruit seeds 5-6",
+   "garlic 3-4 cloves",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "fresh turmeric 0.5 inch",
+   "bhut jolokia (optional)",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "rajma"
+  ],
+  "allergyWords": [],
+  "sourceName": "cuisineindiasociety.in",
+  "sourceUrl": "https://www.cuisineindiasociety.in/recipes/chamthong-kangshoi/",
+  "notes": "No oil at all"
+ },
+ {
+  "localName": "Nga Thongba",
+  "englishName": "Fish curry with peas and potato",
+  "state": "Manipur",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4-5",
+  "mainIngredients": [
+   "rohu fish 1 kg",
+   "onions 2",
+   "tomatoes 2",
+   "potatoes 2",
+   "green peas 1 cup",
+   "garlic chives 100 g",
+   "mustard oil for frying (no amount)"
+  ],
+  "spices": [
+   "hing 1 pinch",
+   "bay leaves 2",
+   "fenugreek seeds 1 pinch",
+   "garam masala 1 tsp (optional)",
+   "ginger 0.5 tsp",
+   "garlic 0.5 tsp",
+   "turmeric 0.5 tsp",
+   "peppercorns and cumin 1 tsp",
+   "coriander leaves 25 g (optional)",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "fish"
+  ],
+  "sourceName": "eshe.in",
+  "sourceUrl": "https://eshe.in/2017/08/27/seven-traditional-recipes-from-the-seven-northeastern-states-of-india/",
+  "notes": ""
+ },
+ {
+  "localName": "Bai",
+  "englishName": "Vegetable stew with a little rice",
+  "state": "Mizoram",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2-3",
+  "mainIngredients": [
+   "cauliflower 1 (stalks, leaves, few florets)",
+   "potato 1 large",
+   "French beans 50 g",
+   "rice 1 fistful",
+   "fermented soya bean paste 1 tsp (or baking soda)"
+  ],
+  "spices": [
+   "green chilli 1 large",
+   "salt to taste"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "soya"
+  ],
+  "allergyWords": [
+   "soy"
+  ],
+  "sourceName": "eshe.in",
+  "sourceUrl": "https://eshe.in/2017/08/27/seven-traditional-recipes-from-the-seven-northeastern-states-of-india/",
+  "notes": "Second source: cuisineindiasociety.in/?p=576 (spinach 1 cup, beans or pumpkin 1 cup, onion 1)"
+ },
+ {
+  "localName": "Masor Tenga",
+  "englishName": "Sour fish curry",
+  "state": "Assam",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "2-3",
+  "mainIngredients": [
+   "rohu fish 500 g",
+   "tomatoes 6",
+   "potato 1 medium",
+   "mustard oil 3 tbsp",
+   "sugar 1 tbsp",
+   "lemon 1"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp + 1 tbsp ground",
+   "turmeric 1 tsp",
+   "green chillies 2",
+   "coriander leaves 2 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "mustard",
+   "fish"
+  ],
+  "sourceName": "eshe.in",
+  "sourceUrl": "https://eshe.in/2017/08/27/seven-traditional-recipes-from-the-seven-northeastern-states-of-india/",
+  "notes": ""
+ },
+ {
+  "localName": "Gudok",
+  "englishName": "Mixed vegetables with dried fish",
+  "state": "Tripura",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "2-3",
+  "mainIngredients": [
+   "potatoes 2 medium",
+   "French beans 100 g",
+   "sheet beans 100 g",
+   "bamboo shoot 100 g",
+   "black-eyed beans 0.25 cup (optional)",
+   "mushrooms 6-8 (optional)",
+   "berma (dried fish) 2 small pieces"
+  ],
+  "spices": [
+   "turmeric 1 pinch",
+   "salt to taste"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "fish",
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "fish"
+  ],
+  "sourceName": "eshe.in",
+  "sourceUrl": "https://eshe.in/2017/08/27/seven-traditional-recipes-from-the-seven-northeastern-states-of-india/",
+  "notes": "Berma is hard to find outside the North-East"
+ },
+ {
+  "localName": "Chakhwi",
+  "englishName": "Bamboo shoot and dal curry",
+  "state": "Tripura",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "bamboo shoots 500 g",
+   "mixed dals 200 g",
+   "jackfruit seeds 100 g",
+   "raw papaya 100 g",
+   "drumstick leaves 1 bunch",
+   "ghee 4 tbsp",
+   "rice flour 30-40 g",
+   "ginger 50 g"
+  ],
+  "spices": [
+   "green chillies 10",
+   "red chillies 1-2",
+   "turmeric 1 tsp",
+   "lemon leaves 12",
+   "baking soda 2 tsp",
+   "black pepper",
+   "salt"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "bengalikadai.blogspot.com",
+  "sourceUrl": "https://bengalikadai.blogspot.com/2016/02/chakhwi-bamboo-shoot-curry.html",
+  "notes": "The page says rice flour \"2 tsp (30-40 gm)\", which does not match"
+ },
+ {
+  "localName": "Jadoh",
+  "englishName": "Rice cooked with pork",
+  "state": "Meghalaya",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "short grain rice 2 cups",
+   "pork 300 g",
+   "onion 1 big",
+   "oil 2 tbsp",
+   "ginger 1 tbsp"
+  ],
+  "spices": [
+   "turmeric 0.5 tsp",
+   "pepper 1 tsp",
+   "cinnamon leaves 2",
+   "coriander leaves",
+   "salt"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "pork"
+  ],
+  "allergyWords": [],
+  "sourceName": "Onmanorama",
+  "sourceUrl": "https://www.onmanorama.com/food/recipe/2018/09/16/jadoh-for-true-taste-meghalaya-cuisine.html",
+  "notes": "Pork: hide for people who do not eat it"
+ },
+ {
+  "localName": "Brengna",
+  "englishName": "Chicken steamed in bamboo",
+  "state": "Meghalaya",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4-5",
+  "mainIngredients": [
+   "chicken 1 kg",
+   "onions 2 large",
+   "ginger 2 inch",
+   "mustard oil 1 tbsp",
+   "wheat dough to seal the bamboo tube"
+  ],
+  "spices": [
+   "green chillies 5-6",
+   "salt to taste"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [
+   "mustard",
+   "gluten"
+  ],
+  "sourceName": "eshe.in",
+  "sourceUrl": "https://eshe.in/2017/08/27/seven-traditional-recipes-from-the-seven-northeastern-states-of-india/",
+  "notes": "Needs a bamboo tube, so not practical at home in a city"
+ },
+ {
+  "localName": "Bamboo Shoot Chicken",
+  "englishName": "Steamed chicken with mushroom",
+  "state": "Arunachal Pradesh",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "chicken 1 kg",
+   "mushrooms 200 g",
+   "green beans 250 g (optional)",
+   "bok choy 2 bunches (optional)",
+   "bamboo shoot 3 tbsp",
+   "garlic 5 cloves"
+  ],
+  "spices": [
+   "dried red chillies 5-6",
+   "Szechuan pepper 0.5 tsp",
+   "red chilli powder 1 tsp",
+   "ajinomoto 0.5 tsp (optional)",
+   "salt to taste"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [],
+  "sourceName": "eshe.in",
+  "sourceUrl": "https://eshe.in/2017/08/27/seven-traditional-recipes-from-the-seven-northeastern-states-of-india/",
+  "notes": "No oil listed"
+ },
+ {
+  "localName": "Dalma",
+  "englishName": "Toor dal with vegetables",
+  "state": "Odisha",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "toor dal 1 cup",
+   "potatoes 2",
+   "carrot 1",
+   "pumpkin 0.5 cup",
+   "brinjal 0.5 cup",
+   "raw papaya 0.5 cup",
+   "onion 1",
+   "tomato 1",
+   "ghee 1 tbsp",
+   "fresh coconut 2 tbsp",
+   "garlic 4 cloves",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "panch phoron 1 tsp",
+   "bay leaf 1",
+   "green chillies 2",
+   "dry red chilli 1",
+   "turmeric 0.5 tsp",
+   "cumin powder 1 tsp",
+   "red chilli powder 1 tsp",
+   "garam masala 0.5 tsp",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/oriya-special-dalma-recipe-lentils-cooked-with-vegetables-raw-papaya",
+  "notes": "1 cup dal for 2 people is a lot. Check the portion"
+ },
+ {
+  "localName": "Ghanta Tarkari",
+  "englishName": "Many-vegetable curry",
+  "state": "Odisha",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "pumpkin 1 cup",
+   "potatoes 2",
+   "long beans or French beans 10-12",
+   "raw banana 1",
+   "radish 1",
+   "sweet potato 1",
+   "colocasia 2",
+   "yam 0.5 cup",
+   "brinjal 1",
+   "ash gourd 0.5 cup",
+   "tomato 0.5 cup",
+   "cucumber 0.5 cup",
+   "pointed gourd 3",
+   "spine gourd 3",
+   "ridge gourd 1",
+   "lima beans 5-6",
+   "black chana 0.5 cup",
+   "moong sprouts 0.5 cup",
+   "coconut 0.25 cup",
+   "ghee 1 tbsp",
+   "jaggery 1 tbsp",
+   "ginger 0.25 cup"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "cumin powder 0.5 tbsp",
+   "dry red chillies 2-3",
+   "bay leaf 1",
+   "turmeric 1 tsp",
+   "red chilli powder 0.5 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "chana",
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/oriya-style-ghanta-tarkari-mixed-vegetables-curry",
+  "notes": "Festival dish with 16 vegetables. Not good for a budget plan"
+ },
+ {
+  "localName": "Machha Mahura",
+  "englishName": "Fish curry with vegetables",
+  "state": "Odisha",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "rohu fish 500 g",
+   "pumpkin 0.25 cup",
+   "colocasia 2",
+   "yam 0.25 cup",
+   "plantain stem 2",
+   "black chana 2 tbsp",
+   "badi 5",
+   "onion 1",
+   "oil 2 tbsp"
+  ],
+  "spices": [
+   "panch phoron 1 tsp",
+   "ginger-garlic paste 1 tbsp",
+   "coriander seeds 1 tbsp",
+   "fennel seeds 1 tsp",
+   "cumin seeds 1 tsp",
+   "cloves 4",
+   "peppercorns 1 tbsp",
+   "cinnamon 1 inch",
+   "turmeric 1 tsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "fish",
+   "chana"
+  ],
+  "allergyWords": [
+   "mustard",
+   "fish"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/macha-mahura-recipe-odia-style-fish-curry-with-vegetables",
+  "notes": ""
+ },
+ {
+  "localName": "Methi Thepla",
+  "englishName": "Fenugreek multigrain roti",
+  "state": "Gujarat",
+  "region": "West",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "11 thepla",
+  "mainIngredients": [
+   "atta 120 g",
+   "besan 40 g",
+   "bajra flour 40 g",
+   "jowar flour 40 g",
+   "methi leaves 1 cup packed",
+   "curd 4-5 tbsp (or water)",
+   "oil 1 tbsp + more for roasting (no amount)"
+  ],
+  "spices": [
+   "ginger 1 inch",
+   "green chillies 0.5-1 tsp",
+   "red chilli powder 0.5 tsp",
+   "turmeric 0.5 tsp",
+   "cumin powder 0.5 tsp",
+   "coriander powder 0.5 tsp",
+   "salt 0.75 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/methi-thepla-gujarati-methi-thepla/",
+  "notes": ""
+ },
+ {
+  "localName": "Gujarati Dal",
+  "englishName": "Sweet and sour toor dal",
+  "state": "Gujarat",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "5",
+  "mainIngredients": [
+   "toor dal 0.75 cup",
+   "tomato 1 small (optional)",
+   "jaggery 1.5-2 tbsp",
+   "oil or ghee 2 tbsp",
+   "kokum 3-4"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "fenugreek seeds 0.25 tsp",
+   "hing 1 pinch",
+   "dry red chillies 2-3",
+   "green chillies 1-2",
+   "ginger 0.5 inch",
+   "turmeric 0.5 tsp",
+   "coriander powder 0.5 tsp",
+   "cumin powder 0.5 tsp",
+   "red chilli powder 0.5 tsp",
+   "cloves 3-4",
+   "cinnamon 1 inch",
+   "curry leaves 8-10",
+   "coriander leaves 1-2 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/gujarati-dal-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Gujarati Kadhi",
+  "englishName": "Sweet curd curry",
+  "state": "Gujarat",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "curd 1 cup",
+   "besan 4 tbsp",
+   "sugar or jaggery 1 tbsp",
+   "oil or ghee 1 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "fenugreek seeds 0.25 tsp",
+   "hing 1 pinch",
+   "cinnamon 1 inch",
+   "cloves 2",
+   "dry red chillies 2",
+   "ginger-chilli paste 0.5 tbsp",
+   "curry leaves 8-10",
+   "coriander leaves",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/gujarati-kadhi-recipe-gujarati-kadhi/",
+  "notes": ""
+ },
+ {
+  "localName": "Sev Tameta nu Shaak",
+  "englishName": "Tomato curry with sev",
+  "state": "Gujarat",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "tomatoes 250-275 g",
+   "sev 0.75 cup",
+   "sugar 0.75 tsp",
+   "oil (not listed)"
+  ],
+  "spices": [
+   "mustard seeds 0.25 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch",
+   "ginger 1 tsp",
+   "green chilli 1",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.25 tsp",
+   "cumin powder 0.5 tsp",
+   "coriander powder 0.5 tsp",
+   "coriander leaves 2 tbsp",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "besan"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/sev-tameta-nu-shaak-recipe/",
+  "notes": "Source does not list an oil amount"
+ },
+ {
+  "localName": "Moong Dhokla",
+  "englishName": "Steamed whole moong cakes",
+  "state": "Gujarat",
+  "region": "West",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "whole green moong 1 cup",
+   "oil 2-3 tbsp",
+   "lemon juice 1 tbsp",
+   "coconut 0.25 cup (optional)"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch",
+   "sesame seeds 1 tsp",
+   "ginger 1.5 inch",
+   "green chillies 1-2",
+   "curry leaves 1 sprig",
+   "coriander leaves 0.25 cup",
+   "Eno 1 tsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "sesame"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/moong-dal-dhokla-recipe/",
+  "notes": "Good protein breakfast"
+ },
+ {
+  "localName": "Moongachi Usali",
+  "englishName": "Moong sprouts stir fry",
+  "state": "Goa",
+  "region": "West",
+  "meals": [
+   "breakfast",
+   "lunch"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "green moong sprouts 2 cups",
+   "fresh coconut 2 tbsp",
+   "jaggery 1 tsp",
+   "oil 1 tbsp"
+  ],
+  "spices": [
+   "mustard seeds 1 tsp",
+   "cumin seeds 1 tsp",
+   "hing 1 pinch",
+   "green chillies 2",
+   "turmeric 1 tsp",
+   "red chilli powder 1 tsp",
+   "salt (not listed)"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/moongachi-usali-goan-style-sprouted-green-gram-stir-fry",
+  "notes": ""
+ },
+ {
+  "localName": "Goan Egg Drop Curry",
+  "englishName": "Eggs cooked in coconut curry",
+  "state": "Goa",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "eggs 3",
+   "onions 1.5",
+   "fresh coconut 4 tbsp",
+   "oil 2 tbsp",
+   "garlic 5",
+   "tamarind 1 marble size"
+  ],
+  "spices": [
+   "coriander seeds 1 tbsp",
+   "dry red chillies 3",
+   "turmeric 0.5 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "egg"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/goan-egg-drop-curry-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Goan Pumpkin Sabzi",
+  "englishName": "Pumpkin with coconut",
+  "state": "Goa",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "pumpkin 2 cups",
+   "onion 1",
+   "fresh coconut 4 tbsp",
+   "oil (not listed)"
+  ],
+  "spices": [
+   "red chilli powder 1 tsp",
+   "garam masala 1 tsp",
+   "turmeric 1 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/goan-pumpkin-sabzi-recipe",
+  "notes": "Source does not list oil"
+ },
+ {
+  "localName": "Taushem Tondak",
+  "englishName": "Black chana and cucumber curry",
+  "state": "Goa",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "black chana 0.5 cup",
+   "cucumber 2 cups",
+   "fresh coconut 1 cup",
+   "tamarind 1 marble size",
+   "sugar 0.25 tsp"
+  ],
+  "spices": [
+   "dry red chillies 4",
+   "coriander seeds 1 tsp",
+   "turmeric 0.5 tsp",
+   "peppercorns 5",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chana"
+  ],
+  "allergyWords": [],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/goan-style-black-chickpeas-and-cucumber-masala-taushem-tondak-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Kolai Dal",
+  "englishName": "Urad dal with fennel",
+  "state": "West Bengal",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "skinless urad dal 1 cup",
+   "mustard oil 2 tbsp",
+   "ginger paste 1 tbsp",
+   "lemon juice 1 tbsp"
+  ],
+  "spices": [
+   "fennel seeds 1 tsp",
+   "hing 0.5 tsp",
+   "dry red chilli 1",
+   "green chillies 3-4",
+   "turmeric 0.25 tsp (optional)",
+   "salt 1 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Kitchen of Debjani",
+  "sourceUrl": "https://kitchenofdebjani.com/2018/01/bengali-kolai-dal-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Aloo Posto",
+  "englishName": "Potato with poppy seeds",
+  "state": "West Bengal",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "potatoes 500 g",
+   "poppy seeds 75 g",
+   "mustard oil 4 tbsp"
+  ],
+  "spices": [
+   "green chillies 4",
+   "kalonji 0.5 tsp (optional)",
+   "salt 1 tsp"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Kitchen of Debjani",
+  "sourceUrl": "https://kitchenofdebjani.com/2015/10/aloo-posto/",
+  "notes": "Poppy seeds are costly, so not for low budgets"
+ },
+ {
+  "localName": "Macher Jhol",
+  "englishName": "Fish curry with potato and pointed gourd",
+  "state": "West Bengal",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "rohu fish 6 pieces (no weight)",
+   "potatoes 3",
+   "pointed gourds 3",
+   "onion 1",
+   "tomato 1",
+   "mustard oil 4 tbsp",
+   "ghee 0.5 tsp",
+   "sugar 1 tsp"
+  ],
+  "spices": [
+   "ginger paste 1 tsp",
+   "garlic paste 1 tsp",
+   "cumin seeds 0.5 tsp",
+   "bay leaves 2",
+   "dry red chilli 1",
+   "cumin powder 1 tsp",
+   "coriander powder 1 tsp",
+   "garam masala 1 tsp",
+   "turmeric 2 tsp",
+   "red chilli powder 1 tsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk",
+   "fish"
+  ],
+  "sourceName": "Kitchen of Debjani",
+  "sourceUrl": "https://kitchenofdebjani.com/2015/06/aloo-potol-diye-macher-jhol/",
+  "notes": "Source gives fish in pieces, not grams"
+ },
+ {
+  "localName": "Labra",
+  "englishName": "Mixed vegetables with panch phoron",
+  "state": "West Bengal",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "potatoes 2",
+   "sweet potato 1",
+   "brinjal 1",
+   "radish 1",
+   "broad beans 4",
+   "pumpkin 150 g",
+   "ridge gourd 1",
+   "cauliflower 5-6 florets",
+   "tomato 1 (optional)",
+   "spinach (optional)",
+   "coconut paste 0.5 cup",
+   "mustard oil 3 tbsp",
+   "ghee 2 tbsp",
+   "sugar 1 tbsp",
+   "ginger paste 1 tbsp"
+  ],
+  "spices": [
+   "panch phoron 1 tsp",
+   "hing 0.25 tsp",
+   "bay leaves 4",
+   "dry red chillies 3",
+   "cumin seeds 0.5 tsp",
+   "fennel seeds 0.25 tsp",
+   "turmeric 1 tsp",
+   "red chilli powder 1 tsp",
+   "cumin powder 1 tsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Kitchen of Debjani",
+  "sourceUrl": "https://kitchenofdebjani.com/2019/09/labra-bengali-labra-tarkari-recipe/",
+  "notes": "Many vegetables, better for a family"
+ },
+ {
+  "localName": "Omelette er Torkari",
+  "englishName": "Omelette and potato curry",
+  "state": "West Bengal",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "5",
+  "mainIngredients": [
+   "eggs 6",
+   "potatoes 4",
+   "onions 3",
+   "tomatoes 2",
+   "mustard oil 3 tbsp",
+   "milk 1 cup (optional)",
+   "sugar 1 tbsp"
+  ],
+  "spices": [
+   "panch phoron 1 tsp",
+   "ginger paste 1 tsp",
+   "garlic paste 1.5 tsp",
+   "green chillies 4",
+   "turmeric 0.5 tsp",
+   "red chilli powder 1 tsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk",
+   "egg"
+  ],
+  "sourceName": "Kitchen of Debjani",
+  "sourceUrl": "https://kitchenofdebjani.com/2018/03/omelette-er-torkari-mamlette-er-torkari/",
+  "notes": ""
+ },
+ {
+  "localName": "Aloo Konir Dom",
+  "englishName": "Egg and potato curry",
+  "state": "Assam",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "eggs 4",
+   "potatoes 5",
+   "onions 2",
+   "tomatoes 2",
+   "oil 2 tbsp (mustard oil preferred)"
+  ],
+  "spices": [
+   "ginger-garlic paste 2 tbsp",
+   "green chillies 3",
+   "dry red chillies 3",
+   "cumin seeds 1 tsp",
+   "bay leaves 2",
+   "cardamom 2",
+   "cloves 4",
+   "cinnamon 1 inch",
+   "turmeric 2 tsp",
+   "cumin powder 1 tsp",
+   "coriander powder 1 tbsp",
+   "coriander leaves 0.5 cup",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "mustard",
+   "egg"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/aloo-konir-dom-recipe-assamese-egg-potato-curry",
+  "notes": ""
+ },
+ {
+  "localName": "Boror Tenga",
+  "englishName": "Sour curry with masoor fritters",
+  "state": "Assam",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "whole masoor 0.5 cup",
+   "tomatoes 4",
+   "potato 1",
+   "bottle gourd 1 cup",
+   "onion 1",
+   "mustard oil 1 tsp",
+   "oil for deep frying (no amount)"
+  ],
+  "spices": [
+   "panch phoron 1 tsp",
+   "hing 1 pinch",
+   "bay leaves 2",
+   "green chilli 1",
+   "dry red chilli 1",
+   "turmeric 0.125 tsp",
+   "red chilli powder 1 tsp",
+   "coriander powder 0.5 tsp",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/assamese-boror-tenga-recipe-vegetarian-sour-curry-with-masoor-dal-fritters",
+  "notes": "Fritters are deep fried"
+ },
+ {
+  "localName": "Poita Bhat with Aloo Pitika",
+  "englishName": "Soaked rice with mashed potato",
+  "state": "Assam",
+  "region": "North-East",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "COOKED rice 1 cup",
+   "potatoes 3",
+   "curd 0.25 cup",
+   "onions 2 tbsp",
+   "mustard oil 1 tbsp"
+  ],
+  "spices": [
+   "green chillies 4",
+   "turmeric 0.5 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/assamese-poita-bhat-with-aloo-pitika-recipe",
+  "notes": "Rice amount is cooked, not raw. Soaks overnight"
+ },
+ {
+  "localName": "Chana Kanghou",
+  "englishName": "Black chana stir fry",
+  "state": "Manipur",
+  "region": "North-East",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "black chana 1 cup",
+   "onion 1",
+   "tomato 1",
+   "mustard oil (no amount)"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "green chillies 2",
+   "red chilli powder 1 tsp",
+   "coriander powder 1 tsp",
+   "coriander leaves 1 sprig",
+   "pepper",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chana"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/manipuri-style-chana-kanghou-recipe-kala-channa-dry-subzi-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Naga Kali Dal",
+  "englishName": "Simple black urad dal",
+  "state": "Nagaland",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "split black urad 0.5 cup",
+   "oil 1 tbsp",
+   "ginger as needed"
+  ],
+  "spices": [
+   "green chillies 2-4",
+   "bay leaves 2-4",
+   "baking soda 1 pinch",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/nagaland-style-kali-dal-recipe-in-hindi",
+  "notes": "Page is in Hindi. It lists chillies and bay leaves twice, so the total is not clear"
+ },
+ {
+  "localName": "Naga Chicken Curry",
+  "englishName": "Garlic and chilli chicken",
+  "state": "Nagaland",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "chicken thigh with bone 500 g",
+   "tomatoes 2",
+   "garlic 15 cloves"
+  ],
+  "spices": [
+   "green chillies 6",
+   "red chilli powder 2 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/spicy-chicken-curry-recipe-in-naga-style",
+  "notes": "No oil listed"
+ },
+ {
+  "localName": "Kale Chane ki Ghugni",
+  "englishName": "Black chana curry",
+  "state": "Bihar",
+  "region": "East",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "black chana 2 cups",
+   "onions 4",
+   "mustard oil 1 tbsp",
+   "coconut (optional)"
+  ],
+  "spices": [
+   "ginger-garlic paste 1 tsp",
+   "green chillies 4",
+   "cumin seeds 2 tsp",
+   "bay leaf 1",
+   "turmeric 0.5 tsp",
+   "red chilli powder 1.5 tbsp",
+   "coriander powder 2 tbsp",
+   "black pepper 1 tsp",
+   "cumin powder 1 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chana"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/bihari-kale-channe-ki-ghugni-recipe",
+  "notes": "Salt is not listed. Some raw onion on top has no amount"
+ },
+ {
+  "localName": "Aloo Chokha",
+  "englishName": "Mashed potato with mustard oil",
+  "state": "Bihar",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "potatoes 4",
+   "onions 2",
+   "mustard oil 1 tbsp"
+  ],
+  "spices": [
+   "green chillies 2",
+   "red chilli powder 0.5 tsp",
+   "coriander leaves 4 sprigs",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/bihari-style-aloo-ka-chokha-recipe-spiced-mashed-potatoes-with-mustard-oil",
+  "notes": ""
+ },
+ {
+  "localName": "Kadhi Badi",
+  "englishName": "Besan dumplings in curd curry",
+  "state": "Bihar",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "sour curd 1 cup",
+   "besan 1 cup + 2 tbsp",
+   "onion 2 tbsp",
+   "oil 2 tsp",
+   "oil to deep fry (no amount)"
+  ],
+  "spices": [
+   "ajwain 1 tsp",
+   "kalonji 0.5 tsp",
+   "turmeric 1 tsp",
+   "cumin seeds 1 tsp",
+   "dry red chillies 3",
+   "curry leaves",
+   "ginger-garlic paste 1 tsp",
+   "red chilli powder",
+   "salt to taste"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/bihari-style-kadhi-badi-recipe",
+  "notes": "Dumplings are deep fried. The 2 tsp oil is listed twice on the page"
+ },
+ {
+  "localName": "Dal Peethi",
+  "englishName": "Wheat dumplings in mixed dal",
+  "state": "Jharkhand",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "moong dal 2 tbsp",
+   "whole masoor 2 tbsp",
+   "chana dal 2 tbsp",
+   "atta 0.5 cup",
+   "onion 1",
+   "ghee 1 tbsp"
+  ],
+  "spices": [
+   "garlic paste 1 tsp",
+   "cumin seeds 0.5 tsp",
+   "hing 1 pinch",
+   "dry red chilli 1",
+   "turmeric 0.5 tsp",
+   "red chilli powder 0.5 tsp",
+   "garam masala 1 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/jharkhand-dal-peethi-recipe",
+  "notes": "Title says Jharkhand, but the page tags it as Bihari food"
+ },
+ {
+  "localName": "Malwa Dal",
+  "englishName": "Toor dal, Malwa style",
+  "state": "Madhya Pradesh",
+  "region": "Central",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "toor dal 1 cup",
+   "tomato 0.5 cup",
+   "ghee 2 tbsp",
+   "lime juice 2 tbsp"
+  ],
+  "spices": [
+   "hing 0.25 tsp",
+   "cumin seeds 1 tsp",
+   "ginger 1 tsp",
+   "garlic 1 tsp",
+   "green chillies 2",
+   "Kashmiri chilli powder 1 tsp",
+   "turmeric 0.5 tsp",
+   "coriander leaves 2 tbsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/malwa-dal/",
+  "notes": "Malwa is mostly in MP and partly in Rajasthan"
+ },
+ {
+  "localName": "Dhanwani",
+  "englishName": "Masoor dal curry with small pakodis",
+  "state": "Madhya Pradesh",
+  "region": "Central",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "red masoor dal 1 cup",
+   "coriander leaves 1 cup",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "cumin seeds 3 tsp",
+   "green chillies 2-4",
+   "ginger 1 inch",
+   "garam masala 1 tsp",
+   "hing 1 pinch",
+   "red chilli powder 0.75 tsp",
+   "turmeric 0.25 tsp",
+   "coriander powder 0.5 tsp",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing"
+  ],
+  "sourceName": "Goya",
+  "sourceUrl": "https://www.goya.in/blog/dhanwani-a-masoor-dal-kadhi-from-madhya-pradesh",
+  "notes": "Servings and oil amount are missing"
+ },
+ {
+  "localName": "Dubki Kadhi",
+  "englishName": "Urad dal dumplings in curd curry",
+  "state": "Chhattisgarh",
+  "region": "Central",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "urad dal 0.25 cup",
+   "curd 1 cup",
+   "mustard oil 1 tbsp",
+   "garlic 4 cloves",
+   "ginger 0.5 piece"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "hing",
+   "green chilli 1",
+   "dry red chillies 2",
+   "turmeric 0.25 tsp",
+   "curry leaves",
+   "coriander leaves",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Slurrp",
+  "sourceUrl": "https://slurrp.com/article/see-why-chhattisgarhs-dubki-kadhi-is-special-1665155708839",
+  "notes": "Servings are missing"
+ },
+ {
+  "localName": "Chhurpi Ningro",
+  "englishName": "Local cheese with fern shoots",
+  "state": "Sikkim",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "chhurpi (local cheese) 250 g",
+   "ningro fern 12 stems",
+   "onion 0.5 cup"
+  ],
+  "spices": [
+   "green chillies 3-4",
+   "panch phoron 0.5 tbsp",
+   "turmeric 0.25 tbsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "paneer"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Sikkim News",
+  "sourceUrl": "https://sikkimnews.blogspot.com/2011/05/chhurpi-ningro-curry-recipe.html",
+  "notes": "Hard to buy outside Sikkim. No oil listed, servings missing"
+ },
+ {
+  "localName": "Kinema Curry",
+  "englishName": "Fermented soybean curry",
+  "state": "Sikkim",
+  "region": "North-East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "kinema (fermented soya bean) 200 g",
+   "onion 1",
+   "tomato 1"
+  ],
+  "spices": [
+   "green chillies 4-5",
+   "turmeric 0.25 tbsp",
+   "red chilli powder 0.25 (no unit)",
+   "salt"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "soya"
+  ],
+  "allergyWords": [
+   "soy"
+  ],
+  "sourceName": "Slurrp",
+  "sourceUrl": "https://www.slurrp.com/article/sikkimese-recipes-for-a-wholesome-family-dinner-1659518635888",
+  "notes": "Hard to buy outside the North-East. Servings missing"
+ },
+ {
+  "localName": "Kodo ko Roti",
+  "englishName": "Millet flatbread",
+  "state": "Sikkim",
+  "region": "North-East",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "millet flour 1 cup",
+   "oil 1 tbsp"
+  ],
+  "spices": [
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [],
+  "sourceName": "Slurrp",
+  "sourceUrl": "https://www.slurrp.com/article/sikkimese-recipes-for-a-wholesome-family-dinner-1659518635888",
+  "notes": "Servings missing"
+ },
+ {
+  "localName": "Matar Curry (for Kulcha)",
+  "englishName": "Dried white pea curry",
+  "state": "Delhi",
+  "region": "North",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "dried white peas 1.25 cup",
+   "oil 1 tbsp",
+   "onion 1 small",
+   "tomato 1 medium",
+   "tamarind 1 tbsp",
+   "lemon 1",
+   "mint leaves 0.75 cup"
+  ],
+  "spices": [
+   "cumin seeds 1.5 tsp",
+   "fennel 1 tsp",
+   "black cardamom 1",
+   "hing 1 pinch",
+   "chaat masala 1 tsp",
+   "cumin powder 0.5 tsp",
+   "amchur 1 tsp",
+   "red chilli powder 0.25 tsp",
+   "garam masala 0.25 tsp",
+   "black pepper 5-6",
+   "green chilli 1",
+   "ginger 0.5 inch",
+   "black salt 1 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chana"
+  ],
+  "allergyWords": [
+   "hing"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/matar-kulcha/",
+  "notes": "Kulcha bread is not counted here and has gluten"
+ },
+ {
+  "localName": "Aloo Chole",
+  "englishName": "Chickpea and potato curry",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "kabuli chana 1 cup",
+   "potatoes 3-4 medium",
+   "tomatoes 3 medium",
+   "oil or ghee 2 tbsp"
+  ],
+  "spices": [
+   "bay leaf 1",
+   "cloves 3-4",
+   "black pepper 5-6",
+   "cinnamon 1 inch",
+   "black cardamoms 2",
+   "dry pomegranate seeds 2 tsp",
+   "green chillies 2-3",
+   "turmeric 0.5 tsp",
+   "red chilli powder 0.25-0.5 tsp",
+   "ginger 0.5 inch",
+   "coriander leaves",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chana"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/aloo-chole-masala-aloo-chana/",
+  "notes": ""
+ },
+ {
+  "localName": "Palak Paneer",
+  "englishName": "Paneer in spinach gravy",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "spinach 250 g",
+   "paneer 200-250 g",
+   "onion 0.33 cup",
+   "tomato 0.33 cup",
+   "oil, ghee or butter 2 tbsp",
+   "cream 2 tbsp",
+   "garlic 4-5 cloves",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "cumin seeds 0.5 tsp",
+   "bay leaf 1",
+   "hing 1 pinch (optional)",
+   "green chillies 1-2",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.5 tsp",
+   "garam masala 0.25-0.5 tsp",
+   "kasuri methi 1 tsp (optional)",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "paneer"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/palak-paneer/",
+  "notes": ""
+ },
+ {
+  "localName": "Anda Bhurji",
+  "englishName": "Spicy scrambled eggs",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "breakfast",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "eggs 6",
+   "milk 2 tbsp",
+   "ghee 2 tsp",
+   "onions 2",
+   "tomatoes 3"
+  ],
+  "spices": [
+   "green chillies 2",
+   "cumin seeds 1 tsp",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk",
+   "egg"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/anda-bhurji-recipe-spicy-indian-style-scrambled-eggs",
+  "notes": "Source says North Indian. We put it under Punjab"
+ },
+ {
+  "localName": "Punjabi Anda Curry",
+  "englishName": "Egg curry",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "eggs 4",
+   "onions 2",
+   "tomatoes 2",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "cloves 4",
+   "bay leaf 1",
+   "cardamom 2",
+   "ginger-garlic paste 1 tbsp",
+   "green chilli 1",
+   "turmeric 0.5 tsp",
+   "red chilli powder 1 tsp",
+   "coriander powder 1 tsp",
+   "garam masala 0.25 tsp",
+   "coriander leaves 4 sprigs"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "egg"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/punjabi-style-egg-curry-recipe",
+  "notes": "Oil amount and salt are missing"
+ },
+ {
+  "localName": "Tariwala Murgh",
+  "englishName": "Home chicken curry",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "chicken 300 g",
+   "curd 2 tbsp",
+   "onions 2",
+   "tomato puree 0.5 cup",
+   "oil 1 tbsp",
+   "garlic 5 cloves",
+   "ginger 1 inch",
+   "lemon juice 1 tsp"
+  ],
+  "spices": [
+   "turmeric 0.5 tsp",
+   "red chilli powder 1 tsp",
+   "red chilli paste 0.5 tsp",
+   "green chillies 2",
+   "bay leaf 1",
+   "clove 1",
+   "cinnamon 0.5 inch",
+   "star anise 1",
+   "garam masala 1 tsp",
+   "cumin powder 1 tsp",
+   "coriander powder 1 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chicken",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/chicken-tariwala-recipe-punjabi-murgh-tariwala-recipe",
+  "notes": ""
+ },
+ {
+  "localName": "Mumbai Egg Bhurji",
+  "englishName": "Scrambled eggs, Mumbai style",
+  "state": "Maharashtra",
+  "region": "Maharashtra",
+  "meals": [
+   "breakfast",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "eggs 4",
+   "onion 1",
+   "capsicum 1",
+   "tomato 1",
+   "butter 1 tbsp",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "ginger 1 tsp",
+   "green chillies 2",
+   "pav bhaji masala 2 tsp",
+   "turmeric 1 tsp",
+   "coriander leaves 2 sprigs",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "milk",
+   "egg"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/mumbai-style-egg-burji",
+  "notes": "Oil amount is missing"
+ },
+ {
+  "localName": "Chicken Saaru",
+  "englishName": "Thin chicken curry",
+  "state": "Karnataka",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "chicken with bone 300 g",
+   "onions 2",
+   "coconut 2 tbsp",
+   "garlic 4 cloves",
+   "ginger 1 inch",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "red chilli powder 1 tsp",
+   "turmeric 0.25 tsp",
+   "cinnamon 1 inch",
+   "cloves 4",
+   "dry red chillies 4",
+   "poppy seeds 1 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/karnataka-style-chicken-saaru-recipe",
+  "notes": "Oil amount is missing"
+ },
+ {
+  "localName": "Kozhi Kuzhambu",
+  "englishName": "Chettinad chicken curry",
+  "state": "Tamil Nadu",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "chicken 500 g",
+   "shallots 1.5 cups",
+   "tomato 1",
+   "oil 3 tbsp",
+   "tamarind water 0.5 cup"
+  ],
+  "spices": [
+   "curry leaves 2 sprigs",
+   "fennel seeds 0.5 tsp",
+   "dry red chillies 4",
+   "green chillies 3",
+   "ginger-garlic paste 1 tbsp",
+   "turmeric 1 tsp",
+   "fennel powder 1 tsp",
+   "coriander powder 1 tbsp",
+   "red chilli powder 2 tbsp",
+   "black pepper powder 1 tsp",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/chettinadu-kozhi-kuzhambu-recipe-chettinadu-chicken-curry",
+  "notes": ""
+ },
+ {
+  "localName": "Mutta Curry",
+  "englishName": "Egg curry with coconut milk",
+  "state": "Kerala",
+  "region": "South",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "eggs 4-8",
+   "coconut oil 2 tbsp + 1.5-2 tbsp (optional tempering)",
+   "onions 1.5 cups (180 g)",
+   "tomato 0.75-1 cup (135 g)",
+   "coconut milk 270 ml",
+   "ginger 1 inch",
+   "garlic 4 cloves",
+   "shallots 3 tbsp (optional)"
+  ],
+  "spices": [
+   "fennel seeds 0.5 tsp (optional)",
+   "green chillies 2",
+   "turmeric 0.25 tsp",
+   "Kashmiri chilli powder 1-1.5 tsp",
+   "garam masala 0.5-0.75 tsp",
+   "coriander powder 2 tsp",
+   "black pepper 0.25-0.5 tsp",
+   "mustard seeds 0.25 tsp (optional)",
+   "dry red chillies 2 (optional)",
+   "curry leaves 2 sprigs (optional)",
+   "salt 0.75-1 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "mustard",
+   "egg"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/kerala-egg-curry/",
+  "notes": ""
+ },
+ {
+  "localName": "Moong Dal Tadka",
+  "englishName": "Tempered moong dal",
+  "state": "All India (common)",
+  "region": "All",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "moong dal 0.5 cup",
+   "onions 0.33 cup",
+   "tomatoes 0.5 cup",
+   "ghee, oil or butter 2-3 tbsp",
+   "garlic 4-5 cloves",
+   "ginger 1 inch"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 1 pinch (optional)",
+   "green chillies 1-2",
+   "turmeric 0.33 tsp",
+   "red chilli powder 0.5 tsp",
+   "garam masala 0.25-0.5 tsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing",
+   "milk"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/moong-dal-tadka/",
+  "notes": ""
+ },
+ {
+  "localName": "Moong Dal Chilla",
+  "englishName": "Moong dal pancake",
+  "state": "All India (common)",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "12 chillas",
+  "mainIngredients": [
+   "moong dal 1 cup",
+   "onions 0.25 cup",
+   "oil 2-3 tbsp"
+  ],
+  "spices": [
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.25 tsp",
+   "cumin powder 0.5 tsp",
+   "hing 1 pinch (optional)",
+   "ginger 1 tsp",
+   "green chillies 1-2",
+   "coriander leaves 0.25 cup",
+   "salt 1 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [
+   "hing"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/moong-dal-chilla-recipe/",
+  "notes": "Source gives pieces, not people"
+ },
+ {
+  "localName": "Aloo Gobi Matar",
+  "englishName": "Dry potato, cauliflower and peas",
+  "state": "All India (common)",
+  "region": "All",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "cauliflower 1 medium",
+   "potatoes 2 medium",
+   "green peas 0.5 cup",
+   "onions 1 cup",
+   "tomato puree 0.5 cup",
+   "mustard oil 5 tbsp"
+  ],
+  "spices": [
+   "cumin seeds 1 tsp",
+   "hing 0.5 tsp",
+   "ginger 2 tsp",
+   "garlic 2 tsp",
+   "green chilli 2 tsp",
+   "coriander powder 1 tsp",
+   "turmeric 1 tsp",
+   "Kashmiri chilli powder 2 tsp",
+   "garam masala 0.5 tsp",
+   "kasuri methi 1 tbsp",
+   "amchur 2 tsp",
+   "coriander leaves 2 tbsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/aloo-matar-gobi/",
+  "notes": "5 tbsp oil for 4 people is high"
+ },
+ {
+  "localName": "Soya Chunks Curry",
+  "englishName": "Meal maker curry",
+  "state": "All India (common)",
+  "region": "All",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "soya chunks 1.25 cups",
+   "onions 1 cup",
+   "tomatoes 1.5 cups",
+   "coconut 0.25 cup (or 10 cashews)",
+   "oil 1.5-2 tbsp"
+  ],
+  "spices": [
+   "cumin seeds 0.5 tsp",
+   "mustard seeds 1 pinch (optional)",
+   "curry leaves or bay leaf",
+   "green chilli 1 (optional)",
+   "ginger-garlic paste 1.5 tsp",
+   "red chilli powder 0.75-1 tsp",
+   "garam masala 0.75-1 tsp",
+   "coriander powder 0.75-1 tsp (optional)",
+   "coriander leaves 2 tbsp",
+   "salt 0.5-0.75 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "soya"
+  ],
+  "allergyWords": [
+   "mustard",
+   "tree nuts",
+   "soy"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/soya-chunks-curry-meal-maker-curry/",
+  "notes": ""
+ },
+ {
+  "localName": "Soya Bhurji",
+  "englishName": "Soya and pea scramble",
+  "state": "All India (common)",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "soya chunks 1 cup",
+   "green peas 0.5 cup",
+   "onion 1",
+   "tomato 1",
+   "oil 1 tsp",
+   "garlic 4 cloves",
+   "ginger 2 inch"
+  ],
+  "spices": [
+   "green chillies 2",
+   "coriander powder 1 tsp",
+   "red chilli powder 1 tsp",
+   "turmeric 0.5 tsp",
+   "chana masala 1 tsp",
+   "garam masala 0.5 tsp",
+   "coriander leaves 0.25 cup",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "soya"
+  ],
+  "allergyWords": [
+   "soy"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/spicy-soya-bhurji-recipe-north-indian-soya-matar-bhurji",
+  "notes": "The page says both soya chunks and whole soybeans. Check before use"
+ },
+ {
+  "localName": "Masala Oats",
+  "englishName": "Oats with vegetables",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "rolled oats 1 cup",
+   "onion 0.25 cup (optional)",
+   "tomatoes 0.5 cup",
+   "carrots 0.5 cup",
+   "French beans 0.25 cup",
+   "green peas 0.25 cup",
+   "sweet corn 0.25 cup (optional)",
+   "ghee or oil 1-2 tbsp",
+   "lemon 1"
+  ],
+  "spices": [
+   "ginger 0.75 tsp",
+   "garlic 0.75 tsp",
+   "green chilli 1 (optional)",
+   "cumin seeds 0.5-0.75 tsp",
+   "turmeric 0.125 tsp",
+   "Kashmiri chilli powder 0.5-0.75 tsp",
+   "garam masala 0.5-0.75 tsp",
+   "coriander leaves 2 tbsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Only if the user picks it",
+  "proteinFoods": [],
+  "allergyWords": [
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/masala-oats-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Oats Chilla",
+  "englishName": "Oats and besan pancake",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "quick oats 70 g",
+   "besan 50 g",
+   "onion 30 g",
+   "tomato 50 g",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "cumin seeds or ajwain 0.25 tsp",
+   "ginger 0.5 inch",
+   "green chilli 1",
+   "Kashmiri chilli powder 0.25 tsp",
+   "turmeric 0.25 tsp",
+   "coriander leaves 0.25 cup",
+   "salt"
+  ],
+  "useTag": "Only if the user picks it",
+  "proteinFoods": [
+   "besan"
+  ],
+  "allergyWords": [
+   "gluten"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/oats-chilla-recipe-oats-cheela/",
+  "notes": "Oil amount is missing"
+ },
+ {
+  "localName": "Overnight Oats",
+  "englishName": "Soaked oats with fruit",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "1",
+  "mainIngredients": [
+   "oats 0.33 cup",
+   "fruit 0.5-0.75 cup",
+   "nuts 2-3 tbsp",
+   "chia seeds 0.5 tbsp (optional)",
+   "sweetener 2 tsp (optional)"
+  ],
+  "spices": [],
+  "useTag": "Only if the user picks it",
+  "proteinFoods": [],
+  "allergyWords": [
+   "tree nuts",
+   "gluten"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/overnight-oats-recipe-oats-recipes/",
+  "notes": "Made with water"
+ },
+ {
+  "localName": "Avocado Toast",
+  "englishName": "Avocado on garlic bread",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "8 toasts",
+  "mainIngredients": [
+   "bread 8-10 slices",
+   "avocado 1",
+   "olive oil 1 tbsp",
+   "garlic 2 cloves",
+   "lemon juice 0.25 tsp"
+  ],
+  "spices": [
+   "oregano 0.5 tsp",
+   "black pepper 0.25 tsp",
+   "salt"
+  ],
+  "useTag": "Only if the user picks it",
+  "proteinFoods": [],
+  "allergyWords": [
+   "gluten"
+  ],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/avocado-garlic-toast-recipe/",
+  "notes": "Avocado costs a lot. Source gives pieces, not people"
+ },
+ {
+  "localName": "Avocado Paratha",
+  "englishName": "Wheat paratha with avocado",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "lunch"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "avocado 1",
+   "atta 2 cups",
+   "onion 1",
+   "ghee or oil (no amount)"
+  ],
+  "spices": [
+   "cumin powder 1.5 tsp",
+   "red chilli powder 0.5 tsp",
+   "green chillies 2",
+   "coriander leaves",
+   "salt"
+  ],
+  "useTag": "Only if the user picks it",
+  "proteinFoods": [],
+  "allergyWords": [
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/avocado-paratha",
+  "notes": "Avocado costs a lot. Ghee or oil amount is missing"
+ },
+ {
+  "localName": "Quinoa Upma",
+  "englishName": "Quinoa with vegetables",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "quinoa 0.5 cup",
+   "peanuts 2 tbsp",
+   "onion 0.5 cup",
+   "green peas 0.5 cup",
+   "carrot 0.25 cup",
+   "oil 2 tsp",
+   "lemon juice 1 tsp"
+  ],
+  "spices": [
+   "mustard seeds 0.5 tsp",
+   "hing 0.25 tsp",
+   "green chillies 1 tsp",
+   "ginger 0.5 tsp",
+   "chilli powder 0.25 tsp",
+   "coriander leaves 0.25 cup",
+   "salt"
+  ],
+  "useTag": "Only if the user picks it",
+  "proteinFoods": [
+   "peanut"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "peanut"
+  ],
+  "sourceName": "Tarla Dalal",
+  "sourceUrl": "https://www.tarladalal.com/quinoa-veg-upma-vegan-breakfast-42265r",
+  "notes": "Quinoa costs more than rice or dalia"
+ },
+ {
+  "localName": "Tofu Bhurji",
+  "englishName": "Scrambled tofu",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "lunch",
+   "dinner"
+  ],
+  "diet": "veg",
+  "sourceServings": "2-3",
+  "mainIngredients": [
+   "firm tofu 200 g",
+   "onion 1 small",
+   "tomato 1 small (optional)",
+   "oil 1.5 tbsp",
+   "curd 2 tbsp (optional)"
+  ],
+  "spices": [
+   "curry leaves",
+   "green chilli 1",
+   "ginger-garlic paste 1 tsp",
+   "turmeric 0.25 tsp",
+   "Kashmiri chilli powder 0.25-0.5 tsp",
+   "garam masala 0.5 tsp",
+   "cumin powder 0.25 tsp",
+   "kasuri methi 1 tsp",
+   "lemon juice 1 tbsp (optional)",
+   "coriander leaves 2 tbsp",
+   "salt 0.5 tsp"
+  ],
+  "useTag": "Only if the user picks it",
+  "proteinFoods": [
+   "tofu",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk",
+   "soy"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/tofu-bhurji/",
+  "notes": ""
+ },
+ {
+  "localName": "Moong Sprouts Salad",
+  "englishName": "Sprouts with onion and tomato",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "moong sprouts 2 cups",
+   "onion 1 small",
+   "tomato 1 small",
+   "boiled potato 1 (optional)",
+   "lemon juice 1 tsp"
+  ],
+  "spices": [
+   "green chilli 1 (optional)",
+   "red chilli powder 0.25 tsp",
+   "chaat masala 0.5-1 tsp (optional)",
+   "coriander leaves 1-2 tbsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "dal / pulses"
+  ],
+  "allergyWords": [],
+  "sourceName": "Dassana's Veg Recipes",
+  "sourceUrl": "https://www.vegrecipesofindia.com/moong-sprouts-salad-recipe/",
+  "notes": ""
+ },
+ {
+  "localName": "Peanut Butter Banana Smoothie",
+  "englishName": "Milk, peanut butter, oats and banana",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "veg",
+  "sourceServings": "2-3",
+  "mainIngredients": [
+   "milk 2 cups",
+   "peanut butter 2 tbsp",
+   "bananas 2",
+   "dates 5",
+   "instant oats 1 tbsp",
+   "flax seed powder 1 tbsp"
+  ],
+  "spices": [],
+  "useTag": "Only if the user picks it",
+  "proteinFoods": [
+   "curd / milk",
+   "peanut"
+  ],
+  "allergyWords": [
+   "peanut",
+   "milk",
+   "gluten"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://archanaskitchen.com/peanut-butter-oats-and-banana-milk-shake",
+  "notes": ""
+ },
+ {
+  "localName": "Homemade Muesli",
+  "englishName": "Oats with nuts and seeds",
+  "state": "Modern foods",
+  "region": "All",
+  "meals": [
+   "breakfast"
+  ],
+  "diet": "veg",
+  "sourceServings": "8",
+  "mainIngredients": [
+   "rolled oats 2 cups",
+   "almonds 0.25 cup",
+   "walnuts 0.25 cup",
+   "pistachios 0.25 cup",
+   "pecans 0.25 cup (optional)",
+   "pumpkin seeds 2 tbsp",
+   "sunflower seeds 2 tbsp",
+   "coconut flakes 0.5 cup",
+   "honey or maple syrup 2 tbsp",
+   "dried fruits 2 tbsp each (optional)"
+  ],
+  "spices": [
+   "cinnamon powder 0.25 tsp",
+   "vanilla 0.5 tsp",
+   "salt 0.5 tsp"
+  ],
+  "useTag": "Only if the user picks it",
+  "proteinFoods": [],
+  "allergyWords": [
+   "tree nuts",
+   "gluten"
+  ],
+  "sourceName": "Tarla Dalal",
+  "sourceUrl": "https://www.tarladalal.com/muesli-home-made-muesli-4220r",
+  "notes": "Nuts make it costly. Eat with milk or curd, which is not counted"
+ },
+ {
+  "localName": "Pahadi Chicken",
+  "englishName": "Hill-style chicken curry",
+  "state": "Uttarakhand",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "chicken with bone 500 g",
+   "onions 0.5 cup",
+   "tomato puree 0.5 cup",
+   "mustard oil 4 tbsp",
+   "ginger 2 inch",
+   "garlic 6-8 cloves"
+  ],
+  "spices": [
+   "green chillies 2-3",
+   "hing 0.5 tsp",
+   "bay leaves 2",
+   "cumin seeds 1 tsp",
+   "turmeric 0.5 tsp",
+   "garam masala 2 tsp",
+   "coriander leaves 3 tbsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/pahadi-chicken-curry-recipe/",
+  "notes": "Also cooked in Himachal. 4 tbsp oil for 2 people is high"
+ },
+ {
+  "localName": "Pahadi Murgh",
+  "englishName": "Chicken in curd gravy",
+  "state": "Himachal Pradesh",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "chicken 500 g",
+   "curd 0.5 cup",
+   "milk 0.25 cup",
+   "onions 2-4",
+   "ginger 1 inch",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "turmeric 1 tsp",
+   "green cardamom 2",
+   "black cardamom 1",
+   "green chilli",
+   "garlic",
+   "coriander seeds 2 tbsp",
+   "cinnamon 1 inch",
+   "cloves 2",
+   "fennel 1 tsp",
+   "black pepper 1 tsp",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chicken",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Slurrp",
+  "sourceUrl": "https://www.slurrp.com/article/himachali-cuisine-pahadi-murgh-recipe-1625060762957",
+  "notes": "Servings and oil amount are missing. The page gives \"2-4\" for onion, chilli and garlic together"
+ },
+ {
+  "localName": "Gaad t Tamatar",
+  "englishName": "Fish in tomato gravy",
+  "state": "Jammu and Kashmir",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "fish fillet 500 g",
+   "tomato puree 0.5 cup",
+   "mustard oil 4 tbsp",
+   "lemon juice 0.5 tsp"
+  ],
+  "spices": [
+   "turmeric 0.5 tsp",
+   "dry ginger powder 1 tsp",
+   "fennel powder 0.5 tsp",
+   "cloves 3",
+   "Kashmiri chilli powder 1 tsp",
+   "hing 1 pinch",
+   "garam masala 0.5 tsp",
+   "salt"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "hing",
+   "mustard",
+   "fish"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/recipe/gaad-t-tamatar-recipe-kashmiri-fish-curry",
+  "notes": "The page says the oil can be adjusted"
+ },
+ {
+  "localName": "Amritsari Fish Gravy",
+  "englishName": "Fish in curd and onion gravy",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "fish 300 g",
+   "besan 1 tbsp",
+   "curd 0.25 cup",
+   "cashews 0.25 cup",
+   "tomato puree 1 tbsp",
+   "onion 1",
+   "oil 2 tsp",
+   "ghee 2 tsp",
+   "lemon juice 1 tsp"
+  ],
+  "spices": [
+   "ajwain 0.75 tsp",
+   "Kashmiri chilli powder 1 tsp",
+   "turmeric 1 tsp",
+   "ginger-garlic paste 1 tsp",
+   "cinnamon 2 sticks",
+   "green chillies 2",
+   "fresh red chilli 1",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "fish",
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "tree nuts",
+   "milk",
+   "fish"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://www.archanaskitchen.com/amritsari-fish-gravy-recipe",
+  "notes": "Cashews cost the most here"
+ },
+ {
+  "localName": "Haryanvi Anda Curry",
+  "englishName": "Eggs with peas and paneer",
+  "state": "Haryana",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "eggs 4",
+   "green peas 1 cup",
+   "paneer 200 g",
+   "onion 1",
+   "tomatoes 2"
+  ],
+  "spices": [
+   "ginger-garlic paste 2 tsp",
+   "green chillies 3",
+   "coriander powder 2 tsp",
+   "turmeric 0.5 tsp",
+   "red chilli powder 1 tsp",
+   "garam masala 0.5 tsp",
+   "coriander leaves 0.25 cup"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "paneer",
+   "egg"
+  ],
+  "allergyWords": [
+   "milk",
+   "egg"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://archanaskitchen.com/spicy-haryana-style-egg-curry-recipe",
+  "notes": "Oil and salt are not listed"
+ },
+ {
+  "localName": "Ghar ka Murgh Curry",
+  "englishName": "Homestyle Punjabi chicken curry",
+  "state": "Punjab",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "chicken with bone 800 g",
+   "curd 1 cup",
+   "onions 2 large",
+   "tomatoes 2 medium",
+   "mustard oil 4 tbsp"
+  ],
+  "spices": [
+   "ginger paste 1 tbsp",
+   "garlic paste 1 tbsp",
+   "green chillies 2",
+   "turmeric 1 tsp",
+   "red chilli powder 1 tsp",
+   "coriander powder 1 tbsp",
+   "garam masala 1 tsp",
+   "cumin seeds 1 tsp",
+   "bay leaf 1",
+   "coriander leaves 0.25 cup",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chicken",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "The Tribune",
+  "sourceUrl": "https://www.tribuneindia.com/news/food/ludhiana-based-chef-manpreet-singh-barsal-recreates-his-familys-sunday-tradition-with-homestyle-punjabi-chicken-curry",
+  "notes": "The chef's family Sunday recipe. The dish name is ours"
+ },
+ {
+  "localName": "Rajasthani Chicken Stew",
+  "englishName": "Home chicken stew",
+  "state": "Rajasthan",
+  "region": "North",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "chicken with bone 1 kg",
+   "onion 1 large",
+   "tomatoes 450 g",
+   "curd 100 g",
+   "oil 4 tbsp",
+   "ginger 50 g",
+   "garlic 10 cloves"
+  ],
+  "spices": [
+   "cloves 2",
+   "coriander seeds 1 tsp",
+   "cumin seeds 0.5 tsp",
+   "black pepper 5",
+   "bay leaves 2",
+   "black cardamom 1",
+   "cinnamon 1 small stick",
+   "dry red chillies 3",
+   "deggi mirch 0.5 tsp",
+   "turmeric 0.5 tsp",
+   "garam masala 1 tbsp",
+   "green chillies 3"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chicken",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Dishoom",
+  "sourceUrl": "https://www.dishoom.com/journal/recipes/dishoom-chef-rishi-rajasthani-chicken-stew-recipe/",
+  "notes": "1 kg chicken for 2 people is a lot. Salt is not listed"
+ },
+ {
+  "localName": "Akuri",
+  "englishName": "Parsi scrambled eggs",
+  "state": "Gujarat",
+  "region": "West",
+  "meals": [
+   "breakfast",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "eggs 6",
+   "milk 2 tbsp",
+   "oil 2 tbsp",
+   "onions 0.25 cup"
+  ],
+  "spices": [
+   "garlic 2 tsp",
+   "cumin seeds 0.5 tsp",
+   "green chillies 1 tsp",
+   "turmeric 0.25 tsp",
+   "coriander leaves 2 tbsp",
+   "salt 0.5 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk",
+   "egg"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/akuri-recipe/",
+  "notes": "Source says Parsi. Parsis live mostly in Gujarat and Mumbai, so we put it under Gujarat"
+ },
+ {
+  "localName": "Anda Ghotala",
+  "englishName": "Surat eggs with onion and tomato",
+  "state": "Gujarat",
+  "region": "West",
+  "meals": [
+   "breakfast",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "3-4",
+  "mainIngredients": [
+   "eggs 5 (2 raw + 3 boiled)",
+   "onion 1 large (90 g)",
+   "tomatoes 2 medium (125 g)",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "green chilli 1",
+   "ginger-garlic paste 1 tbsp",
+   "cumin seeds 0.5 tsp",
+   "turmeric 0.25 tsp",
+   "Kashmiri chilli powder 1 tsp",
+   "coriander powder 1 tsp",
+   "pav bhaji masala 1 tsp",
+   "chaat masala 1 tsp",
+   "coriander leaves 2-3 tbsp",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "egg"
+  ],
+  "sourceName": "Kali Mirch by Smita",
+  "sourceUrl": "https://kalimirchbysmita.com/anda-keema-ghotala/",
+  "notes": "Source title: Anda Keema Ghotala. Oil amount is missing"
+ },
+ {
+  "localName": "Gujarati Fish Curry",
+  "englishName": "Fish in tomato and methi seed gravy",
+  "state": "Gujarat",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "fish fillets 500 g",
+   "tomatoes 2 cups",
+   "oil 1.5 tbsp",
+   "lemon juice 1.5 tbsp"
+  ],
+  "spices": [
+   "curry leaves 6",
+   "coriander leaves 0.5 tbsp",
+   "green chilli 2 tsp",
+   "garlic 1 tsp",
+   "ginger 1 tsp",
+   "garam masala 0.5 tsp",
+   "turmeric 0.5 tsp",
+   "fenugreek seeds 0.5 tsp",
+   "salt 1 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "fish"
+  ],
+  "sourceName": "RNZ (New Zealand radio)",
+  "sourceUrl": "https://rnz.co.nz/collections/recipes/laxmi-and-jayshri-ganda-gujarati-fish-curry-and-roti",
+  "notes": "From a Gujarati family in New Zealand. Servings missing"
+ },
+ {
+  "localName": "Gujarati Chicken Curry",
+  "englishName": "Chicken with potato and egg",
+  "state": "Gujarat",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "whole chicken 1 kg",
+   "oil 3 tbsp",
+   "onion 1 medium",
+   "potato 1 large",
+   "tomatoes 2 cups",
+   "eggs 2"
+  ],
+  "spices": [
+   "cloves 5",
+   "green cardamom 3",
+   "cinnamon 0.25 stick",
+   "green chilli 1 tbsp",
+   "ginger 1.5 tsp",
+   "garlic 1 tsp",
+   "garam masala 1 tsp",
+   "turmeric 1 tsp",
+   "coriander leaves 1 tbsp",
+   "salt 2 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg",
+   "chicken"
+  ],
+  "allergyWords": [
+   "egg"
+  ],
+  "sourceName": "M2woman",
+  "sourceUrl": "https://www.m2woman.com/?p=81157",
+  "notes": "1 kg is whole chicken with bone. Published by a New Zealand magazine"
+ },
+ {
+  "localName": "Bangdyache Hooman",
+  "englishName": "Mackerel coconut curry",
+  "state": "Goa",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "mackerel (fish) 2",
+   "coconut 6 tbsp",
+   "tamarind 20 g",
+   "kokum 2",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "Kashmiri dry chillies 4",
+   "green chillies 2",
+   "ginger 0.5 inch",
+   "Sichuan pepper 10",
+   "turmeric 1.25 tsp",
+   "red chilli powder 1 tsp",
+   "salt"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "fish"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://archanaskitchen.com/goan-mackerel-curry-bangdyache-hooman-recipe",
+  "notes": "Source gives fish in pieces, not grams. Oil amount is missing"
+ },
+ {
+  "localName": "Goan Fish Curry",
+  "englishName": "Surmai in coconut gravy",
+  "state": "Goa",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "surmai (fish) 500 g",
+   "coconut 1 cup",
+   "coconut milk 1 cup",
+   "onion 0.5 cup",
+   "tomatoes 0.5 cup",
+   "oil 3 tbsp",
+   "tamarind paste 2 tsp",
+   "lime juice 1 tbsp"
+  ],
+  "spices": [
+   "coriander seeds 2 tbsp",
+   "cumin seeds 2 tsp",
+   "Kashmiri dry chillies 8-10",
+   "garlic 5-6 cloves",
+   "black pepper 1 tsp",
+   "cloves 1 tsp",
+   "cinnamon 1 inch",
+   "green chillies 2-3",
+   "Kashmiri chilli powder 2 tsp",
+   "turmeric 0.5 tsp",
+   "salt 2.5 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "fish"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/goan-fish-curry-recipe/",
+  "notes": "Surmai costs a lot. Another fish can be used"
+ },
+ {
+  "localName": "Chicken Xacuti",
+  "englishName": "Goan chicken in roasted coconut masala",
+  "state": "Goa",
+  "region": "West",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "chicken 500 g",
+   "coconut 0.5 cup",
+   "onion 1",
+   "oil 2 tbsp + 0.5 tsp",
+   "tamarind water 0.5 cup",
+   "garlic 8 cloves",
+   "ginger 1.5 inch"
+  ],
+  "spices": [
+   "Kashmiri dry chillies 8",
+   "poppy seeds 2 tbsp",
+   "cloves 4",
+   "cinnamon 1 inch",
+   "black pepper 15",
+   "cumin seeds 1.5 tsp",
+   "coriander seeds 1.5 tbsp",
+   "fennel 1 tbsp",
+   "turmeric 1 tsp",
+   "sesame seeds 0.5 tsp",
+   "fenugreek seeds 0.25 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [
+   "sesame"
+  ],
+  "sourceName": "Archana's Kitchen",
+  "sourceUrl": "https://archanaskitchen.com/chicken-xacuti-recipe",
+  "notes": "Many spices, so it takes longer to cook"
+ },
+ {
+  "localName": "Chicken Kosa",
+  "englishName": "Semi-dry chicken curry",
+  "state": "Chhattisgarh",
+  "region": "Central",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "1",
+  "mainIngredients": [
+   "chicken 250 g",
+   "curd 0.25 cup",
+   "onion 1",
+   "tomato puree 0.25 cup",
+   "oil 1 tbsp"
+  ],
+  "spices": [
+   "ginger-garlic paste 1 tbsp",
+   "turmeric 0.25 tsp",
+   "red chilli powder 0.5 tsp",
+   "cinnamon 0.5 stick",
+   "cardamom 1.25",
+   "cloves 1.25",
+   "garam masala 0.5 tsp",
+   "kasuri methi 0.5 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chicken",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk"
+  ],
+  "sourceName": "Slurrp",
+  "sourceUrl": "https://slurrp.com/recipes/chicken-kosa-1611365447",
+  "notes": "Page tags it Chhattisgarh, but similar dishes are common in Bengal. Cardamom and cloves are misprinted on the page, so check before use"
+ },
+ {
+  "localName": "Bhopali Murgh Rezala",
+  "englishName": "Chicken in green coriander gravy",
+  "state": "Madhya Pradesh",
+  "region": "Central",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "chicken 750 g",
+   "curd 0.5 cup",
+   "ghee 2 tbsp + 1 tsp",
+   "fried onions 0.25 cup + 2 tbsp",
+   "almond, poppy seed and coconut paste 2 tbsp",
+   "coriander leaves 2 cups",
+   "lemon juice 1 tbsp",
+   "boiled egg (garnish)"
+  ],
+  "spices": [
+   "cinnamon 1 stick",
+   "cloves 5-6",
+   "green cardamom 4-5",
+   "ginger paste 1 tbsp",
+   "garlic paste 1-2 tbsp",
+   "coriander powder 1 tbsp",
+   "clove powder 0.25 tsp",
+   "mace 0.25 tsp",
+   "black pepper 0.5 tsp",
+   "nutmeg 1 pinch",
+   "saffron 1 pinch",
+   "green chillies 11-12",
+   "salt to taste"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "egg",
+   "chicken",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "tree nuts",
+   "milk",
+   "egg"
+  ],
+  "sourceName": "Zee Zest",
+  "sourceUrl": "https://zeezest.com/recipes/watch-bhopali-murgh-rezala-recipe-by-chef-pankaj-bhadouria-215",
+  "notes": "Rich weekend dish. Servings missing"
+ },
+ {
+  "localName": "Kadaknath Curry",
+  "englishName": "Black chicken curry",
+  "state": "Madhya Pradesh",
+  "region": "Central",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "black chicken 500 g",
+   "onions 2",
+   "garlic 1 whole",
+   "wheat flour 1 tbsp",
+   "mustard oil (no amount)"
+  ],
+  "spices": [
+   "turmeric 1 tsp",
+   "dry red chillies 4-5",
+   "coriander leaves",
+   "salt"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [
+   "mustard",
+   "gluten"
+  ],
+  "sourceName": "Licious",
+  "sourceUrl": "https://www.licious.in/blog/recipe/black-chicken-curry-recipe",
+  "notes": "Kadaknath is a costly local breed. Servings and oil amount are missing"
+ },
+ {
+  "localName": "Egg Benjo",
+  "englishName": "Indore omelette in bread",
+  "state": "Madhya Pradesh",
+  "region": "Central",
+  "meals": [
+   "breakfast",
+   "snack"
+  ],
+  "diet": "egg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "eggs (no amount)",
+   "onion (no amount)",
+   "tomatoes (no amount)",
+   "butter 1 tbsp",
+   "bread or pav (no amount)"
+  ],
+  "spices": [
+   "green chillies",
+   "coriander leaves",
+   "turmeric",
+   "Kashmiri chilli powder",
+   "coriander or tamarind chutney",
+   "salt"
+  ],
+  "useTag": "Not for daily plans",
+  "proteinFoods": [
+   "egg"
+  ],
+  "allergyWords": [
+   "milk",
+   "gluten",
+   "egg"
+  ],
+  "sourceName": "Editorji",
+  "sourceUrl": "https://www.editorji.com/lifestyle-news/food/what-is-egg-benjo-a-popular-street-food-from-indore-know-how-to-make-it-at-home-1705556575484",
+  "notes": "Street food. Only the butter amount is given, so you must weigh the rest"
+ },
+ {
+  "localName": "Bihari Chicken Curry",
+  "englishName": "Chicken curry with whole garlic",
+  "state": "Bihar",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "chicken with bone 1 kg",
+   "mustard oil 0.75 cup",
+   "onions 1.5 cups",
+   "tomato puree 1.5 cups",
+   "curd 0.5 cup",
+   "ghee 2 tbsp",
+   "garlic 2 whole",
+   "lime juice 1 tbsp"
+  ],
+  "spices": [
+   "ginger-garlic paste 2 tbsp",
+   "Kashmiri chilli powder 2 tbsp + 1 tsp",
+   "turmeric 1 tbsp + 1 tsp",
+   "coriander powder 2 tbsp",
+   "garam masala 1 tsp",
+   "cumin powder 1 tsp",
+   "coriander leaves 2 tbsp",
+   "salt 2 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chicken",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Whisk Affair",
+  "sourceUrl": "https://www.whiskaffair.com/bihari-chicken-curry-recipe/",
+  "notes": "0.75 cup oil is very high"
+ },
+ {
+  "localName": "Bihari Machhli",
+  "englishName": "Rohu fish curry",
+  "state": "Bihar",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "rohu (fish) 6 pieces",
+   "oil 1 tbsp",
+   "mustard oil 2 tbsp",
+   "tomatoes 0.5 cup",
+   "garlic 10 cloves"
+  ],
+  "spices": [
+   "turmeric 3 tsp",
+   "red chilli powder 2 tsp",
+   "cumin seeds 1 tsp",
+   "green chillies 2",
+   "black pepper 1 tsp",
+   "garam masala 1 tsp",
+   "coriander leaves 2 tsp",
+   "fenugreek seeds 1 tsp",
+   "bay leaves 2",
+   "mustard seeds 1 tbsp",
+   "salt 3.5 tsp"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "mustard",
+   "fish"
+  ],
+  "sourceName": "Siasat",
+  "sourceUrl": "https://archive.siasat.com/news/recipe-bihari-fish-curry-1458648",
+  "notes": "Servings missing. Fish is in pieces, not grams"
+ },
+ {
+  "localName": "Jamshedpur Chicken Curry",
+  "englishName": "Home chicken curry",
+  "state": "Jharkhand",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "not given",
+  "mainIngredients": [
+   "chicken 500 g",
+   "onions 3 medium",
+   "tomatoes 200 g",
+   "oil 1 tbsp",
+   "mustard oil 4 tbsp"
+  ],
+  "spices": [
+   "ginger paste 2 tbsp",
+   "garlic paste 2 tbsp",
+   "whole garam masala 10 g",
+   "whole red chilli 1",
+   "red chilli powder 1 tsp",
+   "garam masala 1 tsp",
+   "turmeric 0.5 tsp",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [
+   "mustard"
+  ],
+  "sourceName": "Bihar and Jharkhand",
+  "sourceUrl": "https://biharandjharkhand.com/recipe/ranjana_chickencurry.htm",
+  "notes": "Home cook from Jamshedpur. The dish name is ours. Servings missing"
+ },
+ {
+  "localName": "Machha Jhola",
+  "englishName": "Rohu fish and potato curry",
+  "state": "Odisha",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "rohu (fish) 8 pieces",
+   "potatoes 2 large",
+   "onion 1 large",
+   "tomato 1 large",
+   "mustard oil 4 tbsp"
+  ],
+  "spices": [
+   "ginger-garlic paste 2 tbsp",
+   "coriander powder 1 tbsp",
+   "cumin powder 0.5 tbsp",
+   "red chilli powder 1 tsp",
+   "garam masala 0.5 tsp",
+   "turmeric 0.5 tsp",
+   "panch phoron 0.25 tsp",
+   "dry red chillies 2",
+   "bay leaves 2",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "mustard",
+   "fish"
+  ],
+  "sourceName": "Outlook Traveller",
+  "sourceUrl": "https://oteats.outlooktraveller.com/recipes/machha-jhola-recipe-a-home-style-fish-curry-for-your-kitchen-experiments",
+  "notes": "Source gives fish in pieces, not grams"
+ },
+ {
+  "localName": "Chicken Kasha",
+  "englishName": "Semi-dry chicken curry",
+  "state": "Odisha",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "2",
+  "mainIngredients": [
+   "chicken 500 g",
+   "onions 2",
+   "tomatoes 2",
+   "oil (no amount)"
+  ],
+  "spices": [
+   "ginger-garlic paste 2 tbsp",
+   "turmeric 1 tsp",
+   "red chilli powder 1 tsp",
+   "coriander powder 1 tsp",
+   "whole spices",
+   "coriander leaves",
+   "salt to taste"
+  ],
+  "useTag": "Check amounts first",
+  "proteinFoods": [
+   "chicken"
+  ],
+  "allergyWords": [],
+  "sourceName": "Slurrp",
+  "sourceUrl": "https://slurrp.com/amp/recipes/chicken-kasha-semi-dry-chicken-curry-from-odisha-1611365456",
+  "notes": "Oil amount is missing"
+ },
+ {
+  "localName": "Murgir Jhol",
+  "englishName": "Chicken and potato curry",
+  "state": "West Bengal",
+  "region": "East",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "chicken 1 kg",
+   "potatoes 200 g",
+   "onions 325 g",
+   "curd 60 g",
+   "mustard oil 40 g",
+   "ginger paste 25 g",
+   "garlic 8 g",
+   "sugar 10 g",
+   "lime juice 5 g"
+  ],
+  "spices": [
+   "green chillies 4",
+   "turmeric 18 g",
+   "red chilli powder 2 g",
+   "garam masala 2 g",
+   "dry red chillies 2",
+   "bay leaves 2",
+   "cardamom 3",
+   "cloves 3",
+   "cinnamon 1",
+   "black pepper 8",
+   "coriander leaves 10 g (optional)",
+   "salt 28 g"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chicken",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "mustard",
+   "milk"
+  ],
+  "sourceName": "Bong Eats",
+  "sourceUrl": "https://www.bongeats.com/recipe/chicken-curry",
+  "notes": "Source title: Chicken Curry. All main amounts are in grams"
+ },
+ {
+  "localName": "Chicken Curry",
+  "englishName": "Simple home chicken curry",
+  "state": "All India (common)",
+  "region": "All",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "3",
+  "mainIngredients": [
+   "chicken 500 g",
+   "oil 2-3 tbsp",
+   "onions 1 cup",
+   "tomatoes 0.5 cup",
+   "curd 0.25 cup (or 12 cashews)"
+  ],
+  "spices": [
+   "green chillies 1-2",
+   "ginger-garlic paste 1 tbsp",
+   "turmeric 0.25 tsp",
+   "Kashmiri chilli powder 1 tsp",
+   "garam masala 1-1.5 tsp",
+   "coriander powder 1 tsp",
+   "bay leaf 1 or curry leaves 1 sprig",
+   "cloves 4",
+   "cinnamon 2 inch",
+   "green cardamom 3",
+   "coriander or mint leaves 2 tbsp",
+   "salt 0.5-0.75 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "chicken",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "tree nuts",
+   "milk"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/chicken-curry",
+  "notes": ""
+ },
+ {
+  "localName": "Anda Masala",
+  "englishName": "Egg curry",
+  "state": "All India (common)",
+  "region": "All",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "egg",
+  "sourceServings": "6",
+  "mainIngredients": [
+   "eggs 6",
+   "oil 4 tbsp",
+   "onions 1.5 cups",
+   "tomatoes 0.5 cup",
+   "curd 0.25 cup",
+   "besan 0.5 tbsp"
+  ],
+  "spices": [
+   "bay leaf 1",
+   "cinnamon 1",
+   "cardamom 1",
+   "black cardamom 1",
+   "black pepper 3",
+   "cloves 3",
+   "cumin seeds 1 tsp",
+   "ginger-garlic paste 1 tbsp",
+   "green chilli 1",
+   "coriander leaves 0.25 cup",
+   "turmeric 0.5 tsp",
+   "chilli powder 1.5 tsp",
+   "coriander-cumin powder 1 tsp",
+   "garam masala 0.25 tsp",
+   "kasuri methi 0.5 tbsp",
+   "salt to taste"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "egg",
+   "besan",
+   "curd / milk"
+  ],
+  "allergyWords": [
+   "milk",
+   "egg"
+  ],
+  "sourceName": "Tarla Dalal",
+  "sourceUrl": "https://www.tarladalal.com/egg-curry-recipe-42114r",
+  "notes": "Amounts were read from the page's step list. One egg per person is low protein"
+ },
+ {
+  "localName": "Chepala Pulusu",
+  "englishName": "Fish in tamarind gravy",
+  "state": "Andhra Pradesh",
+  "region": "South",
+  "meals": [
+   "lunch",
+   "dinner"
+  ],
+  "diet": "non-veg",
+  "sourceServings": "4",
+  "mainIngredients": [
+   "firm fish 1 kg",
+   "onions 1 cup",
+   "oil 4-5 tbsp",
+   "tamarind 2-3 tbsp",
+   "cashews 10 (or poppy seeds 2 tbsp or coconut 0.5 cup)",
+   "lemon juice 1 tbsp"
+  ],
+  "spices": [
+   "curry leaves 1 sprig",
+   "green chillies 2-3",
+   "ginger-garlic paste 1 tbsp",
+   "coriander leaves 8 stalks",
+   "red chilli powder 1-1.5 tsp",
+   "turmeric 0.25 tsp",
+   "garam masala 2 tsp",
+   "bay leaf 1 (optional)",
+   "cloves 4 (optional)",
+   "cinnamon 1 inch (optional)",
+   "cumin seeds 0.5 tsp",
+   "green cardamom 1 (optional)",
+   "salt 0.75 tsp"
+  ],
+  "useTag": "Ready to use",
+  "proteinFoods": [
+   "fish"
+  ],
+  "allergyWords": [
+   "tree nuts",
+   "fish"
+  ],
+  "sourceName": "Swasthi's Recipes",
+  "sourceUrl": "https://www.indianhealthyrecipes.com/fish-pulusu-south-indian-fish-curry-recipe/",
+  "notes": "250 g fish per person is a big portion"
+ }
+]

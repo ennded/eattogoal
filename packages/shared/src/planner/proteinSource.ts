@@ -26,9 +26,21 @@ export function proteinSourceOfFood(name: string): ProteinSource {
  * A recipe with no known protein gives 'other'.
  */
 export function mainProteinSource(recipe: PlannerRecipe, foods: FoodLookup): ProteinSource {
+  let ofRecipe = knownSources.get(foods);
+  if (!ofRecipe) knownSources.set(foods, (ofRecipe = new WeakMap()));
+  let source = ofRecipe.get(recipe);
+  if (!source) ofRecipe.set(recipe, (source = findMainSource(recipe, foods)));
+  return source;
+}
+
+/** Asked for every dish of every day. Recipes and foods do not change after they are loaded. */
+const knownSources = new WeakMap<FoodLookup, WeakMap<PlannerRecipe, ProteinSource>>();
+
+function findMainSource(recipe: PlannerRecipe, foods: FoodLookup): ProteinSource {
   let best: ProteinSource = 'other';
   let bestGrams = 0;
-  for (const ingredient of recipe.ingredients) {
+  // The dish decides, not the rice or roti next to it.
+  for (const ingredient of (recipe.plain ?? recipe).ingredients) {
     const food = foods[ingredient.foodId];
     if (!food) continue;
     const proteinGrams = (ingredient.rawGrams * food.proteinPer100g) / 100;

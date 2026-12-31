@@ -17,8 +17,20 @@ const NAME_RULES: readonly NameRule[] = [
   { allergen: 'egg', match: /\beggs?\b/ },
   {
     allergen: 'milk',
-    match: /\bmilk\b|\bcurd\b|\bdahi\b|yogh?urt|\bpaneer\b|\bghee\b|\bbutter\b|buttermilk|\bcheese\b|\bkhoa\b|\bmawa\b/,
-    ignore: /(coconut|soya?|almond|oat|peanut|cocoa) (milk|butter)/g,
+    match: /\bmilk\b|\bcurd\b|\bdahi\b|yogh?urt|\bpaneer\b|\bghee\b|\bbutter\b|buttermilk|\bcheese\b|\bkhoa\b|\bmawa\b|\bcream\b|\bmalai\b|\bmakk?han\b|\blassi\b|\bchaas\b|\btaak\b|\brabdi\b|\bchh?ena\b|\bwhey\b/,
+    ignore: /(coconut|soya?|almond|cashew|rice|oat|peanut|cocoa) (milk|butter|cream)|cream of (tartar|rice|wheat)|butter beans?/g,
+  },
+  // Coconut and nutmeg are not tree nuts. Charoli is from the cashew family.
+  { allergen: 'tree_nut', match: /\bcashews?\b|\bkaju\b|\balmonds?\b|\bbadam\b|\bwalnuts?\b|\bakhrot\b|\bpistachios?\b|\bpista\b|\bhazelnuts?\b|\bpecans?\b|\bmacadamias?\b|\bbrazil nuts?\b|\bpine nuts?\b|\bchilgoza\b|\bcharoli\b|\bchironji\b|\bmixed nuts\b|\bdry fruits?\b/ },
+  {
+    allergen: 'fish',
+    match: /\bfish\b|\bmach?hh?li\b|\bmaachh?\b|\brohu\b|\bk?catla\b|\bkatla\b|\bhilsa\b|\bilish\b|\bpomfret\b|\bpaplet\b|\bsurmai\b|\bmackerel\b|\bbangda\b|\brawas\b|\bsalmon\b|\btuna\b|\bsardines?\b|\bmathi\b|\banchov(y|ies)\b|\bnethili\b|\bbombil\b|\bbombay duck\b|\bbasa\b|\btilapia\b|\bcarp\b|\bcod\b|\btrout\b|\bbhetki\b|\bbarramundi\b|\bseer\b/,
+    ignore: /(cray|cuttle|shell|jelly) fish/g,
+  },
+  {
+    allergen: 'shellfish',
+    match: /shell ?fish|\bprawns?\b|\bshrimps?\b|\bjhinga\b|\bkolambi\b|\bchingri\b|\bcrabs?\b|\bkekda\b|\blobsters?\b|\bcray ?fish\b|\bclams?\b|\btisrya\b|\bmussels?\b|\boysters?\b|\bscallops?\b|\bsquids?\b|\bcalamari\b|\bcuttle ?fish\b|\boctopus\b/,
+    ignore: /oyster mushrooms?/g,
   },
   { allergen: 'gluten', match: /wheat|\batta\b|\bmaida\b|\brava\b|\bsuji\b|semolina|\boats?\b|barley|\bhing\b|asafoetida/, ignore: /buckwheat|oat milk/g },
 ];

@@ -63,6 +63,14 @@ function alsoBuyText(items: Extra['items']): string {
   return `. Also buy: ${first.name} ${formatGrams(first.grams)}${items.length > 1 ? ` and ${items.length - 1} more` : ''}`;
 }
 
+/** A swap takes the added fruit of the day out when no dish fits with it. Undo brings it back. */
+function fruitText(before: PlanResponse, after: PlanResponse, date: string): string {
+  const added = (plan: PlanResponse) => plan.days.find((d) => d.date === date)?.meals.filter((m) => m.isAdded) ?? [];
+  const left = new Set(added(after).map((m) => m.recipeId));
+  const gone = added(before).filter((m) => !left.has(m.recipeId)).map((m) => m.name);
+  return gone.length > 0 ? `. ${gone.join(' and ')} removed so the meal fits` : '';
+}
+
 /** What to say when a change was not saved. The plan on screen was not touched. */
 function keptText(err: unknown, keeps: string | undefined): string {
   const wait = waitProblem(err);
@@ -142,7 +150,7 @@ export function usePlanChanges(current: CurrentPlanResponse | null | undefined, 
         return;
       }
       setNote({
-        message: `${said}${leaveOut?.length ? `. ${leaveOutText(leaveOut)}` : ''}${alsoBuyText(alsoBuy)}${overText ? `. ${overText}` : ''}`,
+        message: `${said}${change.kind === 'swap' ? fruitText(sentPlan, next, change.date) : ''}${leaveOut?.length ? `. ${leaveOutText(leaveOut)}` : ''}${alsoBuyText(alsoBuy)}${overText ? `. ${overText}` : ''}`,
         ...(undoId ? { action: 'undo' as const } : {}),
         ...(undoId || overText || alsoBuy.length > 0 ? { durationMs: UNDO_MS } : {}),
       });

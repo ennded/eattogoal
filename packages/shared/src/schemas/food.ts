@@ -27,6 +27,8 @@ export const foodInputSchema = z.object({
   gramsPerPiece: z.number().positive().max(5000).optional(),
   /** About how much one bunch weighs as sold. An estimate, for shops that sell by the bunch. */
   gramsPerBunch: z.number().positive().max(5000).optional(),
+  /** The part of the bought weight that is eaten: 0.72 for an orange without peel. Missing: all of it (1). */
+  ediblePart: z.number().positive().max(1).optional(),
   dietType: dietTypeSchema,
   jainSafe: z.boolean().default(false),
   allergens: z.array(allergenSchema).default([]),

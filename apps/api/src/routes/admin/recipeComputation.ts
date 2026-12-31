@@ -1,5 +1,5 @@
 import type { RecipeIngredient, RecipeSeasonings } from '@eat2goal/shared';
-import { computeRecipeNutrition, type FoodNutritionSource } from '@eat2goal/shared';
+import { computeRecipeNutrition, gramsToBuy, type FoodNutritionSource } from '@eat2goal/shared';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { FoodModel, type FoodDocument } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
@@ -24,11 +24,16 @@ export const plainSeasonings = (seasonings: RecipeSeasonings | undefined): Recip
 /**
  * Looks up a GroceryItem that lists each ingredient's food, so a recipe's cost can be
  * estimated even though recipes only reference raw Foods, not purchasable GroceryItems.
+ * The price is for the food as it is bought, with peel (see `ediblePart`).
  * An ingredient with no matching grocery item contributes 0 to the cost.
  */
 export async function computeCostPerServing(ingredients: RecipeIngredient[]): Promise<number> {
   const foodIds = ingredients.map((ingredient) => ingredient.foodId);
-  const groceryItems = await GroceryItemModel.find({ foodIds: { $in: foodIds } });
+  const [groceryItems, peeled] = await Promise.all([
+    GroceryItemModel.find({ foodIds: { $in: foodIds } }),
+    FoodModel.find({ _id: { $in: foodIds }, ediblePart: { $exists: true } }).select('ediblePart').lean(),
+  ]);
+  const foodById = new Map(peeled.map((food) => [food._id.toString(), food]));
 
   const pricePer100gByFoodId = new Map<string, number>();
   for (const item of groceryItems) {
@@ -43,7 +48,7 @@ export async function computeCostPerServing(ingredients: RecipeIngredient[]): Pr
   for (const ingredient of ingredients) {
     const pricePer100g = pricePer100gByFoodId.get(ingredient.foodId);
     if (pricePer100g !== undefined) {
-      cost += (ingredient.rawGrams / 100) * pricePer100g;
+      cost += (gramsToBuy(ingredient.rawGrams, foodById.get(ingredient.foodId)) / 100) * pricePer100g;
     }
   }
 

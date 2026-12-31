@@ -194,6 +194,9 @@ describe('scoreRecipe: style and region', () => {
   it('matching the region adds points', () => {
     expect(score(recipe(), ctx({ region: 'north_indian' }))).toBeCloseTo(base + SCORE_WEIGHTS.regionMatch, 6);
     expect(score(recipe(), ctx({ region: 'bengali' }))).toBeCloseTo(base, 6);
+    for (const region of ['west_indian', 'east_indian'] as const) expect(score(recipe({ regions: [region] }), ctx({ region }))).toBeCloseTo(base + SCORE_WEIGHTS.regionMatch, 6);
+    // Saved before, cannot be picked any more: fewer points, but still some
+    expect(score(recipe({ regions: ['west_indian', 'gujarati'] }), ctx({ region: 'gujarati' }))).toBeCloseTo(base + SCORE_WEIGHTS.regionMatchOlder, 6);
   });
 });
 

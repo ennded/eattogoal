@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { Types } from 'mongoose';
 import { FoodModel } from '../models/Food.js';
 import { GroceryItemModel } from '../models/GroceryItem.js';
+import { PortionMeasureModel } from '../models/PortionMeasure.js';
 import { RecipeModel } from '../models/Recipe.js';
 import { importSampleData } from '../seed.js';
 import { clearMongoCollections, startMongoMemory, stopMongoMemory } from '../test/mongoMemory.js';
@@ -78,6 +79,30 @@ describe('updateRecipes', () => {
     expect(report).toContain('Recipe Gone: not found, skipped');
   });
 
+  it('links versions of the same dish on saved recipes, and adds a home recipe with its side and source', async () => {
+    const source = { name: 'Mock kitchen', url: 'https://example.com/dal' };
+    const data = {
+      ...DATA,
+      recipes: [
+        ...DATA.recipes.map((r) => (r.previousName === 'Dal Tadka' ? { ...r, sameDish: 'dal-tadka' } : r)),
+        recipe('Dal Tadka Home (Dal)', ['Toor Dal'], { seasonings: [], mainSide: 'rice', sameDish: 'dal-tadka', source, optionalItems: ['Cream'], plainOil: true }),
+      ],
+    } as unknown as UpdateData;
+    expect((await updateRecipes(data, false)).report.join('\n')).toContain('linked as the same dish: dal-tadka');
+    await updateRecipes(data, true);
+    expect((await RecipeModel.findOne({ name: 'Dal Tadka (Tempered Lentils)' }).lean())).toMatchObject({ sameDish: 'dal-tadka', status: 'approved' });
+    expect((await RecipeModel.findOne({ name: 'Dal Tadka Home (Dal)' }).lean())).toMatchObject({ status: 'draft', mainSide: 'rice', sameDish: 'dal-tadka', source, optionalItems: ['Cream'], plainOil: true });
+
+    // The side changes later: also on a saved home recipe. The meals change only while it is a draft.
+    const later = (mainSide: string, mealTypes: string[]) => ({ ...data, recipes: data.recipes.map((r) => (r.name === 'Dal Tadka Home (Dal)' ? { ...r, mainSide, mealTypes } : r)) }) as unknown as UpdateData;
+    const home = async () => (await RecipeModel.findOne({ name: 'Dal Tadka Home (Dal)' }).lean())!;
+    await updateRecipes(later('roti', ['breakfast', 'lunch']), true);
+    expect(await home()).toMatchObject({ mainSide: 'roti', mealTypes: ['breakfast', 'lunch'], status: 'draft' });
+    await RecipeModel.updateOne({ name: 'Dal Tadka Home (Dal)' }, { status: 'approved' });
+    await updateRecipes(later('poli', ['dinner']), true);
+    expect(await home()).toMatchObject({ mainSide: 'poli', mealTypes: ['breakfast', 'lunch'], status: 'approved' });
+  });
+
   it('keeps masala and names a person set, and a second run changes nothing', async () => {
     await RecipeModel.updateOne({ name: 'Dal Tadka' }, { seasonings: [{ id: 'sesame_seeds', sure: true }] });
     await FoodModel.updateOne({ name: 'Toor Dal' }, { displayName: 'Arhar Dal' });
@@ -128,10 +153,21 @@ describe('updateRecipes', () => {
     expect(JSON.stringify(await MealPlanModel.find().lean())).toBe(before);
   });
 
+  it('adds a missing portion measure for a new dish, and never changes a saved one', async () => {
+    const data = { ...DATA, portionMeasures: [{ name: '1 katori', grams: 999 }, { name: '1 piece', grams: 150 }], recipes: [recipe('Guava', ['Rajma'], { servingMeasure: { portionMeasureName: '1 piece', quantity: 1 }, seasonings: [] })] } as unknown as UpdateData;
+    const preview = await updateRecipes(data, false);
+    expect(preview.report).toEqual(expect.arrayContaining(['Portion measure 1 piece: would be added', 'Recipe Guava: would be added as draft']));
+    expect(await PortionMeasureModel.countDocuments()).toBe(1);
+    await updateRecipes(data, true);
+    const piece = (await PortionMeasureModel.findOne({ name: '1 piece' }))!;
+    expect(await RecipeModel.findOne({ name: 'Guava' })).toMatchObject({ status: 'draft', servingMeasure: { portionMeasureId: piece._id } });
+    expect((await PortionMeasureModel.findOne({ name: '1 katori' }))?.grams).toBe(150);
+  });
+
   it('has nothing to do on a database made from the real files', async () => {
     await clearMongoCollections();
-    const data = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), recipes: await readDataFile('recipes') } as UpdateData;
-    await importSampleData({ ...data, portionMeasures: await readDataFile('portionMeasures') });
+    const data = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), portionMeasures: await readDataFile('portionMeasures'), recipes: await readDataFile('recipes') } as UpdateData;
+    await importSampleData({ ...data, portionMeasures: data.portionMeasures! });
     expect((await updateRecipes(data, true)).report).toEqual([]);
   }, 60_000);
 });

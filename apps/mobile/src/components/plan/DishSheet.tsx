@@ -35,6 +35,8 @@ function blockedText({ reason, allergens = [] }: NonNullable<PlanDish['blocked']
       return 'Already in this meal';
     case 'meal_full':
       return 'You already added 2 dishes to this meal';
+    case 'same_dish':
+      return 'Another version of this dish is already in this week';
   }
 }
 

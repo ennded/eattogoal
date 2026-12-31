@@ -98,9 +98,11 @@ describe('Food habits (mockup 10)', () => {
     });
   });
 
-  it('offers only North, South and Maharashtra', async () => {
+  it('offers North, South, Maharashtra, West and East & North-East', async () => {
     await renderWithQuery(<FoodScreen />);
-    expect(screen.getAllByTestId(/^region-/).map((c) => c.props.testID)).toEqual(['region-north_indian', 'region-south_indian', 'region-maharashtrian']);
+    expect(screen.getAllByTestId(/^region-/).map((c) => c.props.testID)).toEqual(['region-north_indian', 'region-south_indian', 'region-maharashtrian', 'region-west_indian', 'region-east_indian']);
+    expect(screen.getByText('West')).toBeTruthy();
+    expect(screen.getByText('East & North-East')).toBeTruthy();
   });
 
   it('shows the API message and stays here when saving fails', async () => {

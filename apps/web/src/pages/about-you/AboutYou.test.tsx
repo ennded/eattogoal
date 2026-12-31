@@ -123,6 +123,13 @@ describe('AboutYouFlow resume', () => {
     expect(screen.getByText('What do you eat?')).toBeTruthy();
   });
 
+  it('offers the West and East & North-East regions', () => {
+    useProfileStore.getState().setCurrentStep(2);
+    renderFlow();
+    expect(screen.getByRole('button', { name: 'West' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'East & North-East' })).toBeTruthy();
+  });
+
   it('shows activity step heading when currentStep is 1', () => {
     useProfileStore.getState().setCurrentStep(1);
     renderFlow();

@@ -445,6 +445,8 @@ describe('PATCH /admin/foods/:id', () => {
     const saved = await patchFood(foodId, { gramsPerPiece: 110, gramsPerBunch: 240 });
     expect(saved.body).toMatchObject({ gramsPerPiece: 110, gramsPerBunch: 240 });
     expect((await patchFood(foodId, { gramsPerPiece: 0 })).status).toBe(400);
+    expect((await patchFood(foodId, { ediblePart: 0.78 })).body).toMatchObject({ ediblePart: 0.78 });
+    for (const ediblePart of [0, -1, 1.1]) expect((await patchFood(foodId, { ediblePart })).status).toBe(400);
   });
 
   it('recalculates the recipes that use the food, and keeps their status and raw grams', async () => {

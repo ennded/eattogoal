@@ -19,6 +19,7 @@ import { PortionMeasureModel } from './models/PortionMeasure.js';
 import { GroceryItemModel } from './models/GroceryItem.js';
 import { RecipeModel } from './models/Recipe.js';
 import { computeCostPerServing, toFoodSource } from './routes/admin/recipeComputation.js';
+import { readAllRecipes } from './scripts/checkRecipes.js';
 
 const SAMPLE_SOURCE = 'Sample data';
 const SAMPLE_TAG = 'sample';
@@ -50,6 +51,11 @@ interface RawRecipe {
   previousName?: string;
   seasonings?: unknown;
   hidden?: boolean;
+  mainSide?: string;
+  sameDish?: string;
+  source?: unknown;
+  optionalItems?: string[];
+  plainOil?: boolean;
   ingredients?: { foodName: string; rawGrams: number }[];
   mealTypes?: string[];
   regions?: string[];
@@ -119,7 +125,7 @@ export async function importSampleData(
     }
 
     // These file values are only starting values: a saved one (for example edited by an admin) is kept.
-    const { densityGPerMl, gramsPerPiece, gramsPerBunch, ...value } = { ...result.data, source: hasSource(row) ? result.data.source : SAMPLE_SOURCE };
+    const { densityGPerMl, gramsPerPiece, gramsPerBunch, ediblePart, ...value } = { ...result.data, source: hasSource(row) ? result.data.source : SAMPLE_SOURCE };
     const doc = await FoodModel.findOneAndUpdate(
       { name: value.name },
       { $set: value },
@@ -128,7 +134,7 @@ export async function importSampleData(
     if (!doc) {
       throw new Error(`Failed to upsert food "${value.name}"`);
     }
-    for (const [field, start] of Object.entries({ densityGPerMl, gramsPerPiece, gramsPerBunch })) {
+    for (const [field, start] of Object.entries({ densityGPerMl, gramsPerPiece, gramsPerBunch, ediblePart })) {
       if (start !== undefined) {
         await FoodModel.updateOne({ _id: doc._id, [field]: { $exists: false } }, { $set: { [field]: start } });
       }
@@ -251,6 +257,11 @@ export async function importSampleData(
       status: recipeStatus,
       seasonings: row.seasonings,
       hidden: row.hidden,
+      mainSide: row.mainSide,
+      sameDish: row.sameDish,
+      source: row.source,
+      optionalItems: row.optionalItems,
+      plainOil: row.plainOil,
     };
 
     const result = recipeInputSchema.safeParse(candidate);
@@ -339,7 +350,7 @@ async function main(): Promise<void> {
     readJsonFile('data/foods.json'),
     readJsonFile('data/portionMeasures.json'),
     readJsonFile('data/groceryItems.json'),
-    readJsonFile('data/recipes.json'),
+    readAllRecipes(),
   ]);
 
   await mongoose.connect(env.MONGODB_URI);

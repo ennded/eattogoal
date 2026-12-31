@@ -35,6 +35,8 @@ const EXPECTED: Record<string, string> = {
   // Snacks
   'Soya Chaat': 'gs', 'Tofu Tikka': 'gkms', 'Soya Sundal': 'gms', 'Moong Kosambari': 'gm', 'Verkadalai Sundal': 'gmp', 'Kakdi Dahi Koshimbir': 'gkm',
   'Soya Kakdi Bhel': 'gs', 'Besan Dhokla': 'gkmt', 'Chana Dahi Chaat': 'gk', 'Palak Raita': 'gkm', 'Chana Sundal': 'gm', 'Moong Shengdana Usal': 'gmpt',
+  // Plain fruit
+  Amrud: '', Papita: '', Seb: '', Santra: '', Tarbooz: '',
 };
 const LETTERS: Record<string, Allergen> = { g: 'gluten', k: 'milk', m: 'mustard', p: 'peanut', s: 'soy', t: 'sesame' };
 
@@ -48,7 +50,7 @@ describe('allergens of the sample recipes', () => {
   });
 
   it('every recipe, old and new, says what its masala is', () => {
-    expect(recipes).toHaveLength(139);
+    expect(recipes).toHaveLength(144);
     for (const recipe of recipes) expect(Array.isArray(recipe.seasonings), recipe.name).toBe(true);
   });
 

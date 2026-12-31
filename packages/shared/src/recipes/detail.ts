@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { leaveOutIdSchema } from '../nutrition/leaveOut.js';
 import { allergenSchema, userDietTypeSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
-import { cookMinutesSchema, nutritionPerServingSchema, recipeStepsSchema } from '../schemas/recipe.js';
+import { cookMinutesSchema, nutritionPerServingSchema, recipeSourceSchema, recipeStepsSchema } from '../schemas/recipe.js';
 
 export const recipeDetailIngredientSchema = z.object({
   foodId: objectIdString,
@@ -12,7 +12,18 @@ export const recipeDetailIngredientSchema = z.object({
 });
 export type RecipeDetailIngredient = z.infer<typeof recipeDetailIngredientSchema>;
 
-/** GET /recipes/:id: one recipe, per single serving. */
+/** One part of a meal: the dish, or what is eaten with it. */
+export const recipePartSchema = z.object({
+  name: z.string().min(1),
+  /** Whole pieces in one serving, such as 2 bhakri. */
+  pieces: z.number().positive().optional(),
+  /** The amount is our own, not from a source. */
+  ownAmount: z.boolean().optional(),
+  ingredients: z.array(recipeDetailIngredientSchema),
+});
+export type RecipePart = z.infer<typeof recipePartSchema>;
+
+/** GET /recipes/:id: one recipe, per single serving. With ?sides= everything counts the sides too. */
 export const recipeDetailResponseSchema = z.object({
   id: objectIdString,
   name: z.string().min(1),
@@ -31,6 +42,13 @@ export const recipeDetailResponseSchema = z.object({
   /** This user's diet type, when the dish does not fit it. */
   dietAlert: userDietTypeSchema.optional(),
   nutrition: nutritionPerServingSchema,
+  /** The dish and each side, when the meal has sides. `ingredients` has all of them together. */
+  parts: z.array(recipePartSchema).optional(),
+  /** What the cook may add. Not in the numbers or the grocery list, but its allergens count. */
+  optionalItems: z.array(z.string()).optional(),
+  source: recipeSourceSchema.optional(),
+  /** Made with plain oil, although the source prefers another one. */
+  plainOil: z.boolean().optional(),
 });
 export type RecipeDetailResponse = z.infer<typeof recipeDetailResponseSchema>;
 

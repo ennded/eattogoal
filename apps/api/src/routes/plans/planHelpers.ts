@@ -22,7 +22,7 @@ import { MealPlanModel, type MealPlanDocument, type PlanDayDocument, type PlanGr
 import { ProfileModel } from '../../models/Profile.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { loadGroceryList, planGrocery, type GrocerySources } from '../../services/grocery/groceryList.js';
-import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
+import { loadAllergyNotes, noteKey } from '../../services/planner/allergyNotes.js';
 import { addDays, dayText, indiaToday, mealIsAhead, parseDay } from '../../services/planner/planDates.js';
 import { notEligibleError } from '../../services/planner/plannerContext.js';
 import { toDayDocument, toPlanDto, toWeekDays } from './planMapping.js';
@@ -137,7 +137,7 @@ export async function withRetired<T extends GrocerySources>(meals: WeekDay['meal
       ...context.recipes,
       ...retired.map((r) => ({ id: r._id.toString(), ingredients: r.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })) })),
     ],
-    foods: { ...Object.fromEntries(foods.map((f) => [f._id.toString(), { name: shownFoodName(f) }])), ...context.foods },
+    foods: { ...Object.fromEntries(foods.map((f) => [f._id.toString(), { name: shownFoodName(f), ...(f.ediblePart ? { ediblePart: f.ediblePart } : {}) }])), ...context.foods },
   };
 }
 
@@ -148,7 +148,7 @@ async function restOfToday(userId: string, today: WeekDay, moment: Date, context
   const sources = await withRetired(ahead, context);
   const ids = new Set([...sources.recipes, ...(context.sides ?? [])].map((r) => r.id));
   const meals = ahead.filter((meal) => {
-    const note = notes.get(meal.recipeId!);
+    const note = notes.get(noteKey(meal));
     return ids.has(meal.recipeId!) && !note?.allergyAlert && !note?.dietAlert;
   });
   return { day: { ...today, meals }, sources };
@@ -163,7 +163,7 @@ export async function restOfTodayNeeds(plan: Pick<MealPlanDocument, 'userId' | '
   const keptToday = plan.replaces && (await loadKeptDays(plan, today)).get(dayText(today))?.day;
   if (!keptToday) return [];
   const { day, sources } = await restOfToday(plan.userId.toString(), keptToday, moment, context);
-  return mealNeeds(day.meals, { recipes: sources.recipes, sides: context.sides ?? [] }, context.profile.householdSize);
+  return mealNeeds(day.meals, { recipes: sources.recipes, sides: context.sides ?? [], mealSides: sources.mealSides, foods: sources.foods }, context.profile.householdSize);
 }
 
 /** What a grocery list needs to know. */

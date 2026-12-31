@@ -62,6 +62,7 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
     setValue('yieldFactor', undefined);
     setValue('gramsPerPiece', undefined);
     setValue('gramsPerBunch', undefined);
+    setValue('ediblePart', undefined);
     reset(DEFAULT_VALUES);
   }
 
@@ -167,6 +168,7 @@ export function FoodForm({ onSubmit, isSubmitting }: FoodFormProps) {
           [
             ['gramsPerPiece', 'Grams per piece (optional, estimate)'],
             ['gramsPerBunch', 'Grams per bunch (optional, estimate)'],
+            ['ediblePart', 'Part you can eat (optional, 0.72 for an orange)'],
           ] as const
         ).map(([field, label]) => (
           <label key={field} className="flex flex-col gap-1 text-sm text-ink-soft">
