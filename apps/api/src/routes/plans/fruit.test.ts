@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import pino from 'pino';
-import { groceryItemInputSchema } from '@eat2goal/shared';
+import { CHECK_PLAN_CALORIE_TOLERANCE_PERCENT, CHECK_PLAN_PROTEIN_MIN_PERCENT, groceryItemInputSchema } from '@eat2goal/shared';
 import { createApp } from '../../app.js';
 import { FoodModel } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
@@ -162,7 +162,13 @@ describe('a week with fruit', () => {
       const eaten = day.meals.filter((m: Json) => m.isAdded).reduce((sum: Json, m: Json) => ({ kcal: sum.kcal + m.kcal, fat: sum.fat + m.fat }), { kcal: 0, fat: 0 });
       return (0.2005 * (day.totals.kcal - eaten.kcal)) / 9 - (day.totals.fat - eaten.fat - mainOf(day).fat);
     };
-    const day = plan.days.find((d: Json) => d.date > MONDAY && d.meals.some((m: Json) => m.isAdded) && fatFor(d) > 0);
+    // The week is random. The fruit only goes when the day passes without it, so its calories and protein have to be enough too.
+    const passesWithoutFruit = (day: Json) => {
+      const without = (key: 'kcal' | 'protein') => day.meals.filter((m: Json) => m.isAdded).reduce((left: number, m: Json) => left - m[key], day.totals[key]);
+      return without('kcal') >= 1800 * (1 - CHECK_PLAN_CALORIE_TOLERANCE_PERCENT) && without('protein') >= 70 * CHECK_PLAN_PROTEIN_MIN_PERCENT + 0.1;
+    };
+    const day = plan.days.find((d: Json) => d.date > MONDAY && d.meals.some((m: Json) => m.isAdded) && fatFor(d) > 0 && passesWithoutFruit(d));
+    expect(day, 'a day that passes without its fruit').toBeDefined();
     const lunch = mainOf(day);
     const { _id, ...model } = (await RecipeModel.findById(lunch.recipeId).lean())!;
     void _id;
