@@ -74,6 +74,8 @@ describe('parsePackSize', () => {
   it('converts packs to grams: density for ml, 50 g per egg, other pieces unknown', () => {
     const milk = { category: 'dairy' as const, densityGPerMl: 1.03 };
     expect(packGramsFor(milk, '500 ml')).toEqual({ grams: 515 });
+    // The same USDA weight as on the admin Prices page, also when an older weight is saved
+    expect(packGramsFor({ name: 'Mustard Oil', category: 'fat_oil' as const, densityGPerMl: 0.91 }, '1 L')).toEqual({ grams: 921 });
     expect(packGramsFor({ category: 'fat_oil' as const }, '1 L')).toEqual({
       grams: 1000,
       note: 'Sold by volume, so the weight is a guess.',
@@ -147,7 +149,7 @@ describe('pack choice', () => {
     expect(line).toMatchObject({
       status: 'matched',
       notes: [],
-      choice: { count: 1, packGrams: 1030 },
+      choice: { count: 1, packGrams: 1031 },
     });
     // Two single 500 ml packs also cover it.
     const singles = matchLine(

@@ -115,7 +115,7 @@ export function AdminGroceryItemsPage() {
             Price per 100g (Rs)
             <input
               type="number"
-              min={0}
+              min={0.01}
               step="any"
               value={pricePer100g}
               onChange={(event) => setPricePer100g(Number(event.target.value))}

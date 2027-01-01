@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { objectIdString } from '../schemas/ids.js';
 import type { GroceryLine } from './groceryList.js';
+import type { PriceCheck } from './priceCheck.js';
 
 // What the API answers. The API builds these objects, the apps read them with the same schemas.
 
@@ -26,10 +27,21 @@ export const groceryLineSchema = z.object({
   /** Price of the full packs. null: no price is known. */
   costInr: z.number().nullable(),
   shelfLifeDays: z.number().nullable(),
-  /** The price is a mock price, not a real one. */
+  /** The price is a sample, not a real one. */
   isEstimate: z.boolean(),
+  priceCheckedOn: z.iso.date().optional(),
+  isOldPrice: z.boolean().optional(),
 }) satisfies z.ZodType<GroceryLine>;
 export type GroceryLineResponse = z.infer<typeof groceryLineSchema>;
+
+export const priceCheckSchema = z.object({
+  lowInr: z.number(),
+  highInr: z.number(),
+  oldestOn: z.iso.date().nullable(),
+  pricedCount: z.number().int(),
+  sampleCount: z.number().int(),
+  oldCount: z.number().int(),
+}) satisfies z.ZodType<PriceCheck>;
 
 /** GET /plans/:id/grocery-list. */
 export const groceryListResponseSchema = z.object({
@@ -45,6 +57,8 @@ export const groceryListResponseSchema = z.object({
   hasEstimates: z.boolean(),
   /** Foods to buy that have no price, so the total is too low by these. */
   unpricedCount: z.number().int().nonnegative(),
+  /** The likely range and how good the prices are. Missing: the API is older than this. */
+  prices: priceCheckSchema.optional(),
   /** The user checked the food at home during this plan, so the list has only the meals after that. */
   mealsLeftOnly: z.boolean().optional(),
 });
@@ -52,7 +66,7 @@ export type GroceryListResponse = z.infer<typeof groceryListResponseSchema>;
 
 /** GET /plans/:id/grocery-preview: what the grocery list of a draft would cost if it was approved now. Saves nothing. */
 export const groceryPreviewResponseSchema = groceryListResponseSchema
-  .pick({ planId: true, householdSize: true, restOfDay: true, totalCostInr: true, hasEstimates: true, unpricedCount: true })
+  .pick({ planId: true, householdSize: true, restOfDay: true, totalCostInr: true, hasEstimates: true, unpricedCount: true, prices: true })
   .extend({
     /** The first day the list buys food for. */
     firstDay: z.iso.date(),

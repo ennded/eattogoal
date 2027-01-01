@@ -1,5 +1,6 @@
 import {
   GRAMS_PER_EGG,
+  gramsPerMl,
   isJainExcludedFood,
   mlToGrams,
   type Allergen,
@@ -103,7 +104,7 @@ export function parsePackSize(text: string): { amount: number; unit: PackUnit } 
  * not good enough to add by itself. null grams: no weight is known, so the pack is "please check".
  */
 export function packGramsFor(
-  food: Pick<MatchFood, 'category' | 'densityGPerMl' | 'gramsPerPiece' | 'gramsPerBunch'>,
+  food: Pick<MatchFood, 'category' | 'densityGPerMl' | 'gramsPerPiece' | 'gramsPerBunch'> & { name?: string },
   quantityDescription: string,
   small = false,
 ): { grams: number | null; approx?: boolean; note?: string } {
@@ -112,7 +113,8 @@ export function packGramsFor(
   if (!size) return { grams: null, note: unreadable };
   if (size.unit === 'g') return { grams: size.amount };
   if (size.unit === 'ml') {
-    if (food.densityGPerMl) return { grams: mlToGrams(size.amount, food.densityGPerMl) };
+    // The USDA weight of the admin Prices page comes first, so both places use the same number.
+    if (food.densityGPerMl) return { grams: mlToGrams(size.amount, gramsPerMl({ name: food.name ?? '', category: food.category }) ?? food.densityGPerMl) };
     return { grams: size.amount, note: 'Sold by volume, so the weight is a guess.' };
   }
   if (size.unit === 'bunch') {

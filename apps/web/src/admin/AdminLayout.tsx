@@ -1,10 +1,11 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { ChefHat, ShoppingBasket, Wheat } from 'lucide-react';
+import { ChefHat, IndianRupee, ShoppingBasket, Wheat } from 'lucide-react';
 
 const NAV_ITEMS = [
   { to: '/admin/foods', label: 'Foods', icon: Wheat },
   { to: '/admin/recipes', label: 'Recipes', icon: ChefHat },
   { to: '/admin/grocery-items', label: 'Grocery items', icon: ShoppingBasket },
+  { to: '/admin/prices', label: 'Prices', icon: IndianRupee },
 ];
 
 export function AdminLayout() {

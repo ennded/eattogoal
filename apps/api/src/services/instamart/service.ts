@@ -450,7 +450,7 @@ export class InstamartService {
     if (!(await InstamartConnectionModel.exists({ userId })))
       throw new ApiError(409, 'INSTAMART_NOT_CONNECTED', 'Connect Swiggy first.');
 
-    const list = await loadGroceryList(userId, plan.grocery, plan.approvedAt);
+    const list = await loadGroceryList(userId, plan.grocery, this.now(), plan.approvedAt);
     const toBuy = list.items.filter((item) => item.toBuyGrams > 0);
     if (toBuy.length === 0)
       throw new ApiError(409, 'NOTHING_TO_BUY', 'You have everything for this plan at home.');

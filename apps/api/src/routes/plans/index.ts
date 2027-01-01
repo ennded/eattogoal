@@ -282,7 +282,7 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
       if (!plan.grocery) {
         throw new ApiError(409, 'GROCERY_LIST_UNAVAILABLE', 'This plan is too old for a grocery list. Build a new plan.');
       }
-      res.json(await groceryListBody(userId, plan, plan.grocery));
+      res.json(await groceryListBody(userId, plan, plan.grocery, now()));
     } catch (err) {
       next(err);
     }

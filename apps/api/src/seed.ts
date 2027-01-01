@@ -34,6 +34,8 @@ export interface SkippedRow {
 export interface ImportSummary {
   inserted: Record<'foods' | 'portionMeasures' | 'groceryItems' | 'recipes', number>;
   skipped: SkippedRow[];
+  /** Sample grocery items that were not added or changed, because an item saved by hand is there. */
+  keptByHand: string[];
 }
 
 interface RawGroceryItem {
@@ -82,6 +84,16 @@ export interface ImportOptions {
 export const APPROVE_RECIPES_PRODUCTION_ERROR =
   '--approve-recipes is for development only and cannot run when NODE_ENV=production';
 
+export const SEED_PRODUCTION_ERROR = 'Refusing to run the sample-data import with NODE_ENV=production';
+
+/**
+ * The grocery items a person saved: with a real price, or not one of our sample items at all. The seed never changes or
+ * deletes them. Everything else is a sample.
+ */
+function savedByHand(groceryItems: unknown[]) {
+  return GroceryItemModel.find({ $or: [{ priceSource: { $ne: 'mock' } }, { name: { $nin: groceryItems.map(rowName) } }] }).lean();
+}
+
 function summarizeIssues(error: ZodError): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
@@ -109,6 +121,7 @@ export async function importSampleData(
   const recipeStatus = options.approveRecipes ? 'approved' : 'draft';
   const inserted = { foods: 0, portionMeasures: 0, groceryItems: 0, recipes: 0 };
   const skipped: SkippedRow[] = [];
+  const keptByHand: string[] = [];
 
   const foodIdByName = new Map<string, Types.ObjectId>();
   for (let index = 0; index < data.foods.length; index++) {
@@ -170,6 +183,9 @@ export async function importSampleData(
     inserted.portionMeasures++;
   }
 
+  const byHand = await savedByHand(data.groceryItems);
+  const namesByHand = new Set(byHand.map((item) => item.name));
+  const foodsByHand = new Set(byHand.flatMap((item) => item.foodIds.map(String)));
   for (let index = 0; index < data.groceryItems.length; index++) {
     const row = data.groceryItems[index] as RawGroceryItem;
     const resolvedFoodIds: string[] = [];
@@ -198,6 +214,12 @@ export async function importSampleData(
         name: row.name,
         reason: summarizeIssues(result.error),
       });
+      continue;
+    }
+
+    // A second item for the same food would compete with the real price, so the sample is left out.
+    if (namesByHand.has(result.data.name) || result.data.foodIds.some((id) => foodsByHand.has(id))) {
+      keptByHand.push(result.data.name);
       continue;
     }
 
@@ -318,7 +340,7 @@ export async function importSampleData(
     inserted.recipes++;
   }
 
-  return { inserted, skipped };
+  return { inserted, skipped, keptByHand };
 }
 
 async function readJsonFile(relativePath: string): Promise<unknown[]> {
@@ -326,6 +348,24 @@ async function readJsonFile(relativePath: string): Promise<unknown[]> {
   const fullPath = path.join(apiRoot, relativePath);
   const raw = await fs.readFile(fullPath, 'utf-8');
   return JSON.parse(raw) as unknown[];
+}
+
+/**
+ * Clears the sample collections and imports the sample data again. Grocery items saved by hand stay as they are, and so do
+ * the foods they sell, so the links between them stay right. Never in production.
+ */
+export async function seedDatabase(data: SampleDataInput, options: ImportOptions, log: (line: string) => void): Promise<ImportSummary> {
+  if (process.env.NODE_ENV === 'production') throw new Error(SEED_PRODUCTION_ERROR);
+  log(`Database: ${mongoose.connection.name}`);
+
+  const byHand = await savedByHand(data.groceryItems);
+  await GroceryItemModel.deleteMany({ _id: { $nin: byHand.map((item) => item._id) } });
+  await FoodModel.deleteMany({ _id: { $nin: byHand.flatMap((item) => item.foodIds) } });
+  await PortionMeasureModel.deleteMany({});
+  await RecipeModel.deleteMany({});
+  log(`Cleared foods, portionMeasures, groceryItems and recipes. Kept ${byHand.length} grocery item(s) saved by hand, with their foods`);
+
+  return importSampleData(data, options);
 }
 
 async function main(): Promise<void> {
@@ -342,7 +382,7 @@ async function main(): Promise<void> {
   }
 
   if (env.NODE_ENV === 'production') {
-    logger.error('Refusing to run the sample-data import with NODE_ENV=production');
+    logger.error(SEED_PRODUCTION_ERROR);
     process.exit(1);
   }
 
@@ -357,19 +397,7 @@ async function main(): Promise<void> {
   logger.info('Connected to MongoDB for sample-data import');
 
   try {
-    // Only the collections this script seeds - never touches anything else in the database.
-    await Promise.all([
-      FoodModel.deleteMany({}),
-      PortionMeasureModel.deleteMany({}),
-      GroceryItemModel.deleteMany({}),
-      RecipeModel.deleteMany({}),
-    ]);
-    logger.info('Cleared foods, portionMeasures, groceryItems and recipes collections');
-
-    const summary = await importSampleData(
-      { foods, portionMeasures, groceryItems, recipes },
-      { approveRecipes },
-    );
+    const summary = await seedDatabase({ foods, portionMeasures, groceryItems, recipes }, { approveRecipes }, (line) => logger.warn(line));
 
     logger.info(summary.inserted, 'Sample data import finished');
     logger.info(

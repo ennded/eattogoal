@@ -191,6 +191,39 @@ describe('Grocery: budget line', () => {
     expect(screen.getByTestId('budget-change')).toBeTruthy();
   });
 
+  // The middle is Rs 350, the top of the range Rs 430.
+  const prices = { lowInr: 270, highInr: 430, oldestOn: '2020-01-03', pricedCount: 2, sampleCount: 1, oldCount: 1 };
+  const withPrices = () => jsonResponse(200, { ...groceryBody([riceLine, gheeLine, { ...dalLine, priceCheckedOn: '2020-01-03', isOldPrice: true }]), prices });
+
+  it.each([
+    [3000, 'Within your budget', 'Rs 3,000'],
+    [430, 'Within your budget', 'Rs 430'],
+    [400, 'Close to your budget, may go a little over', 'Rs 400'],
+    [300, 'Over your budget', 'Rs 300'],
+  ])('a range against a budget of %s: "%s", with the amounts', async (weeklyBudgetInr, state, shown) => {
+    setApi({ list: withPrices, profile: () => jsonResponse(200, profileBody({ weeklyBudgetInr })) });
+    await renderGrocery();
+    expect(await screen.findByTestId('budget-state')).toHaveTextContent(state);
+    expect(screen.getByTestId('budget-card')).toHaveTextContent(new RegExp(`Rs 270 to Rs 430 of ${shown}`));
+  });
+
+  it('says that samples are used, how old the oldest price is, and that the shop may differ', async () => {
+    setApi({ list: withPrices });
+    await renderGrocery();
+    const notes = await screen.findByTestId('price-notes');
+    expect(notes).toHaveTextContent(/1 of 2 prices are samples, not real shop prices/);
+    expect(notes).toHaveTextContent(/Oldest price checked 3 Jan 2020. Your shop may differ./);
+    expect(within(screen.getByTestId(`grocery-row-${DAL}`)).getByTestId('old-price-label')).toBeTruthy();
+    expect(within(screen.getByTestId(`grocery-row-${RICE}`)).getByTestId('estimate-label')).toBeTruthy();
+  });
+
+  it('without a budget the range and the notes are there too', async () => {
+    setApi({ list: withPrices, profile: offline });
+    await renderGrocery();
+    expect(await screen.findByTestId('grocery-total', {}, { timeout: 5000 })).toHaveTextContent('Rs 270 to Rs 430');
+    expect(screen.getByTestId('price-notes')).toBeTruthy();
+  });
+
   it('over budget is said calmly, with how much', async () => {
     setApi({ profile: () => jsonResponse(200, profileBody({ weeklyBudgetInr: 300 })) });
     await renderGrocery();

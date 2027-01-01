@@ -1,6 +1,6 @@
 /**
  * Unit conversion. Inside the app every food amount is in grams; ml are only for packs sold by volume.
- * densityGPerMl is the food's grams in 1 ml (milk 1.03, mustard oil 0.91).
+ * densityGPerMl is the food's grams in 1 ml (milk 1.03, mustard oil 0.921).
  */
 
 /** An egg is counted as about 50 g (raw, without shell weight differences). */

@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { GroceryListResponse } from '@eat2goal/shared';
 import { formatRs } from '../../lib/budgetRules';
+import { rangeText } from '../../lib/priceText';
+import { PriceNotes } from './PriceNotes';
 import { listForText, unpricedText } from '../../lib/groceryService';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../theme/tokens';
 
@@ -20,9 +22,9 @@ export function GrocerySummary({ list, days }: GrocerySummaryProps) {
     <View style={styles.card} testID="grocery-summary">
       <Text style={text.small}>{listForText(days, list)}</Text>
       <View style={styles.totalRow}>
-        <Text style={styles.totalLabel}>{sure ? 'Total' : 'Estimated'}</Text>
+        <Text style={styles.totalLabel}>{sure && !list.prices ? 'Total' : 'Estimated'}</Text>
         <Text style={styles.total} testID="grocery-total">
-          {formatRs(Math.round(list.totalCostInr))}
+          {list.prices ? rangeText(list.prices) : formatRs(Math.round(list.totalCostInr))}
         </Text>
       </View>
       {unpriced ? (
@@ -30,9 +32,7 @@ export function GrocerySummary({ list, days }: GrocerySummaryProps) {
           {unpriced}
         </Text>
       ) : null}
-      {list.hasEstimates ? (
-        <Text style={styles.note}>{ESTIMATE_NOTE}</Text>
-      ) : null}
+      {list.prices ? <PriceNotes prices={list.prices} /> : list.hasEstimates ? <Text style={styles.note}>{ESTIMATE_NOTE}</Text> : null}
     </View>
   );
 }

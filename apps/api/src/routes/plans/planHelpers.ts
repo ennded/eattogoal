@@ -184,7 +184,7 @@ export async function groceryOnApproval(plan: PlanDoc, kept: KeptDays, moment: D
 
 export async function groceryPreview(userId: string, plan: PlanDoc, kept: KeptDays, moment: Date, context: ListContext): Promise<GroceryPreviewResponse> {
   const { grocery, firstDay } = await groceryOnApproval(plan, kept, moment, context);
-  const { totalCostInr, hasEstimates, unpricedCount } = await loadGroceryList(userId, grocery);
+  const { totalCostInr, hasEstimates, unpricedCount, prices } = await loadGroceryList(userId, grocery, moment);
   return {
     planId: plan._id.toString(),
     firstDay,
@@ -193,17 +193,18 @@ export async function groceryPreview(userId: string, plan: PlanDoc, kept: KeptDa
     totalCostInr,
     hasEstimates,
     unpricedCount,
+    prices,
     budgetInr: context.profile.weeklyBudgetInr,
   };
 }
 
 /** GET /plans/:id/grocery-list, and what a change of an approved plan answers. */
-export async function groceryListBody(userId: string, plan: PlanDoc, grocery: PlanGrocery): Promise<GroceryListResponse> {
+export async function groceryListBody(userId: string, plan: PlanDoc, grocery: PlanGrocery, moment: Date): Promise<GroceryListResponse> {
   return {
     planId: plan._id.toString(),
     weekStart: dayText(plan.weekStart),
     householdSize: grocery.householdSize,
     ...(grocery.restOfDay ? { restOfDay: dayText(grocery.restOfDay) } : {}),
-    ...(await loadGroceryList(userId, grocery, plan.approvedAt)),
+    ...(await loadGroceryList(userId, grocery, moment, plan.approvedAt)),
   };
 }

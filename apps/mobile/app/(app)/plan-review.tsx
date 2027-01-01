@@ -21,6 +21,7 @@ import { UncheckedHomeCard, useHomeEstimate } from '../../src/components/plan/Un
 import { ReviewDayCard } from '../../src/components/plan/ReviewDayCard';
 import { formatRs } from '../../src/lib/budgetRules';
 import { formatNumber } from '../../src/lib/format';
+import { budgetVerdict, rangeText } from '../../src/lib/priceText';
 import { fetchGroceryPreview, isLowestFound, overBudgetInr, unpricedText } from '../../src/lib/groceryService';
 import { dateLabel, indiaToday, weekLabel } from '../../src/lib/planDates';
 import { approvePlan, describePlanError, fetchCurrentPlan, redirectForPlanError, shouldRetry, shownPlan, withPlan } from '../../src/lib/planService';
@@ -51,6 +52,7 @@ function WeekSummary({ plan, grocery, failed, budget, disabled, onRaise, onHome 
   const total = grocery ? Math.round(grocery.totalCostInr) : null;
   const over = total !== null && budget != null && budget > 0 ? total - budget : null;
   const lowest = grocery !== undefined && budget != null && isLowestFound(plan, grocery.totalCostInr, budget);
+  const verdict = grocery?.prices && budget != null && budget > 0 ? budgetVerdict(grocery.totalCostInr, grocery.prices, budget) : null;
   const unpriced = grocery ? unpricedText(grocery.unpricedCount) : null;
   return (
     <View style={styles.card} testID="review-summary">
@@ -65,12 +67,13 @@ function WeekSummary({ plan, grocery, failed, budget, disabled, onRaise, onHome 
       <View style={styles.line}>
         <Text style={styles.label}>Groceries to buy</Text>
         <Text style={styles.value} testID="review-grocery-total">
-          {total !== null ? `About ${formatRs(total)}` : failed ? 'Not available now' : 'Working it out...'}
+          {grocery?.prices ? rangeText(grocery.prices) : total !== null ? `About ${formatRs(total)}` : failed ? 'Not available now' : 'Working it out...'}
           {total !== null && budget != null && budget > 0 ? <Text style={styles.of}>{` of ${formatRs(budget)}`}</Text> : null}
         </Text>
       </View>
       {over !== null && over > 0 ? (
         <View style={styles.overBox}>
+          {verdict ? <Text style={styles.overText} testID="review-budget-state">{verdict.text}</Text> : null}
           <Text style={styles.overText} testID="review-budget">
             {`About ${formatRs(over)} over your weekly budget. Shops sell full packs.`}
           </Text>
@@ -79,8 +82,8 @@ function WeekSummary({ plan, grocery, failed, budget, disabled, onRaise, onHome 
           <Button title="Mark food at home" variant="secondary" onPress={onHome} disabled={disabled} testID="review-home" />
         </View>
       ) : over !== null ? (
-        <Text style={[styles.verdict, { color: colors.proteinText }]} testID="review-budget">
-          Within your weekly budget
+        <Text style={[styles.verdict, { color: verdict?.state === 'close' ? colors.accentText : colors.proteinText }]} testID="review-budget">
+          {verdict?.text ?? 'Within your weekly budget'}
         </Text>
       ) : null}
       {grocery?.restOfDay ? <Text style={text.small}>{`With what you still need on ${dateLabel(grocery.restOfDay)}.`}</Text> : null}

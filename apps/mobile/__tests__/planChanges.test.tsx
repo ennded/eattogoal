@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import type { CurrentPlanResponse, PlanDish, PlanResponse } from '@eat2goal/shared';
+import type { CurrentPlanResponse, GroceryPreviewResponse, PlanDish, PlanResponse } from '@eat2goal/shared';
 import { indiaToday } from '../src/lib/planDates';
 import { UNDO_MS } from '../src/lib/usePlanChanges';
 import { useAuthStore } from '../src/stores/authStore';
@@ -32,6 +32,7 @@ let onChange: (path: string, body: Record<string, unknown>) => unknown;
 let sent: { path: string; body: Record<string, unknown> }[];
 let lists: string[];
 let previewTotal: number;
+let previewPrices: GroceryPreviewResponse['prices'];
 const originalFetch = globalThis.fetch;
 
 const offline = () => {
@@ -62,12 +63,13 @@ beforeEach(() => {
   sent = [];
   lists = [];
   previewTotal = 900;
+  previewPrices = undefined;
   globalThis.fetch = jest.fn(async (url: string, init: RequestInit) => {
     const path = url.split('/api/v1')[1]!;
     if (path === '/plans/current') return jsonResponse(200, current);
     if (path === '/profile/targets') return jsonResponse(200, targetsBody);
     if (path === '/profile') return jsonResponse(200, profileBody({ weeklyBudgetInr: 1000, householdSize: 1 }));
-    if (path.endsWith('/grocery-preview')) return jsonResponse(200, previewBody(path.split('/')[2]!, previewTotal));
+    if (path.endsWith('/grocery-preview')) return jsonResponse(200, { ...previewBody(path.split('/')[2]!, previewTotal), ...(previewPrices ? { prices: previewPrices } : {}) });
     if (path.endsWith('/grocery-list')) return error(409, 'PLAN_NOT_APPROVED');
     if (init.method === 'GET' && path.includes('/dishes?')) {
       lists.push(path);
@@ -297,6 +299,13 @@ describe('The final list', () => {
     expect(screen.getByTestId('review-missed')).toHaveTextContent('1 day misses a target');
     expect(within(screen.getByTestId('review-2026-12-09-miss')).getByText('This day is 12 g short on protein.')).toBeTruthy();
     expect(screen.queryByTestId('review-2026-12-08-miss')).toBeNull();
+  });
+
+  it('shows the range, and says when only the middle of it fits the budget', async () => {
+    previewPrices = { lowInr: 630, highInr: 1170, oldestOn: null, pricedCount: 5, sampleCount: 5, oldCount: 0 };
+    await openReview();
+    await waitFor(() => expect(screen.getByTestId('review-grocery-total')).toHaveTextContent('Rs 630 to Rs 1,170 of Rs 1,000'));
+    expect(screen.getByTestId('review-budget')).toHaveTextContent('Close to your budget, may go a little over');
   });
 
   it('a swap there changes the meal, the day and the grocery total together', async () => {

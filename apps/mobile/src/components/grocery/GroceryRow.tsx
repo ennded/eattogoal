@@ -58,6 +58,10 @@ export function GroceryRow({ line, onHave, onShop, disabled, topCost = false }: 
             <View style={styles.estimate} testID="estimate-label">
               <Text style={styles.estimateText}>Estimate</Text>
             </View>
+          ) : line.isOldPrice ? (
+            <View style={styles.estimate} testID="old-price-label">
+              <Text style={styles.estimateText}>Old price</Text>
+            </View>
           ) : null}
         </View>
       </View>

@@ -6,15 +6,21 @@ import {
   groceryItemInputSchema,
   groceryItemSchema,
   portionMeasureSchema,
+  priceListResponseSchema,
+  priceRowSchema,
   recipeInputSchema,
   recipeSchema,
   recipeUpdateSchema,
+  savePriceRequestSchema,
   type Food,
   type FoodInput,
   type FoodUpdate,
   type GroceryItem,
   type GroceryItemInput,
   type PortionMeasure,
+  type PriceListResponse,
+  type PricePackInput,
+  type PriceRow,
   type Recipe,
   type RecipeInput,
   type RecipeUpdate,
@@ -125,6 +131,23 @@ export async function fetchAdminPortionMeasures(): Promise<PortionMeasure[]> {
 export async function fetchAdminGroceryItems(): Promise<GroceryItem[]> {
   const body = await adminFetch('/grocery-items?pageSize=100');
   return groceryItemsListResponseSchema.parse(body).items;
+}
+
+export async function fetchPrices(): Promise<PriceListResponse> {
+  return priceListResponseSchema.parse(await adminFetch('/prices'));
+}
+
+/** All packs of the item. The server works out the grams, marks the price as real and dates it today. */
+export async function savePrice(id: string, packs: PricePackInput[]): Promise<PriceRow> {
+  const body = await adminFetchJson(`/prices/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(savePriceRequestSchema.parse({ packs })),
+  });
+  return priceRowSchema.parse(body);
+}
+
+export async function confirmPrice(id: string): Promise<PriceRow> {
+  return priceRowSchema.parse(await adminFetch(`/prices/${id}/still-correct`, { method: 'POST' }));
 }
 
 /** priceSource is optional here: the server saves 'manual' when it is left out. */

@@ -14,6 +14,7 @@ import { Toast } from '../../../src/components/Toast';
 import { AtHomeRow, GroceryRow } from '../../../src/components/grocery/GroceryRow';
 import { GrocerySkeleton } from '../../../src/components/grocery/GrocerySkeleton';
 import { ESTIMATE_NOTE, GrocerySummary } from '../../../src/components/grocery/GrocerySummary';
+import { PriceNotes } from '../../../src/components/grocery/PriceNotes';
 import { PantrySheet, type PantryDraft } from '../../../src/components/grocery/PantrySheet';
 import { ShopSheet } from '../../../src/components/grocery/ShopSheet';
 import { BudgetCard } from '../../../src/components/plan/BudgetCard';
@@ -239,6 +240,7 @@ export default function GroceryScreen() {
           <BudgetCard
             label="Estimated grocery total"
             costInr={data.totalCostInr}
+            prices={data.prices}
             budgetInr={budget}
             disabled={busy}
             onChange={() => setBudgetOpen(true)}
@@ -255,7 +257,7 @@ export default function GroceryScreen() {
                 {unpriced}
               </Text>
             ) : null}
-            {data.hasEstimates ? <Text style={styles.estimateNote}>{ESTIMATE_NOTE}</Text> : null}
+            {data.prices ? <PriceNotes prices={data.prices} /> : data.hasEstimates ? <Text style={styles.estimateNote}>{ESTIMATE_NOTE}</Text> : null}
           </BudgetCard>
         ) : profile.isPending ? null : (
           // Only when there is no budget to show, so it never flashes before the budget card.

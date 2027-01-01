@@ -120,15 +120,31 @@ export type {
 } from './schemas/recipe.js';
 
 export {
+  MAX_PACK_GRAMS,
+  MAX_PACK_PRICE_INR,
+  MAX_PRICE_PER_100G,
+  MAX_PACKS,
+  packUnitSchema,
   packSizeSchema,
   priceSourceSchema,
+  pricePackInputSchema,
+  savePriceRequestSchema,
+  priceStatusSchema,
+  priceRowSchema,
+  priceListResponseSchema,
   groceryItemInputSchema,
   groceryItemUpdateSchema,
   groceryItemSchema,
 } from './schemas/groceryItem.js';
 export type {
   PackSize,
+  PackUnit,
   PriceSource,
+  PricePackInput,
+  SavePriceRequest,
+  PriceStatus,
+  PriceRow,
+  PriceListResponse,
   GroceryItemInput,
   GroceryItemUpdate,
   GroceryItem,
@@ -351,10 +367,14 @@ export { alsoBuy, gramsToBuy, mealNeeds, sumNeeds, totalNeeds, subtractPantry, c
 export type { FoodGrams, GroceryNeed, ShopItem, PackCount, GroceryLine, GroceryList } from './grocery/groceryList.js';
 export { MAX_PANTRY_ITEMS, MAX_PANTRY_GRAMS, pantryItemSchema, savePantryRequestSchema, confirmPantryRequestSchema } from './grocery/schema.js';
 export type { PantryItem } from './grocery/schema.js';
-export { packCountSchema, groceryLineSchema, groceryListResponseSchema, groceryPreviewResponseSchema, pantryResponseSchema, pantryStaplesResponseSchema, pantryEstimateResponseSchema } from './grocery/responses.js';
+export { packCountSchema, groceryLineSchema, groceryListResponseSchema, groceryPreviewResponseSchema, priceCheckSchema, pantryResponseSchema, pantryStaplesResponseSchema, pantryEstimateResponseSchema } from './grocery/responses.js';
 export type { GroceryLineResponse, GroceryListResponse, GroceryPreviewResponse, PantryResponse, PantryStaple, PantryStaplesResponse, PantryEstimateResponse } from './grocery/responses.js';
 export { FRESH_SHELF_LIFE_DAYS, isFreshFood, keepsUntilTomorrow, estimateLeftovers } from './grocery/leftovers.js';
 export type { Leftover } from './grocery/leftovers.js';
+export { USDA_CUP_GRAMS, gramsPerMl, packUnitsFor, packToGrams, gramsToPack, packLabel, pricePer100g } from './grocery/packUnits.js';
+export type { PackFood } from './grocery/packUnits.js';
+export { FRESH_PRICE_DAYS, OTHER_PRICE_DAYS, PRICE_SPREAD, maxPriceAgeDays, isSamplePrice, priceStatus, withPriceCheck, budgetState } from './grocery/priceCheck.js';
+export type { PriceCheck, BudgetState } from './grocery/priceCheck.js';
 
 export { recipeDetailIngredientSchema, recipeDetailResponseSchema, recipePartSchema, scaleIngredients } from './recipes/detail.js';
 export type { RecipeDetailIngredient, RecipeDetailResponse, RecipePart, PortionIngredient } from './recipes/detail.js';
