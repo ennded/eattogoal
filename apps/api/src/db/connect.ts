@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import type { Logger } from 'pino';
 import { DB_CONNECT_RETRY_DELAY_MS } from '../config/constants.js';
+import { safeError } from '../middleware/safeError.js';
 
 export type DbStatus = 'connected' | 'disconnected';
 
@@ -18,7 +19,7 @@ export function connectWithRetry(uri: string, logger: Logger): void {
   });
 
   mongoose.connection.on('error', (error) => {
-    logger.error({ err: error }, 'MongoDB connection error');
+    logger.error({ err: safeError(error) }, 'MongoDB connection error');
   });
 
   const attempt = (): void => {
@@ -28,7 +29,7 @@ export function connectWithRetry(uri: string, logger: Logger): void {
       },
       (error: unknown) => {
         logger.error(
-          { err: error },
+          { err: safeError(error) },
           `MongoDB connection failed, retrying in ${DB_CONNECT_RETRY_DELAY_MS}ms`,
         );
         setTimeout(attempt, DB_CONNECT_RETRY_DELAY_MS);

@@ -35,6 +35,7 @@ describe('RealGoogleVerifier', () => {
 
 describe('env: GOOGLE_ANDROID_CLIENT_ID', () => {
   const base = {
+    NODE_ENV: 'test',
     MONGODB_URI: 'mongodb://127.0.0.1:27017/test',
     WEB_ORIGIN: 'http://localhost:5173',
     JWT_SECRET: 'x'.repeat(32),

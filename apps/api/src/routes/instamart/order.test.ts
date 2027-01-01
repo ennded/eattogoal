@@ -184,6 +184,7 @@ describe('ordering is off by default', () => {
 
   it('the setting is false unless it says true', () => {
     const base = {
+      NODE_ENV: 'production',
       WEB_ORIGIN: 'https://app.example',
       MONGODB_URI: 'mongodb://x',
       JWT_SECRET: 'x'.repeat(32),

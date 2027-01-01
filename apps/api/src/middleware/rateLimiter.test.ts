@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import pino from 'pino';
 import request from 'supertest';
 import { Types } from 'mongoose';
 import { RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_MAX_REQUESTS_PER_USER } from '../config/constants.js';
 import { REFRESH_COOKIE_NAME, signAccessToken, signRefreshToken } from '../routes/auth/jwtUtils.js';
-import { createApiLimiter } from './rateLimiter.js';
+import { createApp } from '../app.js';
+import { MockGoalParser } from '../services/goal/GoalParser.js';
+import { ConsoleSmsProvider } from '../services/sms/SmsProvider.js';
+import { addressGroup, createApiLimiter } from './rateLimiter.js';
 
 // All requests of these tests come from one IP address, like mobile users who share one.
 
@@ -85,5 +89,51 @@ describe('rate limit', () => {
     // Not a way around the login limit
     expect((await send(OTP, { body: { refreshToken: token } })).status).toBe(429);
     close();
+  });
+});
+
+describe('rate limit behind a proxy', () => {
+  /** The whole app, because it decides which addresses it believes. Without a login it answers 401 and needs no database. */
+  function setupApp(trustProxyHops?: number) {
+    const server = createApp({
+      webOrigin: 'http://localhost:5173', logger: pino({ level: 'silent' }), isProduction: false, jwtSecret, jwtRefreshSecret, otpSecret: 'test-otp-secret-16c',
+      smsProvider: new ConsoleSmsProvider(), goalParser: new MockGoalParser(), healthEncryptionKey: 'a'.repeat(64), trustProxyHops,
+    }).listen(0);
+    const status = async (from: string) => (await request(server).get(PLAN).set('X-Forwarded-For', from)).status;
+    const useUp = async (from: string) => {
+      for (let i = 0; i < 100; i++) expect(await status(from)).toBe(401);
+      expect(await status(from)).toBe(429);
+    };
+    return { status, useUp, close: () => server.close() };
+  }
+
+  it('with 1 hop, two addresses have separate limits, and an address the client made up is ignored', async () => {
+    const { status, useUp, close } = setupApp(1);
+    await useUp('203.0.113.1');
+    expect(await status('203.0.113.2')).toBe(401);
+    expect(await status('198.51.100.9, 203.0.113.1')).toBe(429); // the proxy adds the last one
+    close();
+  });
+
+  it.each([0, undefined])('with %s hops the header is ignored', async (hops) => {
+    const { status, useUp, close } = setupApp(hops);
+    await useUp('203.0.113.1');
+    expect(await status('203.0.113.2')).toBe(429);
+    close();
+  });
+
+  it('two IPv6 addresses in one /64 share a limit, another /64 does not', async () => {
+    const { status, useUp, close } = setupApp(1);
+    await useUp('2001:db8:1:2::1');
+    expect(await status('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe(429);
+    expect(await status('2001:db8:1:3::1')).toBe(401);
+    close();
+  });
+
+  it.each([
+    ['203.0.113.1', '203.0.113.1'], ['::ffff:203.0.113.1', '203.0.113.1'], ['::FFFF:cb00:7102', '203.0.113.2'],
+    ['2001:0DB8:0001:0002::1', '2001:db8:1:2::/64'], ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2::/64'], ['::1', '0:0:0:0::/64'], ['fe80::1%eth0', 'fe80:0:0:0::/64'],
+  ])('%s counts as %s', (ip, group) => {
+    expect(addressGroup(ip)).toBe(group);
   });
 });

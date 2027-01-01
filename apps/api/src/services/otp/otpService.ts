@@ -16,6 +16,8 @@ interface Options {
   smsProvider: SmsProvider;
   /** NODE_ENV. Only used to decide if the dev-only devOtp may be returned. Missing means never. */
   nodeEnv?: 'development' | 'test' | 'production';
+  /** DEV_OTP_IN_RESPONSE. Missing means never. */
+  devOtpInResponse?: boolean;
 }
 
 const isDuplicate = (err: unknown) => (err as { code?: number }).code === 11000;
@@ -26,7 +28,7 @@ export class OtpService {
 
   /** Sends a code, or throws 429: one a minute and a few an hour for each phone number. */
   async send(phone: string, purpose: OtpPurpose, message: (code: string) => string) {
-    const { secret, smsProvider, nodeEnv } = this.options;
+    const { secret, smsProvider, nodeEnv, devOtpInResponse } = this.options;
     const waitMs = await reserveSend(phone);
     if (waitMs > 0) {
       const retryAfterSeconds = Math.ceil(waitMs / 1000);
@@ -50,8 +52,8 @@ export class OtpService {
     }
 
     // DEV ONLY: a provider that only prints the code (no real SMS) may also hand it back,
-    // and only when NODE_ENV is "development". Any other case: the code is never in the response.
-    const revealOtp = nodeEnv === 'development' && smsProvider.exposesOtpInDev === true;
+    // and only when NODE_ENV is "development" and DEV_OTP_IN_RESPONSE is true. Any other case: the code is never in the response.
+    const revealOtp = devOtpInResponse === true && nodeEnv === 'development' && smsProvider.exposesOtpInDev === true;
     const sent = { message: 'OTP sent', resendInSeconds: OTP_RESEND_COOLDOWN_MS / 1000 };
     return revealOtp ? { ...sent, devOtp: code } : sent;
   }

@@ -20,7 +20,7 @@ class FakeRealSmsProvider implements SmsProvider {
 
 type NodeEnv = 'development' | 'test' | 'production' | undefined;
 
-function buildApp(opts: { nodeEnv: NodeEnv; sms: SmsProvider; isProduction?: boolean }) {
+function buildApp(opts: { nodeEnv: NodeEnv; sms: SmsProvider; isProduction?: boolean; devOtpInResponse?: boolean }) {
   return createApp({
     webOrigin: 'http://localhost:5173',
     logger: pino({ level: 'silent' }),
@@ -33,6 +33,8 @@ function buildApp(opts: { nodeEnv: NodeEnv; sms: SmsProvider; isProduction?: boo
     googleVerifier: new MockGoogleVerifier(),
     healthEncryptionKey: 'a'.repeat(64),
     nodeEnv: opts.nodeEnv,
+    // On in every test but one, so that the other conditions are what stops the code.
+    devOtpInResponse: 'devOtpInResponse' in opts ? opts.devOtpInResponse : true,
   });
 }
 
@@ -60,6 +62,13 @@ describe('POST /auth/otp/send: devOtp', () => {
       .post('/api/v1/auth/otp/verify')
       .send({ phone: '+919900000001', code: send.body.devOtp });
     expect(verify.status).toBe(200);
+  });
+
+  it.each([false, undefined])('development, but DEV_OTP_IN_RESPONSE is %s: never returns devOtp', async (devOtpInResponse) => {
+    const app = buildApp({ nodeEnv: 'development', sms: quietConsoleProvider(), devOtpInResponse });
+    const send = await request(app).post('/api/v1/auth/otp/send').send({ phone: '+919900000004' });
+    expect(send.status).toBe(200);
+    expect(send.body).toEqual({ message: 'OTP sent', resendInSeconds: 60 });
   });
 
   it('development + a real-style provider (no flag): never returns devOtp, and still sends the SMS', async () => {
