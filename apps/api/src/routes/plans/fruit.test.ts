@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import pino from 'pino';
 import { CHECK_PLAN_CALORIE_TOLERANCE_PERCENT, CHECK_PLAN_PROTEIN_MIN_PERCENT, groceryItemInputSchema } from '@eat2goal/shared';
@@ -19,6 +19,10 @@ import { startMongoMemory, stopMongoMemory } from '../../test/mongoMemory.js';
 import { signAccessToken } from '../auth/jwtUtils.js';
 
 // Everyday fruits: the sample data, and a week with fruit from a new plan to its grocery list. Made-up users only.
+
+// A new plan has a random seed. Here it is always the same one, so every run checks the same weeks. In a few random weeks
+// only one fruit fits on two days in a row, which is allowed (see addFruit.test.ts), and the checks below would fail by chance.
+vi.mock('node:crypto', async (original) => ({ ...(await original<typeof import('node:crypto')>()), randomInt: () => 20260615 }));
 
 const JWT_SECRET = 'test-jwt-secret-32-characters-long!!';
 const MONDAY = '2026-06-15';
