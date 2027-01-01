@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { IndianRupee } from 'lucide-react-native';
+import type { PriceCheck } from '@eat2goal/shared';
 import { formatRs } from '../../lib/budgetRules';
+import { budgetVerdict, rangeText } from '../../lib/priceText';
 import { colors, fontFamily, fontSize, radius, sizes, spacing, text } from '../../theme/tokens';
 import { Button } from '../Button';
 import { PressableScale } from '../PressableScale';
@@ -20,6 +22,8 @@ interface BudgetCardProps {
   /** What the cost is. The Plan tab shows the food cost, the Grocery tab the total of the list. */
   label?: string;
   note?: string;
+  /** Shows the cost as a range, and how it fits the budget. */
+  prices?: PriceCheck;
   /** Extra lines under the note. */
   children?: ReactNode;
 }
@@ -35,10 +39,12 @@ export function BudgetCard({
   lowestFound = false,
   label = 'Estimated food cost',
   note = 'For the food you use. Shops sell full packs, so the bill can be higher.',
+  prices,
   children,
 }: BudgetCardProps) {
   const over = Math.round(costInr) - budgetInr;
   const isOver = over > 0;
+  const verdict = prices ? budgetVerdict(costInr, prices, budgetInr) : null;
   const percent = Math.min(100, (costInr / budgetInr) * 100);
   return (
     <View style={styles.card} testID="budget-card">
@@ -47,7 +53,7 @@ export function BudgetCard({
         <View style={styles.body}>
           <Text style={styles.label}>{label}</Text>
           <Text style={styles.value}>
-            <Text testID="budget-cost">{`About ${formatRs(Math.round(costInr))}`}</Text>
+            <Text testID="budget-cost">{prices ? rangeText(prices) : `About ${formatRs(Math.round(costInr))}`}</Text>
             <Text style={styles.of}>{` of ${formatRs(budgetInr)}`}</Text>
           </Text>
         </View>
@@ -65,6 +71,11 @@ export function BudgetCard({
       >
         <View style={[styles.fill, { width: `${percent}%`, backgroundColor: isOver ? colors.accent : colors.primary }]} />
       </View>
+      {verdict ? (
+        <Text style={[styles.over, verdict.state === 'within' && styles.within]} testID="budget-state">
+          {verdict.text}
+        </Text>
+      ) : null}
       {isOver ? (
         <>
           {lowestFound ? (
@@ -105,6 +116,7 @@ const styles = StyleSheet.create({
   track: { height: 6, borderRadius: 6, backgroundColor: colors.track, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 6 },
   over: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.accentText },
+  within: { color: colors.proteinText },
   link: { minHeight: sizes.touch, justifyContent: 'center', paddingHorizontal: spacing.xs },
   linkText: { fontFamily: fontFamily.bold, fontSize: fontSize.small, color: colors.primary },
 });

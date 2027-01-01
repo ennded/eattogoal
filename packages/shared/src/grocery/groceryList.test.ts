@@ -6,7 +6,7 @@ const kg = (label: string, grams: number) => ({ label, grams });
 const ONE_AND_FIVE = [kg('1kg', 1000), kg('5kg', 5000)];
 
 function item(foodId: string, overrides: Partial<ShopItem> = {}): ShopItem {
-  return { id: `i-${foodId}`, name: `${foodId} pack`, foodIds: [foodId], packSizes: [kg('1kg', 1000)], shelfLifeDays: 30, pricePer100g: 10, priceSource: 'manual', ...overrides };
+  return { id: `i-${foodId}`, name: `${foodId} pack`, foodIds: [foodId], packSizes: [kg('1kg', 1000)], shelfLifeDays: 30, pricePer100g: 10, priceSource: 'manual', priceCheckedOn: '2026-12-20', ...overrides };
 }
 const need = (foodId: string, grams: number) => ({ foodId, name: foodId, grams });
 
@@ -104,7 +104,7 @@ describe('buildGroceryList', () => {
     expect(list.items.map((l) => l.name)).toEqual(['dal', 'rice']);
     expect(list.items[1]).toEqual({
       foodId: 'rice', name: 'rice', neededGrams: 1400, pantryGrams: 200, toBuyGrams: 1200, itemName: 'rice pack',
-      packs: [{ label: '1kg', grams: 1000, count: 2 }], packGrams: 2000, leftoverGrams: 800, costInr: 120, shelfLifeDays: 30, isEstimate: false,
+      packs: [{ label: '1kg', grams: 1000, count: 2 }], packGrams: 2000, leftoverGrams: 800, costInr: 120, shelfLifeDays: 30, isEstimate: false, priceCheckedOn: '2026-12-20',
     });
     expect(list.totalCostInr).toBe(180); // 2 kg x 6 + 500 g x 12
     expect(list.usedCostInr).toBe(108); // 1200 g x 6 + 300 g x 12

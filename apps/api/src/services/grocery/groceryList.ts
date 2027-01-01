@@ -1,10 +1,10 @@
 import { Types } from 'mongoose';
-import { buildGroceryList, mealNeeds, shownFoodName, totalNeeds, type FoodGrams, type GroceryList, type MealSide, type MealType, type ProteinSide, type ShopItem, type WeekDay } from '@eat2goal/shared';
+import { buildGroceryList, mealNeeds, shownFoodName, totalNeeds, withPriceCheck, type FoodGrams, type GroceryList, type MealSide, type MealType, type PriceCheck, type ProteinSide, type ShopItem, type WeekDay } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
 import type { PlanGrocery } from '../../models/MealPlan.js';
 import { PantryModel } from '../../models/Pantry.js';
-import { mealIsOver } from '../planner/planDates.js';
+import { dayText, indiaToday, mealIsOver } from '../planner/planDates.js';
 
 /** What the dishes are made of. */
 export interface GrocerySources {
@@ -90,10 +90,11 @@ export async function loadShop(userId: string, foodIds: (string | Types.ObjectId
       id: item._id.toString(),
       name: item.name,
       foodIds: item.foodIds.map((id) => id.toString()),
-      packSizes: item.packSizes.map(({ label, grams }) => ({ label, grams })),
+      packSizes: item.packSizes.map(({ label, grams, priceInr }) => ({ label, grams, ...(priceInr ? { priceInr } : {}) })),
       shelfLifeDays: item.shelfLifeDays,
       pricePer100g: item.pricePer100g,
       priceSource: item.priceSource,
+      ...(item.priceCheckedAt ? { priceCheckedOn: dayText(indiaToday(item.priceCheckedAt)) } : {}),
     })),
   };
 }
@@ -102,18 +103,19 @@ export async function loadShop(userId: string, foodIds: (string | Types.ObjectId
  * Saved needs minus the user's pantry as it is now, in packs and prices as they are now. `approvedAt`: of an approved plan.
  * `mealsLeftOnly`: the food at home was checked after that, so the list has only the meals from then on.
  */
-export async function loadGroceryList(userId: string, saved: PlanGrocery, approvedAt?: Date): Promise<GroceryList & { mealsLeftOnly?: true }> {
+export async function loadGroceryList(userId: string, saved: PlanGrocery, now: Date, approvedAt?: Date): Promise<GroceryList & { prices: PriceCheck; mealsLeftOnly?: true }> {
   const [{ pantry, items, countedAt }, foods] = await Promise.all([
     loadShop(userId, saved.needs.map((n) => n.foodId)),
-    FoodModel.find({ _id: { $in: saved.needs.map((n) => n.foodId) } }, { name: 1, displayName: 1, certifiedGlutenFree: 1 }).lean(),
+    FoodModel.find({ _id: { $in: saved.needs.map((n) => n.foodId) } }, { name: 1, displayName: 1, certifiedGlutenFree: 1, category: 1 }).lean(),
   ]);
   // The name as it is now: an older plan was saved with the older name.
   const shown = new Map(foods.map((f) => [f._id.toString(), shownFoodName(f)]));
   const { grocery, counted } = uncountedPart(saved, approvedAt, countedAt);
-  const list = buildGroceryList(
+  const built = buildGroceryList(
     grocery.needs.map((n) => ({ foodId: n.foodId.toString(), name: shown.get(n.foodId.toString()) ?? n.name, grams: n.rawGrams })),
     pantry,
     items,
   );
+  const list = withPriceCheck(built, new Map(foods.map((f) => [f._id.toString(), f.category])), dayText(indiaToday(now)));
   return counted ? { ...list, mealsLeftOnly: true } : list;
 }

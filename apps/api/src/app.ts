@@ -5,7 +5,7 @@ import { pinoHttp } from 'pino-http';
 import cookieParser from 'cookie-parser';
 import type { Logger } from 'pino';
 import { healthRouter } from './routes/health.js';
-import { adminRouter } from './routes/admin/index.js';
+import { createAdminRouter } from './routes/admin/index.js';
 import { createAccountRouter } from './routes/account/index.js';
 import { createAuthRouter } from './routes/auth/index.js';
 import { createProfileRouter } from './routes/profile/index.js';
@@ -113,7 +113,7 @@ export function createApp(opts: AppOptions): Express {
     '/api/v1/admin',
     requireAuth(jwtSecret),
     requireAdmin(),
-    adminRouter,
+    createAdminRouter({ now }),
   );
   app.use(
     '/api/v1/auth',

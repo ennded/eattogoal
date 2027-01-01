@@ -16,6 +16,7 @@ import { AdminLayout } from './admin/AdminLayout';
 import { AdminFoodsPage } from './admin/pages/AdminFoodsPage';
 import { AdminRecipesPage } from './admin/pages/AdminRecipesPage';
 import { AdminGroceryItemsPage } from './admin/pages/AdminGroceryItemsPage';
+import { AdminPricesPage } from './admin/pages/AdminPricesPage';
 import { AboutYouFlow } from './pages/about-you/AboutYouFlow';
 import { DoctorScreen } from './pages/about-you/DoctorScreen';
 import { TargetsScreen } from './pages/about-you/TargetsScreen';
@@ -35,6 +36,7 @@ export default function App() {
         <Route path="foods" element={<AdminFoodsPage />} />
         <Route path="recipes" element={<AdminRecipesPage />} />
         <Route path="grocery-items" element={<AdminGroceryItemsPage />} />
+        <Route path="prices" element={<AdminPricesPage />} />
       </Route>
 
       <Route path="/goals" element={<GoalsPage />} />

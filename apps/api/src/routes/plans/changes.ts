@@ -213,14 +213,14 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
   }
 
   /** The new grocery list of an approved plan, and what someone who already shopped still has to buy. */
-  async function groceryAnswer(userId: string, plan: PlanDoc, grocery: PlanGrocery, budgetInr: number, shopped?: PlanGrocery): Promise<Pick<ChangedPlanResponse, 'groceryPreview' | 'groceryList' | 'alsoBuy'>> {
-    const groceryList = await groceryListBody(userId, plan, grocery);
+  async function groceryAnswer(userId: string, plan: PlanDoc, grocery: PlanGrocery, budgetInr: number, moment: Date, shopped?: PlanGrocery): Promise<Pick<ChangedPlanResponse, 'groceryPreview' | 'groceryList' | 'alsoBuy'>> {
+    const groceryList = await groceryListBody(userId, plan, grocery, moment);
     // After a check of the food at home, what was bought before is in those amounts: the list from the approval is history.
     const lists = shopped ? [shopped, ...(groceryList.mealsLeftOnly ? [] : [{ householdSize: grocery.householdSize, needs: grocery.atApproval! }])] : [];
-    const before = await Promise.all(lists.map((g) => loadGroceryList(userId, g, plan.approvedAt)));
-    const { planId, householdSize, restOfDay, totalCostInr, hasEstimates, unpricedCount } = groceryList;
+    const before = await Promise.all(lists.map((g) => loadGroceryList(userId, g, moment, plan.approvedAt)));
+    const { planId, householdSize, restOfDay, totalCostInr, hasEstimates, unpricedCount, prices } = groceryList;
     return {
-      groceryPreview: { planId, householdSize, ...(restOfDay ? { restOfDay } : {}), totalCostInr, hasEstimates, unpricedCount, firstDay: restOfDay ?? groceryList.weekStart, budgetInr },
+      groceryPreview: { planId, householdSize, ...(restOfDay ? { restOfDay } : {}), totalCostInr, hasEstimates, unpricedCount, prices, firstDay: restOfDay ?? groceryList.weekStart, budgetInr },
       groceryList,
       ...(shopped ? { alsoBuy: alsoBuy(groceryList.items, ...before.map((list) => list.items)) } : {}),
     };
@@ -269,7 +269,7 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
     }
     if (result.replacedRecipeId) plan.swappedAway.push({ ...at, recipeId: new Types.ObjectId(result.replacedRecipeId) });
     if (grocery) plan.grocery = grocery;
-    const answer = grocery ? await groceryAnswer(userId, plan, grocery, context.profile.weeklyBudgetInr, groceryBefore) : { groceryPreview: await groceryPreview(userId, plan, kept, moment, await withRetired(result.days.flatMap((d) => d.meals), context)) };
+    const answer = grocery ? await groceryAnswer(userId, plan, grocery, context.profile.weeklyBudgetInr, moment, groceryBefore) : { groceryPreview: await groceryPreview(userId, plan, kept, moment, await withRetired(result.days.flatMap((d) => d.meals), context)) };
     // An order may have started while the new dish was worked out.
     if (approved) await assertNoOpenOrder(userId, moment);
     await savePlan(plan);
@@ -389,7 +389,7 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
         const { version = 0, atApproval } = plan.toObject().grocery!;
         plan.grocery = { ...last.grocery!, atApproval, version: version + 1 };
       }
-      const answer = approved ? await groceryAnswer(userId, plan, plan.toObject().grocery!, context.profile.weeklyBudgetInr) : { groceryPreview: await groceryPreview(userId, plan, kept, moment, context) };
+      const answer = approved ? await groceryAnswer(userId, plan, plan.toObject().grocery!, context.profile.weeklyBudgetInr, moment) : { groceryPreview: await groceryPreview(userId, plan, kept, moment, context) };
       if (approved) await assertNoOpenOrder(userId, moment);
       await savePlan(plan);
       if (approved) await updateHistoryDay(plan, toDayDocument(day!));

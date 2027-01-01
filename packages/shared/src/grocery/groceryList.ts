@@ -1,5 +1,6 @@
 import type { MealSideId, MealType } from '../schemas/enums.js';
 import type { PriceSource } from '../schemas/groceryItem.js';
+import { isSamplePrice } from './priceCheck.js';
 
 /** Raw grams of one food. */
 export interface FoodGrams {
@@ -16,10 +17,13 @@ export interface ShopItem {
   id: string;
   name: string;
   foodIds: string[];
-  packSizes: { label: string; grams: number }[];
+  /** `priceInr`: the price of this pack. Missing: `pricePer100g` is used. */
+  packSizes: { label: string; grams: number; priceInr?: number }[];
   shelfLifeDays: number;
   pricePer100g: number;
   priceSource: PriceSource;
+  /** The day in India a person last checked the price. Missing: never, so the price counts as a sample. */
+  priceCheckedOn?: string;
 }
 
 export interface PackCount {
@@ -43,8 +47,12 @@ export interface GroceryLine {
   /** Price of the full packs. null: no price is known. */
   costInr: number | null;
   shelfLifeDays: number | null;
-  /** The price is a mock price, not a real one. */
+  /** The price is a sample, not a real one. */
   isEstimate: boolean;
+  /** The day a real price was checked. */
+  priceCheckedOn?: string;
+  /** A real price, but checked too long ago (see `withPriceCheck`). */
+  isOldPrice?: boolean;
 }
 
 export interface GroceryList {
@@ -192,6 +200,17 @@ function cheapestOffer(foodId: string, toBuyGrams: number, items: ShopItem[]): O
   return known.get(key);
 }
 
+/** What the packs cost: their own prices when all are saved, else by weight. */
+function packsInr(item: ShopItem, packs: PackCount[], packGrams: number): number {
+  let sum = 0;
+  for (const pack of packs) {
+    const price = item.packSizes.find((p) => p.grams === pack.grams && p.label === pack.label)?.priceInr;
+    if (price === undefined) return round2((packGrams / 100) * item.pricePer100g);
+    sum += price * pack.count;
+  }
+  return round2(sum);
+}
+
 /** The shop item that covers the grams for the lowest total. Equal totals: fewer grams, then by id. */
 function findOffer(foodId: string, toBuyGrams: number, items: ShopItem[]): Offer | undefined {
   return items
@@ -200,7 +219,7 @@ function findOffer(foodId: string, toBuyGrams: number, items: ShopItem[]): Offer
       const packs = choosePacks(toBuyGrams, item.packSizes);
       if (!packs) return [];
       const packGrams = gramsOf(packs);
-      return [{ item, packs, packGrams, cost: round2((packGrams / 100) * item.pricePer100g) }];
+      return [{ item, packs, packGrams, cost: packsInr(item, packs, packGrams) }];
     })
     .sort((a, b) => a.cost - b.cost || a.packGrams - b.packGrams || a.item.id.localeCompare(b.item.id))[0];
 }
@@ -249,7 +268,8 @@ export function buildGroceryList(needs: GroceryNeed[], pantry: FoodGrams[], item
       leftoverGrams: round1(offer.packGrams - toBuyGrams),
       costInr: offer.cost,
       shelfLifeDays: offer.item.shelfLifeDays,
-      isEstimate: toBuyGrams > 0 && offer.item.priceSource === 'mock',
+      isEstimate: toBuyGrams > 0 && isSamplePrice(offer.item),
+      ...(toBuyGrams > 0 && !isSamplePrice(offer.item) ? { priceCheckedOn: offer.item.priceCheckedOn } : {}),
     };
   });
   return {

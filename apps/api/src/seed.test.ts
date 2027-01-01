@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { APPROVE_RECIPES_PRODUCTION_ERROR, importSampleData } from './seed.js';
+import { APPROVE_RECIPES_PRODUCTION_ERROR, SEED_PRODUCTION_ERROR, importSampleData, seedDatabase } from './seed.js';
 import { GroceryItemModel } from './models/GroceryItem.js';
 import { FoodModel } from './models/Food.js';
 import { RecipeModel } from './models/Recipe.js';
@@ -181,7 +181,7 @@ describe('importSampleData: the shipped sample data', () => {
   it('liquids get a density; re-seeding keeps a saved density and does not add one where the file has none', async () => {
     await importSampleData(sampleData());
     const dense = await FoodModel.find({ densityGPerMl: { $exists: true } });
-    expect(Object.fromEntries(dense.map((f) => [f.name, f.densityGPerMl]))).toEqual({ Milk: 1.03, Curd: 1.03, 'Mustard Oil': 0.91 });
+    expect(Object.fromEntries(dense.map((f) => [f.name, f.densityGPerMl]))).toEqual({ Milk: 1.03, Curd: 1.03, 'Mustard Oil': 0.921 });
     await FoodModel.updateOne({ name: 'Milk' }, { densityGPerMl: 1.035 });
     await FoodModel.updateOne({ name: 'Ghee' }, { densityGPerMl: 0.92 });
     await importSampleData(sampleData());
@@ -306,6 +306,76 @@ describe('importSampleData: the dev-only approveRecipes option', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('seedDatabase', () => {
+  const seed = (log: (line: string) => void = () => undefined) => seedDatabase(sampleData(), {}, log);
+  const itemFor = async (foodName: string) => (await GroceryItemModel.findOne({ foodIds: (await FoodModel.findOne({ name: foodName }))!._id }).lean())!;
+
+  it('keeps a price, pack and check date saved by hand, also after a rename, and its food', async () => {
+    await seed();
+    const { _id } = await itemFor('Toor Dal');
+    await GroceryItemModel.updateOne({ _id }, {
+      name: 'Toor Dal 2 kg Pack', packSizes: [{ label: '2 kg', grams: 2000, amount: 2, unit: 'kg', priceInr: 310 }], pricePer100g: 15.5, priceSource: 'manual', priceCheckedAt: new Date('2026-12-30T06:00:00Z'),
+    });
+    const before = await GroceryItemModel.findById(_id).lean();
+    await seed();
+    const summary = await seed();
+    expect(await GroceryItemModel.findById(_id).lean()).toEqual(before);
+    expect((await itemFor('Toor Dal'))._id).toEqual(_id); // still linked to the food
+    expect(summary.keptByHand).toEqual(['Toor Dal 1kg Pack']); // the sample did not come back next to it
+    expect(await GroceryItemModel.countDocuments()).toBe(86);
+    expect(await FoodModel.countDocuments()).toBe(86);
+  });
+
+  it('keeps an item added by hand, also with a sample price or a food of its own', async () => {
+    await seed();
+    const ragi = await FoodModel.create({ name: 'Ragi', category: 'grain', per100g: { kcal: 320, protein: 7, carbs: 67, fat: 2, fibre: 11 }, dietType: 'vegan' });
+    const base = { packSizes: [{ label: '1 kg', grams: 1000 }], shelfLifeDays: 90, pricePer100g: 7 };
+    await GroceryItemModel.create([{ ...base, name: 'My Ragi', foodIds: [ragi._id], priceSource: 'mock' }, { ...base, name: 'My Salt', foodIds: [], priceSource: 'manual' }]);
+    const mine = () => GroceryItemModel.find({ name: /^My / }).sort({ name: 1 }).lean();
+    const before = await mine();
+    await seed();
+    expect(before).toHaveLength(2);
+    expect(await mine()).toEqual(before);
+    expect(await FoodModel.exists({ _id: ragi._id })).not.toBeNull();
+    expect(await GroceryItemModel.countDocuments()).toBe(88);
+  });
+
+  it('puts samples back to the values of the file', async () => {
+    await seed();
+    const { _id, pricePer100g } = await itemFor('Rice');
+    await GroceryItemModel.updateOne({ _id }, { pricePer100g: 99 });
+    await seed();
+    expect(await itemFor('Rice')).toMatchObject({ pricePer100g, priceSource: 'mock' });
+    expect(await GroceryItemModel.countDocuments()).toBe(86);
+  });
+
+  it('says the database name before it writes', async () => {
+    const lines: string[] = [];
+    const remove = vi.spyOn(GroceryItemModel, 'deleteMany').mockImplementation(() => {
+      throw new Error(`first write after: ${lines.join()}`);
+    });
+    try {
+      await expect(seed((line) => lines.push(line))).rejects.toThrow(`first write after: Database: ${GroceryItemModel.db.name}`);
+    } finally {
+      remove.mockRestore();
+    }
+  });
+
+  it('is refused in production, and nothing changes', async () => {
+    await seed();
+    await GroceryItemModel.updateOne({ name: /^Rice 1kg/ }, { pricePer100g: 99 });
+    const all = async () => JSON.stringify([await FoodModel.find().lean(), await GroceryItemModel.find().lean(), await RecipeModel.find().lean()]);
+    const before = await all();
+    vi.stubEnv('NODE_ENV', 'production');
+    try {
+      await expect(seed()).rejects.toThrow(SEED_PRODUCTION_ERROR);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(await all()).toBe(before);
   });
 });
 

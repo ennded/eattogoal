@@ -97,7 +97,7 @@
     "localNames": ["Sarson Oil"],
     "category": "fat_oil",
     "per100g": { "kcal": 884, "protein": 0, "carbs": 0, "fat": 100, "fibre": 0 },
-    "densityGPerMl": 0.91,
+    "densityGPerMl": 0.921,
     "dietType": "vegan",
     "jainSafe": true,
     "allergens": ["mustard"]

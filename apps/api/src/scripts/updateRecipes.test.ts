@@ -46,6 +46,18 @@ beforeEach(async () => {
 const everything = async () => JSON.stringify([await FoodModel.find().sort({ _id: 1 }).lean(), await RecipeModel.find().sort({ _id: 1 }).lean(), await GroceryItemModel.find().lean()]);
 
 describe('updateRecipes', () => {
+  it('never touches a price, pack or check date saved by hand, also after a rename', async () => {
+    const data = { foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), portionMeasures: await readDataFile('portionMeasures'), recipes: [] } as unknown as UpdateData;
+    await updateRecipes(data, true);
+    const dal = (await FoodModel.findOne({ name: 'Toor Dal' }).lean())!;
+    await GroceryItemModel.updateOne({ foodIds: dal._id }, {
+      name: 'Toor Dal 2 kg Pack', packSizes: [{ label: '2 kg', grams: 2000, amount: 2, unit: 'kg', priceInr: 310 }], pricePer100g: 15.5, priceSource: 'manual', priceCheckedAt: new Date('2026-12-30T06:00:00Z'),
+    });
+    const before = await GroceryItemModel.find().sort({ _id: 1 }).lean();
+    await updateRecipes(data, true);
+    expect(await GroceryItemModel.find().sort({ _id: 1 }).lean()).toEqual(before);
+  });
+
   it('a preview lists the changes and writes nothing', async () => {
     const before = await everything();
     const { report, counts } = await updateRecipes(DATA, false);

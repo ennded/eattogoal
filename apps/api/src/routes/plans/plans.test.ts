@@ -863,9 +863,12 @@ describe('GET /plans/:id/grocery-list', () => {
 
     // Work it out again from the plan the user sees
     const recipes = new Map((await RecipeModel.find().lean()).map((r) => [r._id.toString(), r]));
-    const foods = new Map((await FoodModel.find().lean()).map((f) => [f._id.toString(), f.displayName ?? f.name]));
+    const foodDocs = await FoodModel.find().lean();
+    const foods = new Map(foodDocs.map((f) => [f._id.toString(), f.displayName ?? f.name]));
+    // Fruit is bought with its peel.
+    const ediblePart = new Map(foodDocs.map((f) => [f._id.toString(), f.ediblePart ?? 1]));
     const expected = new Map<string, number>();
-    const add = (id: string, grams: number) => expected.set(id, (expected.get(id) ?? 0) + grams * 3);
+    const add = (id: string, grams: number) => expected.set(id, (expected.get(id) ?? 0) + (grams / ediblePart.get(id)!) * 3);
     for (const meal of mealsOf(plan)) {
       if (meal.kind === 'recipe') for (const i of recipes.get(meal.recipeId)!.ingredients) add(i.foodId.toString(), i.rawGrams * meal.portion);
       if (meal.kind === 'side') add(meal.foodId, { 'Dahi (Curd)': 150, 'Doodh (Milk)': 240, 'Anda (Egg)': 100 }[meal.name as string]!);
@@ -908,7 +911,7 @@ describe('GET /plans/:id/grocery-list', () => {
     const shop = (await GroceryItemModel.findOne({ foodIds: before.items[0].foodId }))!;
     await RecipeModel.deleteOne({ _id: recipeId });
     await ProfileModel.updateOne({ userId: user.id }, { householdSize: 5 });
-    await GroceryItemModel.updateOne({ _id: shop._id }, { pricePer100g: shop.pricePer100g * 2, priceSource: 'manual' });
+    await GroceryItemModel.updateOne({ _id: shop._id }, { pricePer100g: shop.pricePer100g * 2, priceSource: 'manual', priceCheckedAt: new Date() });
     try {
       const after = await listOf(user, plan.id);
       expect(after.items.map((i: Json) => i.neededGrams)).toEqual(before.items.map((i: Json) => i.neededGrams));
@@ -916,7 +919,7 @@ describe('GET /plans/:id/grocery-list', () => {
       expect(after.items[0]).toMatchObject({ costInr: before.items[0].costInr * 2, isEstimate: false });
     } finally {
       await RecipeModel.create(saved);
-      await GroceryItemModel.updateOne({ _id: shop._id }, { pricePer100g: shop.pricePer100g, priceSource: 'mock' });
+      await GroceryItemModel.updateOne({ _id: shop._id }, { $set: { pricePer100g: shop.pricePer100g, priceSource: 'mock' }, $unset: { priceCheckedAt: 1 } });
     }
   });
 
