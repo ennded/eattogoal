@@ -8,6 +8,8 @@ import { RecipeModel } from '../models/Recipe.js';
 import { importSampleData } from '../seed.js';
 import { clearMongoCollections, startMongoMemory, stopMongoMemory } from '../test/mongoMemory.js';
 import { approveRecipes, readList } from './approveRecipes.js';
+import { readDataFile } from './checkRecipes.js';
+import { LEFT_OUT } from './measurePlans.js';
 import { restoreBackup } from './restoreBackup.js';
 import { safeMessage } from './safeApply.js';
 import { previewAndUpdate, type UpdateData } from './updateRecipes.js';
@@ -123,6 +125,15 @@ describe('approve-recipes', () => {
 
   it('reads one name per line, without comments, empty lines and doubles', () => {
     expect(readList('\uFEFF# my list\r\nHome Dal (Dal)\r\n\r\n  Home Usal (Usal) \nHome Dal (Dal)\n')).toEqual(['Home Dal (Dal)', 'Home Usal (Usal)']);
+  });
+
+  it('the list of the owner has every home dish, and the 16 near-duplicates only as comments', async () => {
+    const text = await readFile(new URL('../../data/approve-home-dishes.txt', import.meta.url), 'utf-8');
+    const dishes = (await readDataFile<{ name: string }[]>('realRecipes')).map((r) => r.name);
+    const duplicates = dishes.filter((name) => LEFT_OUT.home.includes(name.split(' (')[0]!));
+    expect(duplicates).toHaveLength(16);
+    expect(readList(text).sort()).toEqual(dishes.filter((name) => !duplicates.includes(name)).sort());
+    expect(text.split(/\r?\n/)).toEqual(expect.arrayContaining(duplicates.map((name) => `# ${name}`)));
   });
 
   it('approves only the dishes on the list, after "yes" and a backup', async () => {

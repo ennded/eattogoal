@@ -4,7 +4,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { APPROVE_RECIPES_PRODUCTION_ERROR, SEED_PRODUCTION_ERROR, importSampleData, seedDatabase } from './seed.js';
 import { GroceryItemModel } from './models/GroceryItem.js';
 import { FoodModel } from './models/Food.js';
+import { MealPlanModel } from './models/MealPlan.js';
+import { PantryModel } from './models/Pantry.js';
+import { PortionMeasureModel } from './models/PortionMeasure.js';
 import { RecipeModel } from './models/Recipe.js';
+import { UserModel } from './models/User.js';
 import { clearMongoCollections, startMongoMemory, stopMongoMemory } from './test/mongoMemory.js';
 
 beforeAll(startMongoMemory, 300_000);
@@ -313,34 +317,46 @@ describe('seedDatabase', () => {
   const seed = (log: (line: string) => void = () => undefined) => seedDatabase(sampleData(), {}, log);
   const itemFor = async (foodName: string) => (await GroceryItemModel.findOne({ foodIds: (await FoodModel.findOne({ name: foodName }))!._id }).lean())!;
 
-  it('keeps a price, pack and check date saved by hand, also after a rename, and its food', async () => {
+  const everything = async () => JSON.stringify(await Promise.all([FoodModel, GroceryItemModel, PortionMeasureModel, RecipeModel].map((m) => m.collection.find().sort({ _id: 1 }).toArray())));
+
+  it('refuses when a price, pack and check date were saved by hand, also after a rename, and changes nothing', async () => {
     await seed();
     const { _id } = await itemFor('Toor Dal');
     await GroceryItemModel.updateOne({ _id }, {
       name: 'Toor Dal 2 kg Pack', packSizes: [{ label: '2 kg', grams: 2000, amount: 2, unit: 'kg', priceInr: 310 }], pricePer100g: 15.5, priceSource: 'manual', priceCheckedAt: new Date('2026-12-30T06:00:00Z'),
     });
-    const before = await GroceryItemModel.findById(_id).lean();
-    await seed();
-    const summary = await seed();
-    expect(await GroceryItemModel.findById(_id).lean()).toEqual(before);
+    const before = await everything();
+    await expect(seed()).rejects.toThrow('grocery items saved by hand: 1)');
+    expect(await everything()).toBe(before);
     expect((await itemFor('Toor Dal'))._id).toEqual(_id); // still linked to the food
-    expect(summary.keptByHand).toEqual(['Toor Dal 1kg Pack']); // the sample did not come back next to it
     expect(await GroceryItemModel.countDocuments()).toBe(86);
     expect(await FoodModel.countDocuments()).toBe(86);
   });
 
-  it('keeps an item added by hand, also with a sample price or a food of its own', async () => {
+  it('refuses when an item was added by hand, also with a sample price or a food of its own, and changes nothing', async () => {
     await seed();
     const ragi = await FoodModel.create({ name: 'Ragi', category: 'grain', per100g: { kcal: 320, protein: 7, carbs: 67, fat: 2, fibre: 11 }, dietType: 'vegan' });
     const base = { packSizes: [{ label: '1 kg', grams: 1000 }], shelfLifeDays: 90, pricePer100g: 7 };
     await GroceryItemModel.create([{ ...base, name: 'My Ragi', foodIds: [ragi._id], priceSource: 'mock' }, { ...base, name: 'My Salt', foodIds: [], priceSource: 'manual' }]);
     const mine = () => GroceryItemModel.find({ name: /^My / }).sort({ name: 1 }).lean();
-    const before = await mine();
-    await seed();
-    expect(before).toHaveLength(2);
-    expect(await mine()).toEqual(before);
+    const before = await everything();
+    await expect(seed()).rejects.toThrow('grocery items saved by hand: 2)');
+    expect(await mine()).toHaveLength(2);
+    expect(await everything()).toBe(before);
     expect(await FoodModel.exists({ _id: ragi._id })).not.toBeNull();
     expect(await GroceryItemModel.countDocuments()).toBe(88);
+  });
+
+  it.each([
+    ['users', UserModel], ['plans', MealPlanModel], ['home food lists', PantryModel],
+  ])('refuses when there are %s, before it deletes anything, and points to update-recipes', async (what, model) => {
+    await seed();
+    await model.collection.insertOne({ mock: true });
+    const before = await everything();
+    await expect(seed()).rejects.toThrow(new RegExp(`in use \\(${what}: 1\\).*update-recipes`));
+    await expect(seedDatabase(sampleData(), { approveRecipes: true }, () => undefined)).rejects.toThrow('Refusing to seed');
+    expect(await everything()).toBe(before);
+    expect(await model.countDocuments()).toBe(1);
   });
 
   it('puts samples back to the values of the file', async () => {
