@@ -63,6 +63,8 @@ const app = createApp({
   googleVerifier,
   healthEncryptionKey: env.HEALTH_ENCRYPTION_KEY,
   nodeEnv: env.NODE_ENV,
+  devOtpInResponse: env.DEV_OTP_IN_RESPONSE,
+  trustProxyHops: env.TRUST_PROXY_HOPS,
   instamart,
 });
 

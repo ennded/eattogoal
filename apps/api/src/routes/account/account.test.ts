@@ -57,6 +57,7 @@ function makeApp(options: { instamart?: boolean; nodeEnv?: 'development' | 'prod
     googleVerifier: new MockGoogleVerifier(),
     healthEncryptionKey: 'a'.repeat(64),
     nodeEnv: options.nodeEnv,
+    devOtpInResponse: true,
     now: () => clock,
     instamart:
       options.instamart === false

@@ -22,13 +22,13 @@ import type { InstamartClient } from './services/instamart/types.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
 import { createApiLimiter } from './middleware/rateLimiter.js';
+import { safeError } from './middleware/safeError.js';
 import { requireAuth } from './middleware/requireAuth.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
 import {
   JSON_BODY_LIMIT,
   LOG_REDACT_CENSOR,
   LOG_REDACT_PATHS,
-  LOG_REDACT_QUERY_KEYS,
 } from './config/constants.js';
 import { OtpService } from './services/otp/otpService.js';
 import type { SmsProvider } from './services/sms/SmsProvider.js';
@@ -50,6 +50,10 @@ export interface AppOptions {
   healthEncryptionKey: string;
   /** NODE_ENV. Only used to decide if the dev-only devOtp may be returned. Missing means never. */
   nodeEnv?: 'development' | 'test' | 'production';
+  /** DEV_OTP_IN_RESPONSE. The dev-only devOtp needs this and nodeEnv 'development'. Missing means never. */
+  devOtpInResponse?: boolean;
+  /** How many proxies stand in front of the API. Missing means none: X-Forwarded-For is ignored. */
+  trustProxyHops?: number;
   /** The clock of the plan and profile routes. Only tests pass it. */
   now?: () => Date;
   /** Makes the plans. Only tests pass it. */
@@ -58,23 +62,33 @@ export interface AppOptions {
   instamart?: { client: InstamartClient; tokenKey: string; redirectUri: string; now?: () => Date; checkoutEnabled?: boolean };
 }
 
-/** Hides the values of one-time secrets (OAuth code and state) in a logged URL. */
-export function redactUrl(url: string): string {
-  const at = url.indexOf('?');
-  if (at < 0) return url;
-  const params = new URLSearchParams(url.slice(at + 1));
-  for (const key of LOG_REDACT_QUERY_KEYS) if (params.has(key)) params.set(key, LOG_REDACT_CENSOR);
-  return `${url.slice(0, at)}?${params.toString()}`;
+/**
+ * A URL for the log, without its query text. That can hold one-time secrets (OAuth code and state), or tell what a user is
+ * allergic to or avoids (food search).
+ */
+function redactUrl(url: string): string {
+  const at = url.search(/[?#]/);
+  return at < 0 ? url : `${url.slice(0, at)}?${LOG_REDACT_CENSOR}`;
+}
+
+/** The same headers, without the query text of the URLs in them. */
+function redactHeaders(headers: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!headers) return headers;
+  const safe = { ...headers };
+  for (const name of ['referer', 'location']) if (typeof safe[name] === 'string') safe[name] = redactUrl(safe[name]);
+  return safe;
 }
 
 export function createApp(opts: AppOptions): Express {
-  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, nodeEnv, now, instamart, planner = new PlanRunner({ logger }) } = opts;
+  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, nodeEnv, devOtpInResponse, trustProxyHops = 0, now, instamart, planner = new PlanRunner({ logger }) } = opts;
   if (isProduction && instamart?.client instanceof MockInstamartClient) {
     throw new Error('The mock Instamart client cannot be used in production.');
   }
   const app = express();
+  // A number, never true: true would believe any address a client writes in X-Forwarded-For.
+  app.set('trust proxy', trustProxyHops);
   const instamartService = instamart && new InstamartService(instamart);
-  const otp = new OtpService({ secret: otpSecret, smsProvider, nodeEnv });
+  const otp = new OtpService({ secret: otpSecret, smsProvider, nodeEnv, devOtpInResponse });
   const deletion = new AccountDeletion({ instamart: instamartService, logger, now });
   // server.ts finishes deletions that were cut off.
   app.locals.accountDeletion = deletion;
@@ -90,18 +104,14 @@ export function createApp(opts: AppOptions): Express {
   app.use(
     pinoHttp({
       logger: logger.child({}, { redact: { paths: LOG_REDACT_PATHS, censor: LOG_REDACT_CENSOR } }),
-      // The URL is logged too: the Instamart callback carries a one-time code and state in it, and its redirect a link code.
       serializers: {
-        req: (req: { url?: string; query?: Record<string, unknown> }) => {
-          const query = req.query ? { ...req.query } : req.query;
-          if (query) for (const key of LOG_REDACT_QUERY_KEYS) if (key in query) query[key] = LOG_REDACT_CENSOR;
-          return { ...req, url: req.url ? redactUrl(req.url) : req.url, query };
-        },
-        // The callback's redirect carries the one-time link code.
-        res: (res: { headers?: Record<string, unknown> }) => {
-          const location = res.headers?.location;
-          return typeof location === 'string' ? { ...res, headers: { ...res.headers, location: redactUrl(location) } } : res;
-        },
+        req: (req: { url?: string; headers?: Record<string, unknown> }) => ({
+          ...req, url: req.url && redactUrl(req.url), query: undefined, headers: redactHeaders(req.headers),
+        }),
+        // The redirect of the Instamart callback carries a one-time link code.
+        res: (res: { headers?: Record<string, unknown> }) => ({ ...res, headers: redactHeaders(res.headers) }),
+        // pino-http logs an error itself when a response breaks off. `raw` is the real error: the stack next to it has the causes in it.
+        err: (err: { raw?: unknown }) => safeError(err.raw ?? err),
       },
     }),
   );
@@ -134,7 +144,7 @@ export function createApp(opts: AppOptions): Express {
   );
 
   app.use(notFoundHandler);
-  app.use(createErrorHandler(logger, isProduction));
+  app.use(createErrorHandler(logger));
 
   return app;
 }
