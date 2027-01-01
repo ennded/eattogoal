@@ -33,7 +33,13 @@ const CHOICES: Record<'bhakri' | 'poli' | 'roti' | 'rice', MealSideId[]> = {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** "Pithla (Besan curry)" is "Pithla" in the name of a meal. */
-const shortName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, '');
+function shortName(name: string): string {
+  // Plain string steps: a regex for this gets very slow on a long odd name.
+  const text = name.trimEnd();
+  if (!text.endsWith(')')) return name;
+  const open = text.indexOf('(', text.lastIndexOf(')', text.length - 2) + 1);
+  return open === -1 ? name : text.slice(0, open).trimEnd();
+}
 
 /** "Pithla with 3 jowar bhakri and dal": the name for this portion. A recipe without sides keeps its own name. */
 export function mealName(recipe: PlannerRecipe, portion: number): string {

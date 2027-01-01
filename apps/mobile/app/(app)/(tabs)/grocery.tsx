@@ -19,6 +19,7 @@ import { ShopSheet } from '../../../src/components/grocery/ShopSheet';
 import { BudgetCard } from '../../../src/components/plan/BudgetCard';
 import { BudgetSheet } from '../../../src/components/plan/BudgetSheet';
 import { GroceryCompareCard } from '../../../src/components/plan/GroceryCompareCard';
+import { MakingWeek } from '../../../src/components/plan/MakingWeek';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { RemakeSheet } from '../../../src/components/plan/RemakeSheet';
 import { formatRs } from '../../../src/lib/budgetRules';
@@ -32,9 +33,10 @@ import {
   topCostIds,
   unpricedText,
 } from '../../../src/lib/groceryService';
-import { buildPlan, deleteDraft, describePlanError, fetchCurrentPlan, redirectForPlanError, shouldRetry } from '../../../src/lib/planService';
+import { deleteDraft, describePlanError, fetchCurrentPlan, redirectForPlanError, shouldRetry } from '../../../src/lib/planService';
 import { fetchInstamartStatus } from '../../../src/lib/instamartService';
 import { fetchProfile } from '../../../src/lib/profileService';
+import { useBuildPlan } from '../../../src/lib/useBuildPlan';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../../src/theme/tokens';
 
@@ -74,12 +76,9 @@ export default function GroceryScreen() {
     await current.refetch();
     await queryClient.invalidateQueries({ queryKey: ['grocery', userId] });
   };
-  const build = useMutation({
-    mutationFn: () => buildPlan(),
-    onSuccess: (next) => {
-      queryClient.setQueryData(planKey, next);
-      goToPlan();
-    },
+  const build = useBuildPlan(plan, {}, (next) => {
+    queryClient.setQueryData(planKey, next);
+    goToPlan();
   });
 
   // Budget and new plan: the same sheets as on the Plan tab. A new plan waits as a draft, this list stays.
@@ -152,6 +151,15 @@ export default function GroceryScreen() {
     );
   }
 
+  if (build.isPending) {
+    return (
+      <Screen edges={EDGES}>
+        <TabTitle>{TITLE}</TabTitle>
+        <MakingWeek />
+      </Screen>
+    );
+  }
+
   const planButton = <Button title="Go to Plan" onPress={goToPlan} testID="grocery-go-plan" />;
 
   // The plan did not load, so there is nothing to show yet.
@@ -187,7 +195,7 @@ export default function GroceryScreen() {
     const problem = describeGroceryError(list.error);
     let footer = <Button title="Try again" onPress={() => void list.refetch()} loading={list.isFetching} testID="grocery-retry" />;
     if (problem.fix === 'approve') footer = planButton;
-    else if (problem.fix === 'rebuild') footer = <Button title="Build a new plan" onPress={() => build.mutate()} loading={build.isPending} testID="grocery-build" />;
+    else if (problem.fix === 'rebuild') footer = <Button title={build.isError ? 'Try again' : 'Build a new plan'} onPress={() => build.mutate()} testID="grocery-build" />;
     else if (problem.fix === 'reload') footer = <Button title="Reload" onPress={() => void reload()} loading={current.isFetching || list.isFetching} testID="grocery-reload" />;
     return (
       <Screen edges={EDGES} footer={footer}>

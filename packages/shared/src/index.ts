@@ -308,6 +308,7 @@ export {
   savePinnedMealsRequestSchema,
   saveAvoidFoodsRequestSchema,
   createPlanRequestSchema,
+  type CreatePlanRequest,
   swapMealRequestSchema,
   planDishRequestSchema,
   removeDishRequestSchema,

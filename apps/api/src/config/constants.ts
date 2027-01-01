@@ -10,6 +10,11 @@ export const RATE_LIMIT_MAX_REQUESTS_PER_USER = 300;
 
 export const DB_CONNECT_RETRY_DELAY_MS = 5000;
 
+/** Plans that may wait while another one is made. One more gets "busy, try again". */
+export const PLANNER_MAX_WAITING = 5;
+/** A plan that takes longer is stopped, and nothing is saved. Time in the line does not count. */
+export const PLANNER_TIME_LIMIT_MS = 60_000;
+
 // Request-log fields that can carry tokens. They are replaced by LOG_REDACT_CENSOR in every log line.
 // (Express lowercases header names.) Request and response bodies are never logged.
 export const LOG_REDACT_PATHS = [

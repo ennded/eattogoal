@@ -29,6 +29,7 @@ import { LowWeightCard } from '../../../src/components/profile/LowWeightCard';
 import { InfoCard } from '../../../src/components/plan/InfoCard';
 import { MealCard } from '../../../src/components/plan/MealCard';
 import { OrderAskSheet } from '../../../src/components/plan/OrderAskSheet';
+import { MakingWeek } from '../../../src/components/plan/MakingWeek';
 import { PlanNotice } from '../../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../../src/components/plan/PlanSkeleton';
 import { RemakeSheet } from '../../../src/components/plan/RemakeSheet';
@@ -38,7 +39,6 @@ import { fetchGroceryList, fetchGroceryPreview, formatGrams, isLowestFound } fro
 import { numbersChanged, otherWarnings, planAdvice } from '../../../src/lib/planAdvice';
 import { indiaToday, weekLabel } from '../../../src/lib/planDates';
 import {
-  buildPlan,
   dayRights,
   deleteDraft,
   describePlanError,
@@ -55,6 +55,7 @@ import {
 import { ApiError } from '../../../src/lib/api';
 import { fetchProfile, type Profile } from '../../../src/lib/profileService';
 import { useAndroidBack } from '../../../src/lib/useAndroidBack';
+import { useBuildPlan } from '../../../src/lib/useBuildPlan';
 import { usePlanChanges } from '../../../src/lib/usePlanChanges';
 import { useAuthStore } from '../../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../../src/theme/tokens';
@@ -104,7 +105,7 @@ export default function PlanScreen() {
   const showPlan = (next: PlanResponse) =>
     queryClient.setQueryData<CurrentPlanResponse | null>(planKey, (now) => withPlan(now, next));
   // A draft that is out of date next to an approved plan: its new version waits there too.
-  const build = useMutation({ mutationFn: () => buildPlan(waiting ? { replaceApproved: true } : {}), onSuccess: showPlan });
+  const build = useBuildPlan(plan, waiting ? { replaceApproved: true } : {}, showPlan);
   const discard = useMutation({
     mutationFn: deleteDraft,
     onSuccess: async () => {
@@ -120,7 +121,7 @@ export default function PlanScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const hideToast = useCallback(() => setToast(null), []);
   const changes = usePlanChanges(current.data, () => void current.refetch());
-  const busy = changes.pending || build.isPending || discard.isPending;
+  const busy = changes.pending || discard.isPending;
 
   const startBuild = () => {
     changes.clear();
@@ -171,6 +172,15 @@ export default function PlanScreen() {
     return <FoodAtHome firstPlan={first} onDone={goOn} onSkip={first ? skip : undefined} onBack={() => setHomeOpen(false)} />;
   }
 
+  if (build.isPending) {
+    return (
+      <Screen edges={EDGES}>
+        <TabTitle>Your plan</TabTitle>
+        <MakingWeek />
+      </Screen>
+    );
+  }
+
   const actionProblem = build.error
     ? describePlanError(build.error, 'build')
     : discard.error
@@ -180,7 +190,7 @@ export default function PlanScreen() {
   const problem = actionProblem ?? loadProblem;
 
   const buildButton = (title: string, onPress = startBuild) => (
-    <Button title={title} onPress={onPress} loading={build.isPending} testID="plan-build" />
+    <Button title={title} onPress={onPress} testID="plan-build" />
   );
   const reloadButton = (title: string, variant?: 'secondary') => (
     <Button title={title} variant={variant} onPress={() => void reload()} loading={current.isFetching} testID="plan-reload" />
@@ -225,12 +235,8 @@ export default function PlanScreen() {
         {lowWeight ?? (problem ? <PlanNotice problem={problem} /> : null)}
         <CenterMessage
           icon={<CalendarDays {...ICON} />}
-          title={build.isPending ? 'Building your week' : 'No plan yet'}
-          message={
-            build.isPending
-              ? 'Picking Indian meals you like and balancing your protein.'
-              : "We'll build 7 days of Indian meals that fit your targets, budget and food habits."
-          }
+          title="No plan yet"
+          message="We'll build 7 days of Indian meals that fit your targets, budget and food habits."
         />
       </Screen>
     );
@@ -251,10 +257,10 @@ export default function PlanScreen() {
     <Button title="See grocery list" onPress={() => router.navigate('/grocery')} testID="plan-grocery" />
   );
   if (actionProblem?.fix === 'reload') footer = reloadButton('Reload');
-  else if (changes.notice?.fix === 'rebuild' && !build.isPending && plan.status === 'approved' && plan.days.at(-1)!.date >= today) {
+  else if (changes.notice?.fix === 'rebuild' && plan.status === 'approved' && plan.days.at(-1)!.date >= today) {
     // An approved plan that still runs: the new one waits as a draft next to it.
     footer = <Button title="Make a new plan" onPress={() => askRemake('new')} disabled={busy} testID="plan-remake-notice" />;
-  } else if (build.isPending || build.isError || actionProblem?.fix === 'rebuild') footer = buildButton('Build a new plan');
+  } else if (build.isError || actionProblem?.fix === 'rebuild') footer = buildButton(actionProblem?.fix === 'rebuild' ? 'Build a new plan' : 'Try again');
 
   return (
     <View style={styles.flex}>

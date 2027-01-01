@@ -14,6 +14,7 @@ import { createPlansRouter } from './routes/plans/index.js';
 import { createFoodsRouter } from './routes/foods/index.js';
 import { createRecipesRouter } from './routes/recipes/index.js';
 import { createInstamartDisabledRouter, createInstamartRouter } from './routes/instamart/index.js';
+import { PlanRunner } from './services/planner/planRunner.js';
 import { AccountDeletion } from './services/account/deleteAccount.js';
 import { InstamartService } from './services/instamart/service.js';
 import { MockInstamartClient } from './services/instamart/mockClient.js';
@@ -51,6 +52,8 @@ export interface AppOptions {
   nodeEnv?: 'development' | 'test' | 'production';
   /** The clock of the plan and profile routes. Only tests pass it. */
   now?: () => Date;
+  /** Makes the plans. Only tests pass it. */
+  planner?: PlanRunner;
   /** Instamart cart fill. Missing: off (INSTAMART_ENABLED is not true). */
   instamart?: { client: InstamartClient; tokenKey: string; redirectUri: string; now?: () => Date; checkoutEnabled?: boolean };
 }
@@ -65,7 +68,7 @@ export function redactUrl(url: string): string {
 }
 
 export function createApp(opts: AppOptions): Express {
-  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, nodeEnv, now, instamart } = opts;
+  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, nodeEnv, now, instamart, planner = new PlanRunner({ logger }) } = opts;
   if (isProduction && instamart?.client instanceof MockInstamartClient) {
     throw new Error('The mock Instamart client cannot be used in production.');
   }
@@ -75,6 +78,8 @@ export function createApp(opts: AppOptions): Express {
   const deletion = new AccountDeletion({ instamart: instamartService, logger, now });
   // server.ts finishes deletions that were cut off.
   app.locals.accountDeletion = deletion;
+  // server.ts stops it at shutdown.
+  app.locals.planner = planner;
 
   app.use(helmet());
   app.use(cors({ origin: webOrigin, credentials: true }));
@@ -119,7 +124,7 @@ export function createApp(opts: AppOptions): Express {
     '/api/v1/profile',
     createProfileRouter({ jwtSecret, goalParser, now }),
   );
-  app.use('/api/v1/plans', createPlansRouter({ jwtSecret, now }));
+  app.use('/api/v1/plans', createPlansRouter({ jwtSecret, planner, now }));
   app.use('/api/v1/pantry', createPantryRouter({ jwtSecret, now }));
   app.use('/api/v1/foods', createFoodsRouter({ jwtSecret }));
   app.use('/api/v1/recipes', createRecipesRouter({ jwtSecret }));

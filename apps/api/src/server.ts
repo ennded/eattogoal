@@ -7,6 +7,7 @@ import { createApp } from './app.js';
 import mongoose from 'mongoose';
 import { connectWithRetry, disconnect } from './db/connect.js';
 import { keepDeletionsGoing, type AccountDeletion } from './services/account/deleteAccount.js';
+import type { PlanRunner } from './services/planner/planRunner.js';
 import { ConsoleSmsProvider } from './services/sms/SmsProvider.js';
 import { MockGoalParser } from './services/goal/GoalParser.js';
 import { RealGoogleVerifier } from './services/google/GoogleVerifier.js';
@@ -74,6 +75,8 @@ const server = app.listen(env.PORT, () => {
 
 async function shutdown(signal: string): Promise<void> {
   logger.info(`Received ${signal}, shutting down`);
+  // First, so that nobody waits for a plan that is not ready.
+  await (app.locals.planner as PlanRunner).close();
 
   server.close(async () => {
     await disconnect();
