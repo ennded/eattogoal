@@ -185,7 +185,9 @@ function InfoStep({ onSend, onGoogle, sending, error }: { onSend: () => void; on
         <InfoCard
           testID="delete-not-available"
           title="Not available right now"
-          lines={['You log in with Google, and Google login is off at the moment. Please try again later. Nothing was deleted.']}
+          lines={[
+            `${method === 'google' ? 'You log in with Google, and Google login is' : 'You log in with your phone number, and codes by SMS are'} off at the moment. Please try again later. Nothing was deleted.`,
+          ]}
         />
       ) : null}
       {available && waitMessage ? <InfoCard testID="delete-wait" title="Your Swiggy order comes first" lines={[waitMessage]} /> : null}

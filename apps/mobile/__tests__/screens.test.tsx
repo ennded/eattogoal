@@ -23,12 +23,21 @@ jest.mock('expo-router', () => ({
 const originalFetch = globalThis.fetch;
 function setFetch(impl: (url: string, init?: RequestInit) => Promise<unknown>): jest.Mock {
   const fn = jest.fn(impl);
-  globalThis.fetch = fn as unknown as typeof fetch;
+  // The login screen first asks which methods are on. Not counted in the calls of a test.
+  const withConfig = async (url: string, init?: RequestInit) => (url.endsWith('/config') ? jsonResponse(200, { login: { phone: true, google: false } }) : fn(url, init));
+  globalThis.fetch = withConfig as unknown as typeof fetch;
   return fn;
 }
 async function renderWithQuery(ui: ComponentProps<typeof QueryClientProvider>['children']) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false, gcTime: 0 } } });
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+/** The login screen, with its form. */
+async function renderLogin() {
+  const view = await renderWithQuery(<LoginScreen />);
+  await screen.findByLabelText('Phone number');
+  return view;
 }
 
 /** Moves fake time forward one second at a time, so React can run the countdown effect after each tick. */
@@ -45,6 +54,7 @@ beforeEach(() => {
   mockParams = {};
   useLoginDraftStore.getState().setDigits('');
   useAuthStore.setState({ status: 'signedOut', accessToken: null, user: null });
+  setFetch(async () => jsonResponse(404, errorBody('NOT_FOUND', 'No')));
 });
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -57,7 +67,7 @@ describe('LoginScreen', () => {
   it('the same number within 60 seconds opens the code screen again, without a new code', async () => {
     const fetchMock = setFetch(async () => jsonResponse(200, { message: 'OTP sent' }));
     await saveOtpRequest({ phone: PHONE, resendAt: Date.now() + 40_000 });
-    await renderWithQuery(<LoginScreen />);
+    await renderLogin();
     // The number is filled in again after a restart.
     await waitFor(() => expect(screen.getByLabelText('Phone number').props.value).toBe('98765 43210'));
     await fireEvent.press(screen.getByText('Send code'));
@@ -66,18 +76,18 @@ describe('LoginScreen', () => {
   });
 
   it('keeps the typed number when the user goes back and comes again', async () => {
-    const first = await renderWithQuery(<LoginScreen />);
+    const first = await renderLogin();
     await fireEvent.changeText(screen.getByLabelText('Phone number'), '98765');
     await fireEvent.press(screen.getByLabelText('Back'));
     expect(mockDismissTo).toHaveBeenCalledWith('/goals');
     await first.unmount();
-    await renderWithQuery(<LoginScreen />);
+    await renderLogin();
     expect(screen.getByLabelText('Phone number').props.value).toBe('98765');
   });
 
   it('shows an error for an invalid phone number and does not call the API', async () => {
     const fetchMock = setFetch(async () => jsonResponse(200, { message: 'OTP sent' }));
-    await renderWithQuery(<LoginScreen />);
+    await renderLogin();
 
     await fireEvent.changeText(screen.getByLabelText('Phone number'), '12345');
     await fireEvent.press(screen.getByText('Send code'));
@@ -89,7 +99,7 @@ describe('LoginScreen', () => {
 
   it('sends the code for a valid phone and goes to the OTP screen', async () => {
     const fetchMock = setFetch(async () => jsonResponse(200, { message: 'OTP sent' }));
-    await renderWithQuery(<LoginScreen />);
+    await renderLogin();
 
     await fireEvent.changeText(screen.getByLabelText('Phone number'), '98765 43210');
     await fireEvent.press(screen.getByText('Send code'));
@@ -104,7 +114,7 @@ describe('LoginScreen', () => {
 
   it('shows the API error message when sending fails', async () => {
     setFetch(async () => jsonResponse(429, errorBody('RATE_LIMITED', 'Please wait 60 seconds.')));
-    await renderWithQuery(<LoginScreen />);
+    await renderLogin();
 
     await fireEvent.changeText(screen.getByLabelText('Phone number'), '9876543210');
     await fireEvent.press(screen.getByText('Send code'));
@@ -115,7 +125,7 @@ describe('LoginScreen', () => {
 
   it('passes devOtp to the OTP screen when the API returns it', async () => {
     setFetch(async () => jsonResponse(200, { message: 'OTP sent', devOtp: '123456' }));
-    await renderWithQuery(<LoginScreen />);
+    await renderLogin();
 
     await fireEvent.changeText(screen.getByLabelText('Phone number'), '9876543210');
     await fireEvent.press(screen.getByText('Send code'));
@@ -201,7 +211,7 @@ describe('OtpScreen', () => {
 
   it('too many requests from this network: no code was sent, so the code screen does not open', async () => {
     setFetch(async () => jsonResponse(429, { error: { code: 'RATE_LIMITED', message: 'Please wait a moment, then try again.', details: { retryAfterSeconds: 600 } } }));
-    await renderWithQuery(<LoginScreen />);
+    await renderLogin();
     await fireEvent.changeText(screen.getByLabelText('Phone number'), '9876543210');
     await fireEvent.press(screen.getByText('Send code'));
     expect(await screen.findByText('Please wait a moment, then try again.')).toBeTruthy();

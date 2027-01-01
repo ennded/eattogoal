@@ -7,7 +7,7 @@ import { RefreshSessionModel } from '../../models/RefreshSession.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { isAccountBlocked, type AccountDeletion } from '../../services/account/deleteAccount.js';
-import type { OtpService } from '../../services/otp/otpService.js';
+import { otpOrRefuse, type OtpService } from '../../services/otp/otpService.js';
 import { isDeletionNonce } from '../../services/account/googleChallenge.js';
 import { verifyGoogleToken } from '../../services/google/googleLogin.js';
 import type { GoogleVerifier } from '../../services/google/GoogleVerifier.js';
@@ -25,7 +25,8 @@ import { isMobileClient, issueMobileRefreshToken, mobileRefreshBodySchema } from
 export interface AuthRouterOptions {
   jwtSecret: string;
   jwtRefreshSecret: string;
-  otp: OtpService;
+  /** Missing: phone login is off. */
+  otp?: OtpService;
   deletion: AccountDeletion;
   /** Missing: Google login is off. */
   googleVerifier?: GoogleVerifier;
@@ -91,9 +92,10 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
   // POST /auth/otp/send
   router.post('/otp/send', async (req: Request, res: Response, next) => {
     try {
+      const service = otpOrRefuse(otp);
       const { phone } = parseBody(otpSendRequestSchema, req.body);
 
-      res.json(await otp.send(phone, 'login', (code) => `Your Eat2Goal OTP is ${code}. Valid for 5 minutes.`));
+      res.json(await service.send(phone, 'login', (code) => `Your Eat2Goal OTP is ${code}. Valid for 5 minutes.`));
     } catch (err) {
       next(err);
     }
@@ -102,9 +104,10 @@ export function createAuthRouter(opts: AuthRouterOptions): Router {
   // POST /auth/otp/verify
   router.post('/otp/verify', async (req: Request, res: Response, next) => {
     try {
+      const service = otpOrRefuse(otp);
       const { phone, code } = parseBody(otpVerifyRequestSchema, req.body);
 
-      await otp.verify(phone, 'login', code);
+      await service.verify(phone, 'login', code);
 
       let user = await UserModel.findOne({ phone });
       // An account that is being deleted: finish that first. Then this is a new account.

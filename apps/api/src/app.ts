@@ -5,6 +5,7 @@ import { pinoHttp } from 'pino-http';
 import cookieParser from 'cookie-parser';
 import type { Logger } from 'pino';
 import { healthRouter } from './routes/health.js';
+import { createConfigRouter } from './routes/config.js';
 import { createAdminRouter } from './routes/admin/index.js';
 import { createAccountRouter } from './routes/account/index.js';
 import { createAuthRouter } from './routes/auth/index.js';
@@ -42,8 +43,10 @@ export interface AppOptions {
   jwtSecret: string;
   jwtRefreshSecret: string;
   otpSecret: string;
-  smsProvider: SmsProvider;
-  goalParser: GoalParser;
+  /** Missing: phone login is off (PHONE_LOGIN_ENABLED is not true). */
+  smsProvider?: SmsProvider;
+  /** Missing: a typed goal is off. */
+  goalParser?: GoalParser;
   /** Missing: no Google client ID is set, so Google login is off. */
   googleVerifier?: GoogleVerifier;
   /** Not used for new answers (only a yes/no is saved now). Still needed to read answers saved before that. */
@@ -88,7 +91,7 @@ export function createApp(opts: AppOptions): Express {
   // A number, never true: true would believe any address a client writes in X-Forwarded-For.
   app.set('trust proxy', trustProxyHops);
   const instamartService = instamart && new InstamartService(instamart);
-  const otp = new OtpService({ secret: otpSecret, smsProvider, nodeEnv, devOtpInResponse });
+  const otp = smsProvider && new OtpService({ secret: otpSecret, smsProvider, nodeEnv, devOtpInResponse });
   const deletion = new AccountDeletion({ instamart: instamartService, logger, now });
   // server.ts finishes deletions that were cut off.
   app.locals.accountDeletion = deletion;
@@ -119,6 +122,7 @@ export function createApp(opts: AppOptions): Express {
   app.use('/api', createApiLimiter({ jwtSecret, jwtRefreshSecret }));
 
   app.use('/api/v1', healthRouter);
+  app.use('/api/v1', createConfigRouter({ phone: Boolean(otp), google: Boolean(googleVerifier) }));
   app.use(
     '/api/v1/admin',
     requireAuth(jwtSecret),

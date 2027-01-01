@@ -1,45 +1,70 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Chrome, Lock } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import { Button } from '../components/Button';
 import { FlowHeader } from '../components/FlowHeader';
+import { GoogleSignIn } from '../components/GoogleSignIn';
+import { LoginMethodsProblem } from '../components/LoginMethodsProblem';
 import { PhoneShell } from '../components/PhoneShell';
+import { finishLogin, type LoginResult, type LoginState } from '../lib/afterLogin';
+import { getGoogleClientId } from '../lib/googleIdentity';
+import { useLoginMethods } from '../lib/loginMethods';
+
+/** Login requests carry no old login, so not apiPost. */
+async function postAuth(path: string, body: object): Promise<unknown> {
+  const response = await fetch(`/api/v1/auth${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+  if (!response.ok) throw new Error(data?.error?.message ?? 'Something went wrong. Please try again.');
+  return data;
+}
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const toAdmin = (useLocation().state as LoginState | null)?.toAdmin;
+  const methods = useLoginMethods();
   const [phone, setPhone] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<'phone' | 'google' | null>(null);
   const [error, setError] = useState('');
+  const [googleError, setGoogleError] = useState('');
+  // Google's own button could not be loaded.
+  const [googleMissing, setGoogleMissing] = useState(false);
 
-  const formatted = phone.startsWith('+91') ? phone : `+91${phone.replace(/^0/, '')}`;
+  // Only what the server has on and this page can do.
+  const withPhone = methods.data?.phone === true;
+  const withGoogle = methods.data?.google === true && getGoogleClientId() !== null;
+
+  const formatted = `+91${phone}`;
   const isValid = /^\+91[6-9]\d{9}$/.test(formatted);
 
   async function handleSend() {
     if (!isValid) return;
-    setLoading(true);
+    setLoading('phone');
     setError('');
     try {
-      const res = await fetch('/api/v1/auth/otp/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: formatted }),
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        throw new Error(body?.error?.message ?? 'Failed to send OTP');
-      }
-      navigate('/login/otp', { state: { phone: formatted } });
+      await postAuth('/otp/send', { phone: formatted });
+      navigate('/login/otp', { state: { phone: formatted, ...(toAdmin ? { toAdmin } : {}) } satisfies LoginState });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
-      setLoading(false);
+      setLoading(null);
     }
   }
 
-  async function handleGoogle() {
-    // Google Sign-In via GIS (Google Identity Services) would be wired here.
-    // For now, show a placeholder until GOOGLE_CLIENT_ID is configured.
-    setError('Google login is not yet configured. Please use phone OTP.');
+  async function handleGoogle(idToken: string) {
+    setLoading('google');
+    setGoogleError('');
+    try {
+      navigate(await finishLogin((await postAuth('/google', { idToken })) as LoginResult, toAdmin));
+    } catch (err) {
+      setGoogleError(err instanceof Error ? err.message : 'Something went wrong');
+    } finally {
+      setLoading(null);
+    }
   }
 
   return (
@@ -49,58 +74,107 @@ export function LoginPage() {
       <div className="flex flex-1 flex-col gap-6 px-5 pt-7">
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[28px] font-extrabold leading-[1.2] text-ink">Save your plan</h1>
-          <p className="text-[15px] leading-normal text-ink-soft">
-            We will send a 6-digit code to your phone. No password to remember.
+          {(withPhone || withGoogle) && (
+            <p className="text-[15px] leading-normal text-ink-soft">
+              {withPhone ? 'We will send a 6-digit code to your phone. No password to remember.' : 'Sign in with your Google account. No new password to remember.'}
+            </p>
+          )}
+        </div>
+
+        {methods.isPending ? (
+          <p role="status" className="text-[15px] text-ink-soft">
+            Loading…
           </p>
-        </div>
+        ) : !withPhone && !withGoogle ? (
+          <LoginMethodsProblem failed={methods.isError} busy={methods.isFetching} onRetry={() => void methods.refetch()} />
+        ) : null}
 
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-semibold text-ink" htmlFor="phone">
-            Phone number
-          </label>
-          <div className="flex h-14 overflow-hidden rounded-xl border-2 border-line bg-card focus-within:border-primary">
-            <span className="flex items-center border-r border-line px-3.5 text-base font-bold text-ink">
-              +91
-            </span>
-            <input
-              id="phone"
-              type="tel"
-              inputMode="numeric"
-              maxLength={10}
-              placeholder="98765 43210"
-              value={phone.replace(/^\+91/, '')}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-              className="min-w-0 flex-1 bg-transparent px-3.5 text-[17px] font-semibold tracking-[0.5px] text-ink placeholder:font-normal placeholder:text-muted focus:outline-none"
-            />
+        {withPhone && (
+          <>
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-semibold text-ink" htmlFor="phone">
+                Phone number
+              </label>
+              <div className="flex h-14 overflow-hidden rounded-xl border-2 border-line bg-card focus-within:border-primary">
+                <span className="flex items-center border-r border-line px-3.5 text-base font-bold text-ink">
+                  +91
+                </span>
+                <input
+                  id="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="98765 43210"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
+                  className="min-w-0 flex-1 bg-transparent px-3.5 text-[17px] font-semibold tracking-[0.5px] text-ink placeholder:font-normal placeholder:text-muted focus:outline-none"
+                />
+              </div>
+              {error && (
+                <p role="alert" className="text-sm text-danger">
+                  {error}
+                </p>
+              )}
+            </div>
+
+            <Button size="lg" className="w-full" disabled={!isValid || loading !== null} onClick={() => void handleSend()}>
+              {loading === 'phone' ? 'Sending code…' : 'Send code'}
+            </Button>
+          </>
+        )}
+
+        {withPhone && withGoogle && (
+          <div className="flex items-center gap-3 text-[13px] text-ink-soft">
+            <span className="h-px flex-1 bg-line" />
+            or
+            <span className="h-px flex-1 bg-line" />
           </div>
-          {error && <p className="text-sm text-danger">{error}</p>}
-        </div>
+        )}
 
-        <Button size="lg" className="w-full" disabled={!isValid || loading} onClick={handleSend}>
-          {loading ? 'Sending code…' : 'Send code'}
-        </Button>
-
-        <div className="flex items-center gap-3 text-[13px] text-ink-soft">
-          <span className="h-px flex-1 bg-line" />
-          or
-          <span className="h-px flex-1 bg-line" />
-        </div>
-
-        <button
-          type="button"
-          onClick={handleGoogle}
-          className="flex h-[52px] items-center justify-center gap-2.5 rounded-full border border-line bg-card text-base font-bold text-ink"
-        >
-          <Chrome size={22} aria-hidden="true" />
-          Continue with Google
-        </button>
+        {withGoogle && (
+          <div className="flex flex-col gap-3">
+            {googleMissing ? (
+              <Button
+                variant="secondary"
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  setGoogleError('');
+                  setGoogleMissing(false);
+                }}
+              >
+                Try Google again
+              </Button>
+            ) : (
+              <GoogleSignIn
+                onToken={(idToken) => void handleGoogle(idToken)}
+                onError={(err) => {
+                  setGoogleError(err instanceof Error ? err.message : 'Google could not be loaded.');
+                  setGoogleMissing(true);
+                }}
+              />
+            )}
+            {loading === 'google' && (
+              <p role="status" className="text-center text-sm text-ink-soft">
+                Signing in…
+              </p>
+            )}
+            {googleError && (
+              <p role="alert" className="text-sm text-danger">
+                {googleError}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col items-center gap-2.5 px-5 pb-8 pt-4">
-        <div className="flex items-center gap-1.5 text-[13px] text-ink-soft">
-          <Lock size={16} aria-hidden="true" />
-          We never share your number.
-        </div>
+        {withPhone && (
+          <div className="flex items-center gap-1.5 text-[13px] text-ink-soft">
+            <Lock size={16} aria-hidden="true" />
+            We never share your number.
+          </div>
+        )}
         <p className="text-center text-[13px] leading-normal text-ink-soft">
           By continuing, you agree to our <strong className="text-primary">Terms</strong> and{' '}
           <strong className="text-primary">Privacy policy</strong>.

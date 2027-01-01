@@ -4,26 +4,12 @@ import { MessageSquare } from 'lucide-react';
 import { Button } from '../components/Button';
 import { FlowHeader } from '../components/FlowHeader';
 import { PhoneShell } from '../components/PhoneShell';
-import { useAuthStore } from '../stores/authStore';
-import { useGoalStore } from '../stores/goalStore';
-import { apiPut, apiGet } from '../lib/api';
-
-interface LocationState {
-  phone?: string;
-}
-
-interface ProfileResponse {
-  aboutYouComplete?: boolean;
-  healthEligible?: boolean;
-}
+import { finishLogin, type LoginResult, type LoginState } from '../lib/afterLogin';
 
 export function OtpVerifyPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const phone = (location.state as LocationState)?.phone ?? '';
-
-  const { setAuth } = useAuthStore();
-  const { mainGoal, addOns } = useGoalStore();
+  const { phone = '', toAdmin } = (location.state as LoginState | null) ?? {};
 
   const [digits, setDigits] = useState(['', '', '', '', '', '']);
   const [loading, setLoading] = useState(false);
@@ -64,40 +50,11 @@ export function OtpVerifyPage() {
         const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
         throw new Error(body?.error?.message ?? 'OTP verification failed');
       }
-      const data = (await res.json()) as {
-        accessToken: string;
-        user: { id: string; role: 'user' | 'admin'; phone?: string };
-      };
-      setAuth(data.accessToken, data.user);
-
-      // Save goals to profile if any were selected before login
-      if (mainGoal) {
-        await apiPut('/profile/goals', { mainGoal, addOns }).catch(() => null);
-      }
-
-      // Decide where to send the user
-      const destination = await resolvePostLoginDestination();
-      navigate(destination);
+      navigate(await finishLogin((await res.json()) as LoginResult, toAdmin));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function resolvePostLoginDestination(): Promise<string> {
-    try {
-      const profile = await apiGet('/profile') as ProfileResponse;
-      if (!profile.aboutYouComplete) {
-        return '/about-you';
-      }
-      if (profile.healthEligible === false) {
-        return '/about-you/doctor';
-      }
-      return '/';
-    } catch {
-      // 404 means no profile yet — start the About You flow
-      return '/about-you';
     }
   }
 
@@ -107,7 +64,7 @@ export function OtpVerifyPage() {
         <div className="flex flex-1 items-center justify-center px-5">
           <div className="text-center">
             <p className="text-ink-soft">No phone number found.</p>
-            <Button variant="text" className="mt-3" onClick={() => navigate('/login')}>
+            <Button variant="text" className="mt-3" onClick={() => navigate('/login', { state: { toAdmin } })}>
               Go back
             </Button>
           </div>
@@ -118,7 +75,7 @@ export function OtpVerifyPage() {
 
   return (
     <PhoneShell>
-      <FlowHeader label="Step 1 of 3" onBack={() => navigate('/login')} />
+      <FlowHeader label="Step 1 of 3" onBack={() => navigate('/login', { state: { toAdmin } })} />
 
       <div className="flex flex-1 flex-col gap-6 px-5 pt-7">
         <div className="flex flex-col gap-1.5">
@@ -127,7 +84,7 @@ export function OtpVerifyPage() {
             Sent to <span className="font-semibold text-ink">{phone}</span>.{' '}
             <button
               type="button"
-              onClick={() => navigate('/login')}
+              onClick={() => navigate('/login', { state: { toAdmin } })}
               className="font-bold text-primary"
             >
               Change
