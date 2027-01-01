@@ -125,16 +125,16 @@ async function reserveSend(phone: string): Promise<number> {
   const now = Date.now();
   const nextAllowedAt = new Date(now + OTP_RESEND_COOLDOWN_MS);
   try {
-    await OtpSendModel.updateOne({ _id: phone, nextAllowedAt: { $lte: new Date(now) } }, { $set: { nextAllowedAt } }, { upsert: true });
+    await OtpSendModel.updateOne({ _id: { $eq: phone }, nextAllowedAt: { $lte: new Date(now) } }, { $set: { nextAllowedAt } }, { upsert: true });
     return 0;
   } catch (err) {
     // Duplicate _id: a row for this phone exists and its time is not over.
     if (!isDuplicate(err)) throw err;
-    const row = await OtpSendModel.findById(phone).lean();
+    const row = await OtpSendModel.findOne({ _id: { $eq: phone } }).lean();
     return Math.max(1, (row?.nextAllowedAt.getTime() ?? now) - now);
   }
 }
 
 async function releaseSend(phone: string): Promise<void> {
-  await OtpSendModel.deleteOne({ _id: phone });
+  await OtpSendModel.deleteOne({ _id: { $eq: phone } });
 }
