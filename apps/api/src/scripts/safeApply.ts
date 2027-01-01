@@ -109,6 +109,7 @@ export async function runOnDevDatabase(command: () => Promise<void>): Promise<vo
     if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing in .env');
     // Without this, connecting creates missing collections and indexes, also in a preview.
     await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
+    console.log(`Database: ${mongoose.connection.name}\n`);
     await command();
   } catch (error) {
     console.error('Failed:', safeMessage(error));

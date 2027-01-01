@@ -70,8 +70,8 @@ const BODIES: { sex: Sex; age: number; heightCm: number; weightKg: number; activ
   { sex: 'male', age: 28, heightCm: 178, weightKg: 78, activity: 'active' },
 ];
 const BUDGETS = [1000, 1500];
-/** One version of each of the 18 double dishes, chosen by the owner for measuring. The data files still have them all. */
-const LEFT_OUT = {
+/** One version of each of the 18 double dishes, chosen by the owner. The data files still have them all. `home` also stays draft: see data/approve-home-dishes.txt. */
+export const LEFT_OUT = {
   home: ['Kadhi', 'Pithla', 'Chawli Usal', 'Masale Bhat', 'Thayir Sadam', 'Bisi Bele Bath', 'Kosambari', 'Keerai Kootu', 'Rajma', 'Aloo Gobi', 'Paneer Bhurji', 'Palak Paneer', 'Anda Bhurji', 'Soya Chunks Curry', 'Chicken Curry', 'Anda Masala'],
   ours: ['Varan Bhaat', 'Pesarattu with Dahi'],
 };

@@ -17,9 +17,13 @@ import { loadEnv } from './config/env.js';
 import { FoodModel } from './models/Food.js';
 import { PortionMeasureModel } from './models/PortionMeasure.js';
 import { GroceryItemModel } from './models/GroceryItem.js';
+import { MealPlanModel } from './models/MealPlan.js';
+import { PantryModel } from './models/Pantry.js';
 import { RecipeModel } from './models/Recipe.js';
+import { UserModel } from './models/User.js';
 import { computeCostPerServing, toFoodSource } from './routes/admin/recipeComputation.js';
 import { readAllRecipes } from './scripts/checkRecipes.js';
+import { safeMessage } from './scripts/safeApply.js';
 
 const SAMPLE_SOURCE = 'Sample data';
 const SAMPLE_TAG = 'sample';
@@ -350,15 +354,34 @@ async function readJsonFile(relativePath: string): Promise<unknown[]> {
   return JSON.parse(raw) as unknown[];
 }
 
+/** Throws if a person already uses this database: the seed would delete the foods and recipes their data points to. Read only. */
+async function refuseIfInUse(byHand: number): Promise<void> {
+  const found = Object.entries({
+    users: await UserModel.countDocuments(),
+    plans: await MealPlanModel.countDocuments(),
+    'home food lists': await PantryModel.countDocuments(),
+    'grocery items saved by hand': byHand,
+  }).filter(([, count]) => count > 0);
+  if (found.length === 0) return;
+  throw new Error(
+    `Refusing to seed: this database is in use (${found.map(([what, count]) => `${what}: ${count}`).join(', ')}). The seed deletes foods and recipes, ` +
+      'so saved plans and food at home would lose them. Nothing was changed. To add new foods and dishes safely, run: ' +
+      'npm run update-recipes --workspace=@eat2goal/api',
+  );
+}
+
 /**
- * Clears the sample collections and imports the sample data again. Grocery items saved by hand stay as they are, and so do
- * the foods they sell, so the links between them stay right. Never in production.
+ * Clears the sample collections and imports the sample data again. Only for a database that nobody uses yet: it refuses
+ * before the first delete if there is a user, a plan, food at home or a grocery item saved by hand. There is no way around
+ * it. Never in production.
  */
 export async function seedDatabase(data: SampleDataInput, options: ImportOptions, log: (line: string) => void): Promise<ImportSummary> {
   if (process.env.NODE_ENV === 'production') throw new Error(SEED_PRODUCTION_ERROR);
   log(`Database: ${mongoose.connection.name}`);
 
   const byHand = await savedByHand(data.groceryItems);
+  await refuseIfInUse(byHand.length);
+  // `byHand` is empty here. The filters stay as a second guard.
   await GroceryItemModel.deleteMany({ _id: { $nin: byHand.map((item) => item._id) } });
   await FoodModel.deleteMany({ _id: { $nin: byHand.flatMap((item) => item.foodIds) } });
   await PortionMeasureModel.deleteMany({});
@@ -424,7 +447,7 @@ const isMainModule =
 
 if (isMainModule) {
   main().catch((error: unknown) => {
-    console.error('Sample-data import failed:', error);
+    console.error('Sample-data import failed:', safeMessage(error));
     process.exit(1);
   });
 }
