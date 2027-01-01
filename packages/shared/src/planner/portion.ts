@@ -65,8 +65,9 @@ function unitLabel(unit: string, quantity: number): string {
   const u = unit.trim();
   if (quantity <= 1) return u; // "1 roti", "½ katori"
   const lower = u.toLowerCase();
+  const last = lower.split(/\s+/).pop() ?? '';
   for (const [pattern, plural] of PLURALS) {
-    if (pattern.test(lower)) return u.replace(/\S+$/, (last) => (pattern.test(last.toLowerCase()) ? plural : last));
+    if (pattern.test(lower)) return pattern.test(last) ? u.slice(0, u.length - last.length) + plural : u;
   }
   return u; // katori and unknown units stay as they are
 }
