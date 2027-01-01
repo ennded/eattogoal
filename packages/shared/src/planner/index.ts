@@ -29,6 +29,8 @@ export { buildWeek, summarizeWeek, isNumberWarning, WEEK_DAYS, NEW_MEAL_SHARE, M
 export type { WeekContext, WeekPin, WeekMeal, WeekDay, WeekAverages, WeekSummary, BuiltWeek } from './buildWeek.js';
 export { fitWeekToBudget, MIN_DIFFERENT_DISHES, MAX_BUDGET_TRIES } from './budgetWeek.js';
 export type { FittedWeek, FitOptions } from './budgetWeek.js';
+export { makeWeek, isUsable, WEEK_SEEDS } from './makeWeek.js';
+export type { MakeWeekInput, MakeWeekResult } from './makeWeek.js';
 export { addFruit, balanceWeekWithFruit, fruitGramsOfDay, usableFruits, ENOUGH_FRUIT_GRAMS } from './addFruit.js';
 export type { FruitOptions } from './addFruit.js';
 export { isPlainFruit } from './plainFruit.js';

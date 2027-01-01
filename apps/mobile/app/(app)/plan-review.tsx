@@ -13,6 +13,7 @@ import { Toast } from '../../src/components/Toast';
 import { BudgetSheet } from '../../src/components/plan/BudgetSheet';
 import { DishSheet } from '../../src/components/plan/DishSheet';
 import { FoodAtHome } from '../../src/components/plan/FoodAtHome';
+import { MakingWeek } from '../../src/components/plan/MakingWeek';
 import { PlanNotice } from '../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../src/components/plan/PlanSkeleton';
 import { RemakeSheet } from '../../src/components/plan/RemakeSheet';
@@ -22,8 +23,9 @@ import { formatRs } from '../../src/lib/budgetRules';
 import { formatNumber } from '../../src/lib/format';
 import { fetchGroceryPreview, isLowestFound, overBudgetInr, unpricedText } from '../../src/lib/groceryService';
 import { dateLabel, indiaToday, weekLabel } from '../../src/lib/planDates';
-import { approvePlan, buildPlan, describePlanError, fetchCurrentPlan, redirectForPlanError, shouldRetry, shownPlan, withPlan } from '../../src/lib/planService';
+import { approvePlan, describePlanError, fetchCurrentPlan, redirectForPlanError, shouldRetry, shownPlan, withPlan } from '../../src/lib/planService';
 import { fetchProfile } from '../../src/lib/profileService';
+import { useBuildPlan } from '../../src/lib/useBuildPlan';
 import { usePlanChanges } from '../../src/lib/usePlanChanges';
 import { useAuthStore } from '../../src/stores/authStore';
 import { colors, fontFamily, fontSize, radius, spacing, text } from '../../src/theme/tokens';
@@ -124,15 +126,12 @@ export default function PlanReviewScreen() {
       goBack();
     },
   });
-  const build = useMutation({
-    mutationFn: () => buildPlan(waiting ? { replaceApproved: true } : {}),
-    onSuccess: (next) => {
-      approve.reset();
-      changes.clear();
-      showPlan(next);
-    },
+  const build = useBuildPlan(plan, waiting ? { replaceApproved: true } : {}, (next) => {
+    approve.reset();
+    changes.clear();
+    showPlan(next);
   });
-  const busy = changes.pending || approve.isPending || build.isPending;
+  const busy = changes.pending || approve.isPending;
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [homeOpen, setHomeOpen] = useState(false);
   const [remake, setRemake] = useState<null | 'new' | 'home'>(null);
@@ -154,6 +153,13 @@ export default function PlanReviewScreen() {
     return (
       <Screen header={header} gap={14} paddingTop={spacing.xs}>
         <PlanSkeleton />
+      </Screen>
+    );
+  }
+  if (build.isPending) {
+    return (
+      <Screen header={header}>
+        <MakingWeek />
       </Screen>
     );
   }
@@ -213,8 +219,8 @@ export default function PlanReviewScreen() {
     </>
   );
   if (problem?.fix === 'reload') footer = <Button title="Reload" onPress={() => void reload()} loading={current.isFetching} testID="plan-reload" />;
-  else if (build.isPending || build.isError || problem?.fix === 'rebuild') {
-    footer = <Button title="Build a new plan" onPress={() => build.mutate()} loading={build.isPending} testID="plan-build" />;
+  else if (build.isError || problem?.fix === 'rebuild') {
+    footer = <Button title={problem?.fix === 'rebuild' ? 'Build a new plan' : 'Try again'} onPress={() => build.mutate()} testID="plan-build" />;
   }
 
   return (

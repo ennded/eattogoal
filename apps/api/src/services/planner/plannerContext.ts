@@ -139,7 +139,8 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
     ediblePart: doc.ediblePart,
   }));
   const sourceById = Object.fromEntries(foodSources.map((f) => [f.id, f]));
-  const allergens = (profile.allergens ?? []) as Allergen[];
+  // A plain list: a Mongoose list cannot be copied to the planner's thread. The same goes for `addOns`.
+  const allergens = [...(profile.allergens ?? [])] as Allergen[];
   const dishes = loaded.map((recipe) => withCurrentSafety(recipe, sourceById, allergens));
   const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, displayName: f.displayName, category: f.category, ...(f.ediblePart ? { ediblePart: f.ediblePart } : {}), proteinPer100g: f.per100g.protein }]));
 
@@ -179,7 +180,7 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
     calorieFloor: CALORIE_FLOOR[profile.sex as Sex],
     weightKg: profile.weightKg,
     mainGoal: profile.mainGoal as MainGoalCard,
-    addOns: profile.addOns as AddOnCard[],
+    addOns: [...profile.addOns] as AddOnCard[],
     now: toIndiaClock(now),
     likedRecipeIds: feedback.likedRecipeIds,
     skippedRecipeIds: [...new Set(recentPlans.flatMap((p) => p.swappedAway.map((s) => s.recipeId.toString())))],

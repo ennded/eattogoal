@@ -1,6 +1,5 @@
 import mongoose, { type HydratedDocument } from 'mongoose';
 import {
-  PROTEIN_SHORT_WARNING,
   WEEK_DAYS,
   findOutdatedMeals,
   isNumberWarning,
@@ -71,14 +70,6 @@ export async function savePlan(plan: PlanDoc): Promise<void> {
     throw err;
   }
 }
-
-/**
- * The day has all its meals and meets its targets, or is "a bit short" on protein inside the agreed limits. Only being
- * over the budget does not make a day unusable: the user is told about it.
- */
-export const isUsable = (day: WeekDay) =>
-  !day.warnings.some((text) => text.startsWith('We could not find a')) &&
-  (day.checkPassed || day.warnings.includes(PROTEIN_SHORT_WARNING) || day.failedRules.every((rule) => rule === 'budget'));
 
 export function setNumbers(plan: PlanDoc, { warnings, ...numbers }: WeekSummary): void {
   plan.summary = numbers;

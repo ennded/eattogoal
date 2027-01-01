@@ -33,9 +33,12 @@ export interface BuildOptions {
   cheaper?: boolean;
 }
 
+/** Longer than other requests: plans are made one at a time, so this one may have to wait for others. */
+export const BUILD_TIMEOUT_MS = 90_000;
+
 /** POST /plans: builds a draft. The server picks the first day: today, or tomorrow when an approved plan covers today. */
 export function buildPlan(options: BuildOptions = {}): Promise<PlanResponse> {
-  return apiRequest('/plans', planResponseSchema, { method: 'POST', body: options });
+  return apiRequest('/plans', planResponseSchema, { method: 'POST', body: options, timeoutMs: BUILD_TIMEOUT_MS });
 }
 
 /** DELETE /plans/:id: "Keep my old plan". Only a draft can be deleted. */
@@ -280,6 +283,31 @@ const KNOWN_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
     title: 'Make a new plan to change meals',
     message: 'This plan was approved before meals could be changed. It stays as it is until you approve a new one.',
     fix: 'rebuild',
+  },
+  PLANNER_BUSY: {
+    title: 'Many people are making a plan',
+    message: 'Please try again in a minute. Your answers are saved.',
+    fix: 'retry',
+  },
+  PLANNER_FAILED: {
+    title: "We couldn't make your week",
+    message: 'Something went wrong on our side. Nothing was changed. Please try again.',
+    fix: 'retry',
+  },
+  PLANNER_TIMEOUT: {
+    title: 'This took too long',
+    message: 'We stopped making your week, and nothing was changed. Please try again.',
+    fix: 'retry',
+  },
+  PLAN_RUNNING: {
+    title: 'We are still making your other plan',
+    message: 'Please wait a moment, then try again.',
+    fix: 'retry',
+  },
+  ANSWERS_CHANGED: {
+    title: 'Something changed while we made your week',
+    message: 'Your answers, food at home or plan changed, so we saved nothing. Try again to use the new ones.',
+    fix: 'retry',
   },
   NO_CHEAPER_PLAN: {
     title: 'No cheaper plan right now',

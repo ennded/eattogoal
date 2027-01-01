@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Text } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { CurrentPlanResponse, PlanResponse } from '@eat2goal/shared';
-import { buildPlan, describePlanError, redirectForPlanError, withPlan } from '../../lib/planService';
+import { describePlanError, redirectForPlanError, shownPlan, withPlan } from '../../lib/planService';
+import { useBuildPlan } from '../../lib/useBuildPlan';
 import { useAuthStore } from '../../stores/authStore';
 import { text } from '../../theme/tokens';
 import { Button } from '../Button';
 import { Sheet } from '../grocery/Sheet';
 import { FoodAtHome } from './FoodAtHome';
+import { MakingWeek } from './MakingWeek';
 import { PlanNotice } from './PlanNotice';
 import { useHomeEstimate } from './UncheckedHomeCard';
 
@@ -39,12 +41,9 @@ export function RemakeSheet({ current, cheaper = false, forDiet = false, forAnsw
   const queryClient = useQueryClient();
   const userId = useAuthStore((s) => s.user?.id);
   const approved = current.status === 'approved';
-  const remake = useMutation({
-    mutationFn: () => buildPlan({ ...(approved ? { replaceApproved: true } : {}), ...(cheaper ? { cheaper: true } : {}) }),
-    onSuccess: (next) => {
-      queryClient.setQueryData<CurrentPlanResponse | null>(['plan', userId], (now) => withPlan(now ?? current, next));
-      onDone(next);
-    },
+  const remake = useBuildPlan(shownPlan(current), { ...(approved ? { replaceApproved: true } : {}), ...(cheaper ? { cheaper: true } : {}) }, (next) => {
+    queryClient.setQueryData<CurrentPlanResponse | null>(['plan', userId], (now) => withPlan(now ?? current, next));
+    onDone(next);
   });
   const redirect = redirectForPlanError(remake.error, 'build');
   useEffect(() => {
@@ -79,6 +78,14 @@ export function RemakeSheet({ current, cheaper = false, forDiet = false, forAnsw
     );
   }
 
+  if (remake.isPending) {
+    return (
+      <Sheet title="Your new plan" onClose={close} testID="remake-sheet">
+        <MakingWeek />
+      </Sheet>
+    );
+  }
+
   return (
     <Sheet title={cheaper ? 'Make a cheaper plan?' : forDiet ? 'Make a new plan for your diet?' : forHome ? 'Make a new plan with your food at home?' : forAnswers ? 'Make a new plan with your new answers?' : 'Make a new plan with these numbers?'} onClose={close} testID="remake-sheet">
       <Text style={text.body}>
@@ -97,8 +104,8 @@ export function RemakeSheet({ current, cheaper = false, forDiet = false, forAnsw
         <PlanNotice problem={{ title: 'Check your groceries', message: ORDER_WARNING[current.groceryOrder], offline: false }} />
       ) : null}
       {remake.error && !redirect ? <PlanNotice problem={describePlanError(remake.error, 'build')} /> : null}
-      <Button title={remake.error ? 'Try again' : 'Make new plan'} onPress={() => void confirm()} loading={remake.isPending || waiting} testID="remake-confirm" />
-      <Button title="Not now" variant="secondary" onPress={close} disabled={remake.isPending} testID="remake-cancel" />
+      <Button title={remake.error ? 'Try again' : 'Make new plan'} onPress={() => void confirm()} loading={waiting} testID="remake-confirm" />
+      <Button title="Not now" variant="secondary" onPress={close} testID="remake-cancel" />
     </Sheet>
   );
 }

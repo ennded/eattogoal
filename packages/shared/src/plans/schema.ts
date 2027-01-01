@@ -61,6 +61,7 @@ export const createPlanRequestSchema = z.strictObject({
   /** Prefer low-cost dishes. Answers 409 NO_CHEAPER_PLAN when the week does not get cheaper. */
   cheaper: z.boolean().optional(),
 });
+export type CreatePlanRequest = z.infer<typeof createPlanRequestSchema>;
 
 /** POST /plans/:id/swap. Without recipeId the server picks the best match. */
 export const swapMealRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, recipeId: objectIdString.optional() });

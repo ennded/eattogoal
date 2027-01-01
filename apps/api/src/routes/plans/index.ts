@@ -1,36 +1,32 @@
 import { randomInt } from 'node:crypto';
-import { setImmediate as nextTurn } from 'node:timers/promises';
 import { Router } from 'express';
 import type { Types } from 'mongoose';
 import {
   WEEK_DAYS,
+  WEEK_SEEDS,
   approvePlanRequestSchema,
-  buildGroceryList,
-  balanceWeekWithFruit,
-  buildWeek,
   createPlanRequestSchema,
-  createRng,
-  fitWeekToBudget,
-  mealNeeds,
-  smallestPackInr,
-  totalNeeds,
-  type BuiltWeek,
-  type FoodGrams,
+  type CreatePlanRequest,
   type CurrentPlanResponse,
-  type PlannerRecipe,
+  type MakeWeekResult,
+  type PlanResponse,
   type WeekContext,
-  type WeekDay,
 } from '@eat2goal/shared';
 import { MealPlanModel } from '../../models/MealPlan.js';
+import { PantryModel } from '../../models/Pantry.js';
 import { ProfileModel } from '../../models/Profile.js';
+import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
+import { UserModel } from '../../models/User.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
+import { isAccountBlocked } from '../../services/account/blocked.js';
 import { loadShop } from '../../services/grocery/groceryList.js';
 import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
 import { approvedOn, assertNotReplaced, groceryOrderOf, replacedPlanIds, sharesDaysWith } from '../../services/planner/activePlans.js';
 import { addDays, dayText, daysBetween, indiaToday, parseDay } from '../../services/planner/planDates.js';
 import { assertWeightLossIsSafe, loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
+import type { PlanRunner } from '../../services/planner/planRunner.js';
 import { parseBody } from '../admin/validateBody.js';
 import { addChangeRoutes } from './changes.js';
 import { writeHistory } from './planHistory.js';
@@ -44,7 +40,6 @@ import {
   groceryListBody,
   groceryOnApproval,
   groceryPreview,
-  isUsable,
   loadKeptDays,
   planBody,
   restOfTodayNeeds,
@@ -56,13 +51,10 @@ import { toDayDocument, toDayDto, toPlanDto, toWeekDays } from './planMapping.js
 
 /** A plan may start today or up to this many days ahead. */
 const MAX_DAYS_AHEAD = 7;
-/** "Make a cheaper plan" starts from up to this many weeks, until one meets its targets as well as the shown plan. */
-const CHEAPER_TRIES = 3;
-/** For a user with an allergy, a week that misses its targets is built again up to this many times in total. */
-const SAFE_TRIES = 3;
 
 export interface PlansRouterOptions {
   jwtSecret: string;
+  planner: PlanRunner;
   /** The clock. Tests pass a fixed one. */
   now?: () => Date;
 }
@@ -112,127 +104,137 @@ const noSafePlan = () =>
     'The dishes that are safe for your allergies cannot reach your daily targets for a whole week yet. We never relax an allergy rule. You can change your calories or budget and try again, or ask a dietitian for help.',
   );
 
-const failingDays = (days: { checkPassed: boolean }[]) => days.filter((day) => !day.checkPassed).length;
+const notMade: Record<Extract<MakeWeekResult, { ok: false }>['reason'], () => ApiError> = {
+  no_recipes: () => new ApiError(409, 'NO_RECIPES', 'We could not find recipes that fit your diet, allergies and dislikes.'),
+  no_safe_plan: noSafePlan,
+  no_cheaper_plan: () => new ApiError(409, 'NO_CHEAPER_PLAN', 'We could not find a cheaper week that still fits your targets.'),
+};
 
-const noCheaperPlan = () => new ApiError(409, 'NO_CHEAPER_PLAN', 'We could not find a cheaper week that still fits your targets.');
+const answersChanged = () =>
+  new ApiError(409, 'ANSWERS_CHANGED', 'Your answers, food at home or plan changed while we made your week. Nothing was saved. Please try again.');
 
-/** A week of low-cost dishes that misses its targets on no more days than the plan the user sees. */
-function buildCheaperWeek(shown: PlanDoc | undefined, build: () => { seed: number; week: BuiltWeek }) {
-  for (let i = 0; i < CHEAPER_TRIES; i++) {
-    const next = build();
-    if (!shown || failingDays(next.week.days) <= failingDays(shown.days)) return next;
-  }
-  throw noCheaperPlan();
+/**
+ * What a new plan depends on and the user can change while it is made: the profile (with allergies and budget), the food at
+ * home, "never show this dish" and the approved plans. Only compared, never logged or saved.
+ */
+async function answersNow(userId: string): Promise<string> {
+  const [profile, pantry, never, approved] = await Promise.all([
+    ProfileModel.findOne({ userId }).lean(),
+    PantryModel.findOne({ userId }).select('items countedAt').lean(),
+    RecipeFeedbackModel.find({ userId, rating: 'never' }).sort({ _id: 1 }).select('recipeId').lean(),
+    MealPlanModel.find({ userId, status: 'approved' }).sort({ _id: 1 }).select('_id').lean(),
+  ]);
+  return JSON.stringify([profile, pantry, never, approved]);
 }
 
-export function createPlansRouter({ jwtSecret, now = () => new Date() }: PlansRouterOptions): Router {
+/** The account can be deleted while its plan is made. Then nothing may be saved for it. */
+async function assertAccountExists(userId: string): Promise<void> {
+  if ((await isAccountBlocked(userId)) || !(await UserModel.exists({ _id: userId }))) throw new ApiError(401, 'UNAUTHORIZED', 'This account was deleted');
+}
+
+export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }: PlansRouterOptions): Router {
   const router = Router();
   router.use(requireAuth(jwtSecret));
   router.param('id', validateObjectIdParam);
   addChangeRoutes(router, now);
 
+  /** Makes and saves a draft. Throws an ApiError, and saves nothing, when that is not possible. */
+  async function createPlan(userId: string, body: CreatePlanRequest): Promise<PlanResponse> {
+    const moment = now();
+    // Read first: a change after this is noticed before the plan is saved.
+    const before = await answersNow(userId);
+    const today = indiaToday(moment);
+    const current = await findCurrentPlan(userId, today);
+    const active = current?.plan.status === 'approved' && (current.plan.grocery || body.replaceApproved) ? current.plan : null;
+    const keepsToday = active !== null && (active.weekStart <= today || (await loadKeptDays(active, today)).size > 0);
+    const weekStart = body.weekStart ? parseDay(body.weekStart) : keepsToday ? addDays(today, 1) : today;
+    if (weekStart < today || weekStart > addDays(today, MAX_DAYS_AHEAD)) {
+      throw new ApiError(400, 'INVALID_WEEK_START', `weekStart must be today or up to ${MAX_DAYS_AHEAD} days ahead`);
+    }
+
+    const profile = await loadEligibleProfile(userId);
+    assertWeightLossIsSafe(profile);
+    if (keepsToday && !body.replaceApproved && !body.weekStart) throw alreadyApproved();
+    if (keepsToday && body.replaceApproved && weekStart <= today) {
+      throw new ApiError(400, 'INVALID_WEEK_START', "Today's meals stay as they are: the new plan starts tomorrow or later");
+    }
+    const approved = await approvedOn(userId, weekStart);
+    // Two approved plans on these days: one draft cannot take over from both.
+    if (approved.length > 1 || (approved.length === 1 && !body.replaceApproved)) throw alreadyApproved();
+    // The approved plan ends today and another one is approved for the next days: there is nothing left to replace.
+    if (approved[0] && active && !approved[0].equals(active._id)) throw alreadyApproved();
+    // Also an approved plan that is too old for a grocery list, or that ends today: approving the new one must replace it.
+    const replaces = approved[0] ?? (body.replaceApproved && current?.plan.status === 'approved' && Math.abs(daysBetween(current.plan.weekStart, weekStart)) <= WEEK_DAYS ? current.plan._id : undefined);
+
+    const context = await loadPlannerContext(profile, moment, weekStart);
+    const weekContext: WeekContext = {
+      ...context,
+      weekStart: dayText(weekStart),
+      pins: profile.pinnedMeals.map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
+      treatMealsPerWeek: profile.treatMealsPerWeek ?? 0,
+      preferLowCost: body.cheaper === true,
+    };
+    const { weeklyBudgetInr } = context.profile;
+    const rest = await restOfTodayNeeds({ userId: profile.userId, weekStart, replaces }, moment, context);
+    const shown = body.cheaper ? (current?.pendingDraft ?? current?.plan) : undefined;
+    const shownDays = shown ? toWeekDays(shown) : [];
+    const sources = await withRetired(shownDays.flatMap((d) => d.meals), context);
+    const shop = await loadShop(userId, [...Object.keys(context.foods), ...Object.keys(sources.foods)]);
+
+    // The slow part, in its own thread.
+    const made = await planner.run({
+      context: weekContext,
+      seeds: Array.from({ length: WEEK_SEEDS }, () => randomInt(2 ** 32)),
+      ...(shown ? { shown: { days: shownDays, recipes: sources.recipes } } : {}),
+      rest,
+      foods: sources.foods,
+      shop: { pantry: shop.pantry, items: shop.items },
+    });
+    await assertAccountExists(userId);
+    if ((await answersNow(userId)) !== before) throw answersChanged();
+    if (!made.ok) throw notMade[made.reason]();
+    const { seed, week, listInr } = made;
+
+    const plan = await MealPlanModel.create({
+      userId: profile.userId,
+      weekStart,
+      seed,
+      status: 'draft',
+      warnings: week.warnings,
+      summary: {
+        averages: week.averages,
+        estimatedGroceryCostInr: week.estimatedGroceryCostInr,
+        newMealCount: week.newMealCount,
+        treatCount: week.treatCount,
+      },
+      days: week.days.map(toDayDocument),
+      builtWith: { ...context.targets, weeklyBudgetInr },
+      groceryAtBuild: { totalInr: listInr, budgetInr: weeklyBudgetInr },
+      ...(replaces ? { replaces } : {}),
+    });
+    // Only one draft for the same days: older ones go once the new one is saved. `$lt`: of two at once, the last stays.
+    await MealPlanModel.deleteMany({ userId, status: 'draft', _id: { $lt: plan._id }, weekStart: sharesDaysWith(weekStart) });
+    return planBody(userId, plan);
+  }
+
+  /** The plan that is being made for each user. */
+  const running = new Map<string, { request: string; plan: Promise<PlanResponse> }>();
+
   // POST /plans: builds a draft week. A first plan starts today. When an approved plan covers today, the new one starts
-  // tomorrow, so today's meals do not change.
+  // tomorrow, so today's meals do not change. One at a time for each user: a second tap gets the plan of the first one.
   router.post('/', async (req, res, next) => {
     try {
       const userId = req.user!.sub;
       const body = parseBody(createPlanRequestSchema, req.body ?? {});
-      const moment = now();
-      const today = indiaToday(moment);
-      const current = await findCurrentPlan(userId, today);
-      const active = current?.plan.status === 'approved' && (current.plan.grocery || body.replaceApproved) ? current.plan : null;
-      const keepsToday = active !== null && (active.weekStart <= today || (await loadKeptDays(active, today)).size > 0);
-      const weekStart = body.weekStart ? parseDay(body.weekStart) : keepsToday ? addDays(today, 1) : today;
-      if (weekStart < today || weekStart > addDays(today, MAX_DAYS_AHEAD)) {
-        throw new ApiError(400, 'INVALID_WEEK_START', `weekStart must be today or up to ${MAX_DAYS_AHEAD} days ahead`);
+      const request = JSON.stringify([body.weekStart ?? null, body.replaceApproved === true, body.cheaper === true]);
+      let mine = running.get(userId);
+      if (mine && mine.request !== request) throw new ApiError(409, 'PLAN_RUNNING', 'We are still making your other plan. Please wait a moment.');
+      if (!mine) {
+        // The place is free again before anyone gets the answer, also after an error: "Try again" starts a new plan.
+        mine = { request, plan: createPlan(userId, body).finally(() => running.delete(userId)) };
+        running.set(userId, mine);
       }
-
-      const profile = await loadEligibleProfile(userId);
-      assertWeightLossIsSafe(profile);
-      if (keepsToday && !body.replaceApproved && !body.weekStart) throw alreadyApproved();
-      if (keepsToday && body.replaceApproved && weekStart <= today) {
-        throw new ApiError(400, 'INVALID_WEEK_START', "Today's meals stay as they are: the new plan starts tomorrow or later");
-      }
-      const approved = await approvedOn(userId, weekStart);
-      // Two approved plans on these days: one draft cannot take over from both.
-      if (approved.length > 1 || (approved.length === 1 && !body.replaceApproved)) throw alreadyApproved();
-      // The approved plan ends today and another one is approved for the next days: there is nothing left to replace.
-      if (approved[0] && active && !approved[0].equals(active._id)) throw alreadyApproved();
-      // Also an approved plan that is too old for a grocery list, or that ends today: approving the new one must replace it.
-      const replaces = approved[0] ?? (body.replaceApproved && current?.plan.status === 'approved' && Math.abs(daysBetween(current.plan.weekStart, weekStart)) <= WEEK_DAYS ? current.plan._id : undefined);
-
-      const context = await loadPlannerContext(profile, moment, weekStart);
-      const weekContext: WeekContext = {
-        ...context,
-        weekStart: dayText(weekStart),
-        pins: profile.pinnedMeals.map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
-        treatMealsPerWeek: profile.treatMealsPerWeek ?? 0,
-        preferLowCost: body.cheaper === true,
-      };
-      const build = () => {
-        const seed = randomInt(2 ** 32);
-        return { seed, week: buildWeek(weekContext, createRng(seed)) };
-      };
-      const shown = body.cheaper ? (current?.pendingDraft ?? current?.plan) : undefined;
-      const makeWeek = () => (body.cheaper ? buildCheaperWeek(shown, build) : build());
-      let { seed, week } = makeWeek();
-      if (!week.days.some((day) => day.meals.some((meal) => meal.kind === 'recipe'))) {
-        throw new ApiError(409, 'NO_RECIPES', 'We could not find recipes that fit your diet, allergies and dislikes.');
-      }
-      // With an allergy there are fewer dishes. A message is better than a week with missing meals or missed targets.
-      if (context.profile.allergens.length > 0) {
-        for (let tries = 1; tries < SAFE_TRIES && !week.days.every(isUsable); tries++) ({ seed, week } = makeWeek());
-        if (!week.days.every(isUsable)) throw noSafePlan();
-      }
-
-      // The budget counts for the grocery list: full packs, minus food at home, with what is left of today in the old plan.
-      const { weeklyBudgetInr, householdSize } = context.profile;
-      const rest = await restOfTodayNeeds({ userId: profile.userId, weekStart, replaces }, moment, context);
-      const shownDays = shown ? toWeekDays(shown) : [];
-      const sources = await withRetired(shownDays.flatMap((d) => d.meals), context);
-      const shop = await loadShop(userId, [...Object.keys(context.foods), ...Object.keys(sources.foods)]);
-      // Most days are the same from one try to the next, so what a day needs is worked out once.
-      const needsOfDay = new WeakMap<WeekDay, FoodGrams[]>();
-      const priceOf = (days: WeekDay[], recipes: Pick<PlannerRecipe, 'id' | 'ingredients'>[] = context.recipes) => {
-        for (const day of days) if (!needsOfDay.has(day)) needsOfDay.set(day, mealNeeds(day.meals, { recipes, sides: context.sides ?? [], mealSides: context.mealSides, foods: sources.foods }, householdSize));
-        const needs = totalNeeds([rest, ...days.map((day) => needsOfDay.get(day)!)]);
-        return buildGroceryList(needs.map((need) => ({ ...need, name: '' })), shop.pantry, shop.items);
-      };
-      const shownInr = shown ? priceOf(shownDays, sources.recipes).totalCostInr : Infinity;
-      // A cheaper plan has to cost less than the one the user sees, also when that one is inside the budget.
-      const limitInr = Math.min(weeklyBudgetInr, shownInr - 1);
-      const fitted = await fitWeekToBudget(week, weekContext, {
-        seed,
-        limitInr,
-        price: (built) => priceOf(built.days),
-        packInr: (foodId) => smallestPackInr(foodId, shop.pantry, shop.items),
-        pause: async () => { await nextTurn(); },
-      });
-      if (fitted.list.totalCostInr >= shownInr) throw noCheaperPlan();
-      // The week has fruit next to its meals now. Last: the average calories of the week close to the target, inside the same budget. The closest week is fine too.
-      const balanced = await balanceWeekWithFruit(fitted.week, fitted.withoutFruit, weekContext, { price: (days) => priceOf(days), limitInr, pause: async () => { await nextTurn(); } });
-      week = balanced.week;
-
-      const plan = await MealPlanModel.create({
-        userId: profile.userId,
-        weekStart,
-        seed,
-        status: 'draft',
-        warnings: week.warnings,
-        summary: {
-          averages: week.averages,
-          estimatedGroceryCostInr: week.estimatedGroceryCostInr,
-          newMealCount: week.newMealCount,
-          treatCount: week.treatCount,
-        },
-        days: week.days.map(toDayDocument),
-        builtWith: { ...context.targets, weeklyBudgetInr },
-        groceryAtBuild: { totalInr: balanced.list.totalCostInr, budgetInr: weeklyBudgetInr },
-        ...(replaces ? { replaces } : {}),
-      });
-      // Only one draft for the same days: older ones go once the new one is saved. `$lt`: of two at once, the last stays.
-      await MealPlanModel.deleteMany({ userId, status: 'draft', _id: { $lt: plan._id }, weekStart: sharesDaysWith(weekStart) });
-      res.status(201).json(await planBody(userId, plan));
+      res.status(201).json(await mine.plan);
     } catch (err) {
       next(err);
     }
