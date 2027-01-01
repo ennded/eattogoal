@@ -4,6 +4,7 @@ import request from 'supertest';
 import pino from 'pino';
 import { WEEK_SEEDS, calculateTargets, makeWeek, type MakeWeekInput, type MakeWeekResult } from '@eat2goal/shared';
 import { createApp } from '../../app.js';
+import { RATE_LIMIT_MAX_REQUESTS } from '../../config/constants.js';
 import { FoodModel } from '../../models/Food.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
 import { PantryModel } from '../../models/Pantry.js';
@@ -25,6 +26,8 @@ const now = new Date('2026-06-15T06:00:00Z');
 const silent = pino({ level: 'silent' });
 /** What "a simple request" may take while a plan is made. */
 const QUICK_MS = 300;
+/** Each round is one request without a login and one with it. */
+const ROUNDS_PER_APP = RATE_LIMIT_MAX_REQUESTS / 2;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Json = any;
@@ -91,7 +94,7 @@ async function newUser(app: ReturnType<typeof createApp>, extra: Record<string, 
       const { status, body: answer } = await request(app).post('/api/v1/plans').set('Authorization', auth).send(send);
       return { status, body: answer as Json, code: (answer as Json).error?.code as string | undefined };
     },
-    targets: async () => (await request(app).get('/api/v1/profile/targets').set('Authorization', auth)).status,
+    targets: async (on = app) => (await request(on).get('/api/v1/profile/targets').set('Authorization', auth)).status,
   };
 }
 
@@ -137,14 +140,19 @@ describe('the same week as without the worker', () => {
 });
 
 describe('other requests while a plan is made', () => {
-  /** Asks again and again until the plan is ready. Answers with the slowest time. */
+  /**
+   * Asks again and again until the plan is ready. Answers with the slowest time.
+   * A slow computer needs more requests than the rate limit allows, so a new app (same process, own counter) takes over in time.
+   */
   async function slowestWhile(app: ReturnType<typeof createApp>, user: Awaited<ReturnType<typeof newUser>>, plan: Promise<unknown>) {
     let ready = false;
     void plan.finally(() => { ready = true; });
     let slowest = 0;
     let count = 0;
-    while (!ready) {
-      for (const ask of [async () => (await request(app).get('/api/v1/health')).status, user.targets]) {
+    let asked = app;
+    for (let round = 1; !ready; round += 1) {
+      if (round % ROUNDS_PER_APP === 0) asked = newApp(newRunner());
+      for (const ask of [async () => (await request(asked).get('/api/v1/health')).status, () => user.targets(asked)]) {
         const from = performance.now();
         expect(await ask()).toBe(200);
         slowest = Math.max(slowest, performance.now() - from);
