@@ -49,10 +49,12 @@ export const WHO_GETS_DATA: readonly Receiver[] = [
 
 export const NOT_SHARED = 'We do not use advertising, analytics or AI services.';
 
-/** Field encryption of body and health answers is not built yet. Change this text together with it. */
+/** The encrypted fields are SEALED_FIELDS in apps/api/src/services/profile/profileStore.ts, and `builtWith` of a plan. */
 export const PROTECTION: readonly string[] = [
   'Your saved Swiggy login is encrypted before it goes into our database.',
-  'Your other answers, such as weight, allergies and the health check, do not have this extra encryption today. People who run our database could read them.',
+  'These answers are encrypted in our database too: your name, age, gender, height, weight, weight log, goal, activity, workout days, daily targets, diet, allergies, the foods you dislike or avoid, and the health check. The target numbers we save with a plan are also encrypted.',
+  'The key is not in the database. Our server has it, because it needs your answers to make your plan.',
+  'Not encrypted this way: your login number, region, food style, budget, number of people, treat meals, pinned meals, consent, meal plans with their dishes and daily totals, meal history, dish ratings, grocery lists, food at home, and your Swiggy cart and order details. People who run our database could read these. They can give a hint about your calories, diet or allergies.',
 ];
 
 export const HOW_LONG: readonly string[] = [

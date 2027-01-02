@@ -5,6 +5,7 @@ import { Types } from 'mongoose';
 import { createApp } from '../../app.js';
 import { UserModel } from '../../models/User.js';
 import { ProfileModel } from '../../models/Profile.js';
+import { readProfile } from '../../services/profile/profileStore.js';
 import { clearMongoCollections, startMongoMemory, stopMongoMemory } from '../../test/mongoMemory.js';
 import { ConsoleSmsProvider } from '../../services/sms/SmsProvider.js';
 import { MockGoalParser } from '../../services/goal/GoalParser.js';
@@ -100,14 +101,13 @@ describe('PUT /profile/region', () => {
 
   it('changes only the region', async () => {
     const { user, token } = await seedUserWithProfile({ allergens: ['peanut'], dietType: 'jain' });
-    const before = (await ProfileModel.findOne({ userId: user._id }).lean())!;
+    const { region: oldRegion, ...before } = (await readProfile(user._id.toString()))!;
     const response = await put(token, { region: 'south_indian' });
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ region: 'south_indian', allergens: ['peanut'], dietType: 'jain' });
-    const { region, updatedAt, ...after } = (await ProfileModel.findOne({ userId: user._id }).lean())! as unknown as Record<string, unknown>;
-    void updatedAt;
-    expect(region).toBe('south_indian');
-    expect(before).toMatchObject(after);
+    const { region, ...after } = (await readProfile(user._id.toString()))!;
+    expect([oldRegion, region]).toEqual(['pan_indian', 'south_indian']);
+    expect(after).toEqual(before);
   });
 
   it('takes only the regions a user can pick, needs a login and a profile', async () => {
@@ -139,7 +139,7 @@ describe('About you saves keep the planner lists', () => {
     const response = await request(buildTestApp()).put(`/api/v1/profile/${route}`).set('Authorization', `Bearer ${token}`).send(body);
     expect(response.status).toBe(200);
 
-    const saved = await ProfileModel.findOne({ userId: user._id });
+    const saved = await readProfile(user._id.toString());
     expect(saved?.pinnedMeals).toHaveLength(1);
     expect(saved?.pinnedMeals[0]?.recipeId.toString()).toBe(recipeId.toString());
     expect(saved?.avoidFoodIds.map(String)).toEqual([foodId.toString()]);

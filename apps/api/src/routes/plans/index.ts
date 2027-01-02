@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { Router } from 'express';
-import type { Types } from 'mongoose';
+import { Types } from 'mongoose';
 import {
   WEEK_DAYS,
   WEEK_SEEDS,
@@ -14,7 +14,6 @@ import {
 } from '@eat2goal/shared';
 import { MealPlanModel } from '../../models/MealPlan.js';
 import { PantryModel } from '../../models/Pantry.js';
-import { ProfileModel } from '../../models/Profile.js';
 import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
 import { UserModel } from '../../models/User.js';
 import { ApiError } from '../../middleware/errorHandler.js';
@@ -25,6 +24,8 @@ import { loadShop } from '../../services/grocery/groceryList.js';
 import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
 import { approvedOn, assertNotReplaced, groceryOrderOf, replacedPlanIds, sharesDaysWith } from '../../services/planner/activePlans.js';
 import { addDays, dayText, daysBetween, indiaToday, parseDay } from '../../services/planner/planDates.js';
+import { readProfile } from '../../services/profile/profileStore.js';
+import { sealBuiltWith } from '../../services/planner/builtWith.js';
 import { assertWeightLossIsSafe, loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
 import type { PlanRunner } from '../../services/planner/planRunner.js';
 import { parseBody } from '../admin/validateBody.js';
@@ -119,7 +120,7 @@ const answersChanged = () =>
  */
 async function answersNow(userId: string): Promise<string> {
   const [profile, pantry, never, approved] = await Promise.all([
-    ProfileModel.findOne({ userId }).lean(),
+    readProfile(userId),
     PantryModel.findOne({ userId }).select('items countedAt').lean(),
     RecipeFeedbackModel.find({ userId, rating: 'never' }).sort({ _id: 1 }).select('recipeId').lean(),
     MealPlanModel.find({ userId, status: 'approved' }).sort({ _id: 1 }).select('_id').lean(),
@@ -195,7 +196,9 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
     if (!made.ok) throw notMade[made.reason]();
     const { seed, week, listInr } = made;
 
+    const _id = new Types.ObjectId();
     const plan = await MealPlanModel.create({
+      _id,
       userId: profile.userId,
       weekStart,
       seed,
@@ -208,7 +211,7 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
         treatCount: week.treatCount,
       },
       days: week.days.map(toDayDocument),
-      builtWith: { ...context.targets, weeklyBudgetInr },
+      builtWith: sealBuiltWith({ _id, userId: profile.userId }, { ...context.targets, weeklyBudgetInr }),
       groceryAtBuild: { totalInr: listInr, budgetInr: weeklyBudgetInr },
       ...(replaces ? { replaces } : {}),
     });
@@ -251,7 +254,7 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
       const today = indiaToday(now());
       if (pendingDraft && pendingDraft.weekStart <= today) {
         // Show what approving it now would give: today and the days before stay as they are.
-        const profile = await ProfileModel.findOne({ userId }, { householdSize: 1, weeklyBudgetInr: 1 }).lean();
+        const profile = await readProfile(userId, []);
         const { householdSize = 1, weeklyBudgetInr = 0 } = profile ?? {};
         applyKeptDays(pendingDraft, await loadKeptDays(pendingDraft, today), { householdSize, weeklyBudgetInr, budgetByList: true });
       }

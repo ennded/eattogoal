@@ -1,5 +1,15 @@
 import { useAuthStore } from '../stores/authStore';
 
+/** The server answered with an error. The message is written for the user. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 async function silentRefresh(): Promise<string> {
   const response = await fetch('/api/v1/auth/refresh', {
     method: 'POST',
@@ -38,7 +48,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<unknow
 
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-    throw new Error(body?.error?.message ?? `Request failed with status ${response.status}`);
+    throw new ApiError(response.status, body?.error?.message ?? `Request failed with status ${response.status}`);
   }
 
   if (response.status === 204) return undefined;

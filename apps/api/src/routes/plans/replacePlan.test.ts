@@ -14,6 +14,7 @@ import { RecipeModel } from '../../models/Recipe.js';
 import { UserModel } from '../../models/User.js';
 import { importSampleData } from '../../seed.js';
 import { MockGoalParser } from '../../services/goal/GoalParser.js';
+import { openBuiltWith, sealBuiltWith } from '../../services/planner/builtWith.js';
 import { MockGoogleVerifier } from '../../services/google/GoogleVerifier.js';
 import { ConsoleSmsProvider } from '../../services/sms/SmsProvider.js';
 import { startMongoMemory, stopMongoMemory } from '../../test/mongoMemory.js';
@@ -321,9 +322,10 @@ describe('approving the new plan', () => {
   it('two drafts can never both take over from the same plan', async () => {
     const user = await newUser();
     const { old, draft } = await user.withDraft();
-    const { _id, ...copy } = (await MealPlanModel.findById(draft.id).lean())!;
-    void _id;
-    const twin = await MealPlanModel.create(copy);
+    const first = (await MealPlanModel.findById(draft.id).lean())!;
+    const _id = new Types.ObjectId();
+    // The target numbers open only for their own plan, so the copy gets its own.
+    const twin = await MealPlanModel.create({ ...first, _id, builtWith: sealBuiltWith({ _id, userId: first.userId }, openBuiltWith(first)!) });
     const responses = await Promise.all([draft.id, twin.id].map((id) => user.call('post', `/plans/${id}/approve`)));
     expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await MealPlanModel.countDocuments({ status: 'approved', replaces: old.id })).toBe(1);

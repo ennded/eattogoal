@@ -14,12 +14,13 @@ import { FoodModel } from '../models/Food.js';
 import { GroceryItemModel } from '../models/GroceryItem.js';
 import { MealPlanModel } from '../models/MealPlan.js';
 import { PantryModel } from '../models/Pantry.js';
-import { ProfileModel } from '../models/Profile.js';
 import { RecipeModel } from '../models/Recipe.js';
 import { UserModel } from '../models/User.js';
 import { signAccessToken } from '../routes/auth/jwtUtils.js';
 import { importSampleData } from '../seed.js';
 import { MockGoalParser } from '../services/goal/GoalParser.js';
+import { openBuiltWith } from '../services/planner/builtWith.js';
+import { updateProfile } from '../services/profile/profileStore.js';
 import { ConsoleSmsProvider } from '../services/sms/SmsProvider.js';
 import { startMongoMemory, stopMongoMemory } from '../test/mongoMemory.js';
 import { readAllRecipes, readDataFile } from './checkRecipes.js';
@@ -151,11 +152,12 @@ async function run(job: Job): Promise<Result> {
   }
   const mainGoal = row.goal ?? 'eat_healthy';
   const user = await UserModel.create({ phone: `+91770${String(++userCount).padStart(7, '0')}`, role: 'user', tokenVersion: 0 });
-  await ProfileModel.create({
-    userId: user._id, mainGoal, addOns: [], ...body, activityLevel: activity, workoutDaysPerWeek: 2, dietType: row.diet ?? 'veg', allergens: row.allergens ?? [], dislikes: [],
+  const answers = {
+    mainGoal, addOns: [], ...body, activityLevel: activity, workoutDaysPerWeek: 2, dietType: row.diet ?? 'veg', allergens: row.allergens ?? [], dislikes: [],
     foodStyle: 'home', region: row.region ?? 'north_indian', weeklyBudgetInr: job.budget, householdSize: 1, treatMealsPerWeek: 0, healthEligible: true, dataProcessingConsent: true,
     aboutYouComplete: true, targets: calculateTargets({ ...BODIES[job.body]!, mainGoal, addOns: [], indianAdjustment: false }),
-  });
+  };
+  await updateProfile(user._id.toString(), (profile) => void Object.assign(profile, answers), { create: true });
   const token = signAccessToken(user._id.toString(), 'user', JWT_SECRET);
   const call = async (method: string, url: string) => {
     const response = await fetch(`${base}${url}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, ...(method === 'POST' ? { body: '{}' } : {}) });
@@ -193,7 +195,7 @@ async function run(job: Job): Promise<Result> {
     ...none,
     plan: true,
     daysPass: plan.days.length === 7 && plan.days.every((d) => d.checkPassed),
-    kcalClose: Math.abs(kcal / plan.builtWith!.calories - 1) <= 0.03,
+    kcalClose: Math.abs(kcal / openBuiltWith(plan)!.calories - 1) <= 0.03,
     fitsBudget: plan.groceryAtBuild!.totalInr <= job.budget,
     listInr: plan.groceryAtBuild!.totalInr,
     dishes,

@@ -32,7 +32,7 @@ npm run start --workspace=@eat2goal/api
 | `JWT_SECRET` | Random, 32 or more characters |
 | `JWT_REFRESH_SECRET` | Random, 32 or more characters, different |
 | `OTP_SECRET` | Random, 32 or more characters, different. Needed also when phone login is off |
-| `HEALTH_ENCRYPTION_KEY` | 64 hex characters: `openssl rand -hex 32`. Keep a safe copy |
+| `HEALTH_ENCRYPTION_KEY` | 64 hex characters: `openssl rand -hex 32`. It encrypts the body and health answers. Keep a safe copy outside the host: without it these answers are lost, and with another one nobody can open their profile |
 | `TRUST_PROXY_HOPS` | How many proxies stand in front of the API, often `1`. Ask the host. Too low: all visitors share one limit. Too high: the limits can be passed |
 
 ## API: optional
@@ -67,6 +67,20 @@ These are built into the app and visible to everyone. No secrets.
 - Web client: add the public `https://` address under "Authorized JavaScript origins".
 - Android client: the package name and the SHA-1 of the key that signs the release. With Play App Signing that is the key shown in the Play Console.
 - Publish the consent screen, or only test users can log in.
+
+## Encrypted answers
+
+- Body and health answers are encrypted before they go into the database. The start log of the API shows a short `Health key fingerprint`. It is a one-way hash, not a part of the key.
+- A database with answers from before the encryption: stop the old API version, start the new one, and run this with the same `MONGODB_URI` and `HEALTH_ENCRYPTION_KEY`. Without `--apply` it only shows the counts. The fingerprint must be the same as in the log.
+
+  ```bash
+  npm run encrypt-profiles --workspace=@eat2goal/api
+  npm run encrypt-profiles --workspace=@eat2goal/api -- --apply
+  ```
+
+  On a host without the development packages: `node apps/api/dist/scripts/encryptProfiles.js`.
+- Never go back to an API version from before the encryption. It would read an encrypted profile as one without allergies.
+- Snapshots the database host made before still hold the old values until they expire.
 
 ## The first admin
 

@@ -18,6 +18,7 @@
     "import-real-recipes": "tsx src/scripts/importRealRecipes.ts",
     "add-piece-weights": "tsx src/scripts/addPieceWeights.ts",
     "make-admin": "tsx src/scripts/makeAdmin.ts",
+    "encrypt-profiles": "tsx src/scripts/encryptProfiles.ts",
     "instamart:live-check": "tsx src/scripts/instamartLiveCheck.ts"
   },
   "dependencies": {

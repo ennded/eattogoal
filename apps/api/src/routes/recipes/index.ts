@@ -3,13 +3,13 @@ import { z } from 'zod';
 import { DIET_TYPE_RANK, dietFits, foodAllergens, mealSideSchema, mixesCurdAndPulse, recipeFeedbackRequestSchema, seasoningAllergens, shownFoodName, type Allergen, type RecipeDetailResponse, type UserDietType } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
-import { ProfileModel } from '../../models/Profile.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { notEligibleError } from '../../services/planner/plannerContext.js';
+import { readProfile } from '../../services/profile/profileStore.js';
 import { MEAL_SIDE_FOOD_NAMES, loadMealSides } from '../../services/planner/mealSides.js';
 import { withCurrentSafety } from '../../services/planner/recipeSafety.js';
 import { plainSeasonings, toFoodSource } from '../admin/recipeComputation.js';
@@ -32,7 +32,7 @@ export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Route
     try {
       const userId = req.user!.sub;
       const wanted = parseBody(detailQuerySchema, req.query).sides ?? [];
-      const profile = await ProfileModel.findOne({ userId }, { healthEligible: 1, allergens: 1, dietType: 1 }).lean();
+      const profile = await readProfile(userId, ['healthEligible', 'allergens', 'dietType']);
       if (profile?.healthEligible === false) throw notEligibleError();
       const recipe = await RecipeModel.findById(req.params.id).lean();
       const visible =

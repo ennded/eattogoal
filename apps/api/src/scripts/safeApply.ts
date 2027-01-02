@@ -102,11 +102,14 @@ export function safeMessage(error: unknown, uri = process.env.MONGODB_URI): stri
 }
 
 /** Runs a command on the database of the root .env. Never in production: new prices are mock prices. */
-export async function runOnDevDatabase(command: () => Promise<void>): Promise<void> {
+export const runOnDevDatabase = (command: () => Promise<void>): Promise<void> => runOnDatabase(command, false);
+
+/** The same, with or without production. On a host without .env the values come from its environment. */
+export async function runOnDatabase(command: () => Promise<void>, inProduction = true): Promise<void> {
   try {
     dotenv.config({ path: path.join(repoRoot, '.env'), quiet: true });
-    if (process.env.NODE_ENV === 'production') throw new Error('This command is not for production.');
-    if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing in .env');
+    if (!inProduction && process.env.NODE_ENV === 'production') throw new Error('This command is not for production.');
+    if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing');
     // Without this, connecting creates missing collections and indexes, also in a preview.
     await mongoose.connect(process.env.MONGODB_URI, { autoIndex: false, autoCreate: false });
     console.log(`Database: ${mongoose.connection.name}\n`);

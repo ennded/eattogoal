@@ -6,6 +6,7 @@ import { calculateTargets } from '@eat2goal/shared';
 import { createApp } from '../../app.js';
 import { FoodModel } from '../../models/Food.js';
 import { ProfileModel } from '../../models/Profile.js';
+import { readProfile } from '../../services/profile/profileStore.js';
 import { UserModel } from '../../models/User.js';
 import { MockGoalParser } from '../../services/goal/GoalParser.js';
 import { MockGoogleVerifier } from '../../services/google/GoogleVerifier.js';
@@ -69,7 +70,7 @@ async function newUser(extra: Record<string, unknown> = {}) {
     const r = request(app)[method](`/api/v1${path}`).set('Authorization', `Bearer ${token}`);
     return body ? r.send(body) : r;
   };
-  return { id, call, calories: targets.calories, saved: async () => (await ProfileModel.findOne({ userId: id }).lean()) as Json };
+  return { id, call, calories: targets.calories, saved: async () => (await readProfile(id)) as Json };
 }
 const expectError = (response: { status: number; body: Json }, status: number, code: string) =>
   expect([response.status, response.body.error?.code], JSON.stringify(response.body)).toEqual([status, code]);
@@ -200,16 +201,13 @@ describe('weight log', () => {
     expect(await ProfileModel.countDocuments()).toBe(0);
   });
 
-  it('can be sent again after the server failed halfway', async () => {
+  it('can be sent again after the server failed: the weight and the calories are saved together, or not at all', async () => {
     const user = await newUser();
-    const real = ProfileModel.findOneAndUpdate.bind(ProfileModel);
-    let calls = 0;
-    // The weight is saved, then the step that saves the new calories fails.
-    vi.spyOn(ProfileModel, 'findOneAndUpdate').mockImplementation(((...args: Parameters<typeof real>) => {
-      if (++calls === 2) throw new Error('database gone');
-      return real(...args);
-    }) as never);
+    vi.spyOn(ProfileModel, 'updateOne').mockImplementationOnce(() => {
+      throw new Error('database gone');
+    });
     expect((await user.call('post', '/profile/weights', { weightKg: 80 })).status).toBe(500);
+    expect(await user.saved()).toMatchObject({ weightKg: 70, weightsHistory: [], targets: { calories: user.calories } });
     const again = await user.call('post', '/profile/weights', { weightKg: 80 });
     expect(again.status).toBe(200);
     expect(again.body.weights).toEqual([{ date: '2026-12-07', weightKg: 80 }]);

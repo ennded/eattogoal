@@ -92,6 +92,13 @@ export interface SwappedAway {
   recipeId: Types.ObjectId;
 }
 
+/** Read and written with services/planner/builtWith.ts only. */
+export interface StoredBuiltWith extends Partial<Omit<PlanBuiltWith, 'weeklyBudgetInr'>> {
+  weeklyBudgetInr: number;
+  /** The target numbers, encrypted. Only a plan from before that has them as plain values. */
+  sealed?: string;
+}
+
 export interface MealPlanDocument {
   userId: Types.ObjectId;
   /** UTC midnight of the first day of the plan. */
@@ -122,7 +129,7 @@ export interface MealPlanDocument {
    */
   keptDay?: PlanDayDocument;
   /** The targets and budget this plan was built with. Missing on older plans. */
-  builtWith?: PlanBuiltWith;
+  builtWith?: StoredBuiltWith;
   /** The grocery total when the plan was made, and the budget it was made for. Missing on older plans. */
   groceryAtBuild?: { totalInr: number; budgetInr: number };
   /**
@@ -277,7 +284,7 @@ const mealPlanSchema = new Schema<MealPlanDocument>(
     lastChange: { type: lastChangeSchema },
     grocery: { type: grocerySchema },
     keptDay: { type: daySchema },
-    builtWith: { type: new Schema<PlanBuiltWith>({ calories: num, protein: num, carbs: num, fat: num, weeklyBudgetInr: num }, { _id: false }) },
+    builtWith: { type: new Schema<StoredBuiltWith>({ calories: Number, protein: Number, carbs: Number, fat: Number, weeklyBudgetInr: num, sealed: String }, { _id: false }) },
     groceryAtBuild: { type: new Schema({ totalInr: num, budgetInr: num }, { _id: false }) },
     replaces: { type: Schema.Types.ObjectId, ref: 'MealPlan' },
   },

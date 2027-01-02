@@ -21,11 +21,12 @@ import { FoodModel } from '../../models/Food.js';
 import { MealHistoryModel } from '../../models/MealHistory.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
 import { PortionMeasureModel } from '../../models/PortionMeasure.js';
-import { ProfileModel, type IProfile } from '../../models/Profile.js';
+import type { IProfile } from '../../models/Profile.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { plainSeasonings, toFoodSource } from '../../routes/admin/recipeComputation.js';
+import { readProfile } from '../profile/profileStore.js';
 import { addDays, daysBetween, indiaToday, toIndiaClock } from './planDates.js';
 import { MEAL_SIDE_FOOD_NAMES, loadMealSides } from './mealSides.js';
 import { withCurrentSafety } from './recipeSafety.js';
@@ -37,16 +38,21 @@ export function notEligibleError(): ApiError {
   return new ApiError(403, 'NOT_ELIGIBLE', 'Not eligible for a meal plan. Please consult a doctor.');
 }
 
-/** The profile of a user who may have a plan. Throws the doctor message, or a clear error when something is missing. */
-export async function loadEligibleProfile(userId: string): Promise<IProfile> {
-  const profile = await ProfileModel.findOne({ userId });
-  if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
+/** Throws the doctor message, or a clear error when something is missing. */
+export function assertEligible(profile: IProfile): void {
   if (profile.healthEligible === false) throw notEligibleError();
   if (profile.healthEligible !== true) throw new ApiError(400, 'HEALTH_CHECK_REQUIRED', 'Complete the health check first.');
   if (!profile.aboutYouComplete || !profile.sex || !profile.dietType || !profile.weeklyBudgetInr || !profile.householdSize) {
     throw new ApiError(400, 'ABOUT_YOU_INCOMPLETE', 'Complete the About you flow first.');
   }
   if (!profile.targets) throw new ApiError(400, 'TARGETS_NOT_COMPUTED', 'Targets not yet computed. Complete all steps.');
+}
+
+/** The profile of a user who may have a plan. */
+export async function loadEligibleProfile(userId: string): Promise<IProfile> {
+  const profile = await readProfile(userId);
+  if (!profile) throw new ApiError(404, 'NOT_FOUND', 'Profile not found');
+  assertEligible(profile);
   return profile;
 }
 

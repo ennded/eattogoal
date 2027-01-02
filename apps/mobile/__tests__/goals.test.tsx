@@ -249,6 +249,22 @@ describe('HomeScreen goal check', () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/about-you/activity'));
   });
 
+  it('answers that cannot be opened: a clear message with Try again, never Goals or About you, and the waiting picks stay', async () => {
+    const broken = async () => jsonResponse(500, errorBody('PROFILE_UNREADABLE', "We can't open your saved answers right now. Nothing was changed. Please try again."));
+    useGoalStore.setState({ mainGoal: 'lose', addOns: [] });
+    setFetch(broken);
+    await renderWithQuery(<HomeScreen />);
+    expect(await screen.findByText("We can't open your answers")).toBeTruthy();
+    expect(screen.getByText(/Nothing was changed\. Please try again\./)).toBeTruthy();
+    expect(useGoalStore.getState().mainGoal).toBe('lose');
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    setFetch(async () => jsonResponse(200, profileBody()));
+    await fireEvent.press(screen.getByText('Try again'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/plan'));
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+  });
+
   it('shows an error with Try again when the server cannot be reached, and does not leave Home', async () => {
     setFetch(async () => {
       throw new TypeError('Network request failed');

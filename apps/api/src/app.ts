@@ -15,6 +15,7 @@ import { createPlansRouter } from './routes/plans/index.js';
 import { createFoodsRouter } from './routes/foods/index.js';
 import { createRecipesRouter } from './routes/recipes/index.js';
 import { createInstamartDisabledRouter, createInstamartRouter } from './routes/instamart/index.js';
+import { KEY_VERSION, setHealthKeys } from './services/healthVault.js';
 import { PlanRunner } from './services/planner/planRunner.js';
 import { AccountDeletion } from './services/account/deleteAccount.js';
 import { InstamartService } from './services/instamart/service.js';
@@ -49,7 +50,7 @@ export interface AppOptions {
   goalParser?: GoalParser;
   /** Missing: no Google client ID is set, so Google login is off. */
   googleVerifier?: GoogleVerifier;
-  /** Not used for new answers (only a yes/no is saved now). Still needed to read answers saved before that. */
+  /** Encrypts the body and health answers (services/healthVault.ts). */
   healthEncryptionKey: string;
   /** NODE_ENV. Only used to decide if the dev-only devOtp may be returned. Missing means never. */
   nodeEnv?: 'development' | 'test' | 'production';
@@ -83,10 +84,11 @@ function redactHeaders(headers: Record<string, unknown> | undefined): Record<str
 }
 
 export function createApp(opts: AppOptions): Express {
-  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, nodeEnv, devOtpInResponse, trustProxyHops = 0, now, instamart, planner = new PlanRunner({ logger }) } = opts;
+  const { webOrigin, logger, isProduction, jwtSecret, jwtRefreshSecret, otpSecret, smsProvider, goalParser, googleVerifier, healthEncryptionKey, nodeEnv, devOtpInResponse, trustProxyHops = 0, now, instamart, planner = new PlanRunner({ logger }) } = opts;
   if (isProduction && instamart?.client instanceof MockInstamartClient) {
     throw new Error('The mock Instamart client cannot be used in production.');
   }
+  setHealthKeys({ [KEY_VERSION]: healthEncryptionKey });
   const app = express();
   // A number, never true: true would believe any address a client writes in X-Forwarded-For.
   app.set('trust proxy', trustProxyHops);

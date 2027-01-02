@@ -93,8 +93,8 @@ async function newUser(extra: Record<string, unknown> = {}) {
 
 /** A draft on the days of an approved plan, as older data may have it. */
 async function copyAsDraft(planId: string): Promise<{ id: string }> {
-  const { _id, approvedAt, grocery, ...rest } = (await MealPlanModel.findById(planId).lean())!;
-  void [_id, approvedAt, grocery];
+  const { _id, approvedAt, grocery, builtWith, ...rest } = (await MealPlanModel.findById(planId).lean())!;
+  void [_id, approvedAt, grocery, builtWith]; // the target numbers open only for their own plan
   return { id: (await MealPlanModel.create({ ...rest, status: 'draft' })).id as string };
 }
 

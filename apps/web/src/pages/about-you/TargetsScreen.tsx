@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Info, ShieldCheck, X } from 'lucide-react';
 import { Button } from '../../components/Button';
@@ -77,12 +77,21 @@ export function TargetsScreen() {
   const [error, setError] = useState('');
   const [showWhy, setShowWhy] = useState(false);
 
+  // One more with every "Try again".
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     apiGet('/profile/targets')
       .then((res) => setData(res as TargetsResponse))
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load targets'))
       .finally(() => setLoading(false));
-  }, []);
+  }, [attempt]);
+
+  function tryAgain() {
+    setLoading(true);
+    setError('');
+    setAttempt((n) => n + 1);
+  }
 
   function handleContinue() {
     reset();
@@ -103,7 +112,12 @@ export function TargetsScreen() {
     return (
       <PhoneShell>
         <div className="flex flex-1 flex-col items-center justify-center px-5">
-          <p className="mb-4 text-sm text-danger">{error || 'Could not load targets'}</p>
+          <p role="alert" className="mb-4 text-sm text-danger">
+            {error || 'Could not load targets'}
+          </p>
+          <Button className="mb-3" onClick={tryAgain}>
+            Try again
+          </Button>
           <Button variant="secondary" onClick={() => navigate(-1)}>
             Go back
           </Button>
