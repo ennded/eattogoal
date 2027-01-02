@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LEGAL_PATHS, PHONE_NUMBER_NOTE } from '@eat2goal/shared';
 import { Lock } from 'lucide-react';
 import { Button } from '../components/Button';
 import { FlowHeader } from '../components/FlowHeader';
@@ -172,12 +173,19 @@ export function LoginPage() {
         {withPhone && (
           <div className="flex items-center gap-1.5 text-[13px] text-ink-soft">
             <Lock size={16} aria-hidden="true" />
-            We never share your number.
+            {PHONE_NUMBER_NOTE}
           </div>
         )}
         <p className="text-center text-[13px] leading-normal text-ink-soft">
-          By continuing, you agree to our <strong className="text-primary">Terms</strong> and{' '}
-          <strong className="text-primary">Privacy policy</strong>.
+          By continuing, you agree to our{' '}
+          <Link to={LEGAL_PATHS.terms} className="font-bold text-primary underline">
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link to={LEGAL_PATHS.privacy} className="font-bold text-primary underline">
+            Privacy policy
+          </Link>
+          .
         </p>
       </div>
     </PhoneShell>

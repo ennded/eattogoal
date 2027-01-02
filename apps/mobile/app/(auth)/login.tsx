@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
+import { PHONE_NUMBER_NOTE } from '@eat2goal/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { CircleAlert, Lock, WifiOff } from 'lucide-react-native';
@@ -11,6 +12,7 @@ import { Button } from '../../src/components/Button';
 import { CenterMessage } from '../../src/components/CenterMessage';
 import { FlowHeader } from '../../src/components/FlowHeader';
 import { GoogleButton } from '../../src/components/GoogleButton';
+import { LegalLink, useLegalPages } from '../../src/components/LegalLink';
 import { Screen } from '../../src/components/Screen';
 import { TextField } from '../../src/components/TextField';
 import { NetworkError, waitProblem } from '../../src/lib/api';
@@ -20,7 +22,7 @@ import { useLoginMethods } from '../../src/lib/loginMethods';
 import { getOtpRequest } from '../../src/lib/secureStore';
 import { useLoginDraftStore } from '../../src/stores/loginDraftStore';
 import { cleanPhone, formatPhone } from '../../src/lib/phone';
-import { colors, fontFamily, spacing, text } from '../../src/theme/tokens';
+import { colors, spacing, text } from '../../src/theme/tokens';
 
 // The shared otpSendRequestSchema checks the full +91 number again before anything is sent.
 const loginFormSchema = z.object({
@@ -80,6 +82,7 @@ function googleProblem(err: unknown, phone: boolean): string {
 
 function LoginForm({ phone: withPhone, google: withGoogle }: { phone: boolean; google: boolean }) {
   const router = useRouter();
+  const legal = useLegalPages();
   const {
     control,
     handleSubmit,
@@ -153,13 +156,14 @@ function LoginForm({ phone: withPhone, google: withGoogle }: { phone: boolean; g
           {withPhone ? (
             <View style={styles.lockRow}>
               <Lock size={16} color={colors.inkSoft} strokeWidth={2} />
-              <Text style={text.small}>We never share your number.</Text>
+              <Text style={text.small}>{PHONE_NUMBER_NOTE}</Text>
             </View>
           ) : null}
           <Text style={[text.small, styles.terms]}>
-            By continuing, you agree to our <Text style={styles.bold}>Terms</Text> and{' '}
-            <Text style={styles.bold}>Privacy policy</Text>.
+            By continuing, you agree to our <LegalLink page="terms" onOpen={legal.open} /> and{' '}
+            <LegalLink page="privacy" onOpen={legal.open} />.
           </Text>
+          {legal.problem}
         </>
       }
     >
@@ -218,5 +222,4 @@ const styles = StyleSheet.create({
   orLine: { flex: 1, height: 1, backgroundColor: colors.line },
   lockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   terms: { textAlign: 'center' },
-  bold: { fontFamily: fontFamily.bold, color: colors.ink },
 });

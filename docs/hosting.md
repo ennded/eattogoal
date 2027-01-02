@@ -7,6 +7,7 @@ Every value the host needs. Never put a real value in this file or in git.
 - Login is with Google only. Phone login needs a real SMS provider, which is not built yet, so `PHONE_LOGIN_ENABLED=true` stops the API in production.
 - Use a new, empty database. An account that only has a phone number cannot log in or be deleted while phone login is off.
 - The web app calls `/api/v1` on its own address. So the web app and the API need one public address: the host sends `/api` to the API and everything else to the web files, with `index.html` for unknown pages.
+- Set the real owner name in `OWNER_NAME` (`packages/shared/src/legal/legal.ts`). The web build fails while it is `[OWNER NAME]`. Never set `ALLOW_OWNER_PLACEHOLDER` on a host: it is for CI only.
 
 ## Build and start
 
@@ -58,6 +59,7 @@ These are built into the app and visible to everyone. No secrets.
 | --- | --- | --- |
 | `VITE_GOOGLE_CLIENT_ID` | web | The same as `GOOGLE_CLIENT_ID` |
 | `EXPO_PUBLIC_API_URL` | Android | The public `https://` address, without `/api/v1` |
+| `EXPO_PUBLIC_WEB_URL` | Android | The public `https://` address of the web app, the same as `WEB_ORIGIN`. The app opens `/privacy` and `/terms` there |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Android | The same as `GOOGLE_CLIENT_ID` |
 
 ## Google Cloud
