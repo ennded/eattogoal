@@ -47,6 +47,8 @@ export const recipeDetailResponseSchema = z.object({
   /** What the cook may add. Not in the numbers or the grocery list, but its allergens count. */
   optionalItems: z.array(z.string()).optional(),
   source: recipeSourceSchema.optional(),
+  /** The user's own dish. `canEdit` is false for an older version that only a saved plan still uses. */
+  own: z.object({ canEdit: z.boolean() }).optional(),
   /** Made with plain oil, although the source prefers another one. */
   plainOil: z.boolean().optional(),
 });

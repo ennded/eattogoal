@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { mealTypeSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
+import { ownDishPortionSchema } from '../ownDishes/schema.js';
 
 /** Most meals a user can pin (7 days x 4 slots). */
 export const MAX_PINNED_MEALS = 28;
@@ -63,21 +64,24 @@ export const createPlanRequestSchema = z.strictObject({
 });
 export type CreatePlanRequest = z.infer<typeof createPlanRequestSchema>;
 
-/** POST /plans/:id/swap. Without recipeId the server picks the best match. */
-export const swapMealRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, recipeId: objectIdString.optional() });
+/** POST /plans/:id/swap. Without recipeId the server picks the best match. `portion`: only for an own dish of the user. */
+export const swapMealRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, recipeId: objectIdString.optional(), portion: ownDishPortionSchema.optional() });
 
-/** POST /plans/:id/dishes adds a dish to a meal. */
-export const planDishRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, recipeId: objectIdString });
+/** POST /plans/:id/dishes adds a dish to a meal. `portion`: only for an own dish of the user. */
+export const planDishRequestSchema = z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, recipeId: objectIdString, portion: ownDishPortionSchema.optional() });
 
 /** POST /plans/:id/dishes/remove takes out a dish the user added, or (foodId) a side that is not safe for the user any more. */
-export const removeDishRequestSchema = z.union([planDishRequestSchema, z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, foodId: objectIdString })]);
+export const removeDishRequestSchema = z.union([planDishRequestSchema.omit({ portion: true }), z.strictObject({ date: z.iso.date(), slot: mealTypeSchema, foodId: objectIdString })]);
 
-/** GET /plans/:id/dishes: what may go in place of a dish ("swap") or next to it ("add"). `q` searches in the names. */
+/** GET /plans/:id/dishes: what may go in place of a dish ("swap") or next to it ("add"). `q` searches in the names, `recipeId` asks for one dish, and
+ *  `portion` is for an own dish of the user. */
 export const planDishesQuerySchema = z.strictObject({
   date: z.iso.date(),
   slot: mealTypeSchema,
   change: z.enum(['swap', 'add']),
   q: z.string().trim().max(60).optional(),
+  recipeId: objectIdString.optional(),
+  portion: z.coerce.number().pipe(ownDishPortionSchema).optional(),
 });
 
 /** POST /plans/:id/undo: takes back the last change, if the plan did not change again. */

@@ -1,7 +1,7 @@
 import { DIET_TYPE_RANK, MEAL_SIDES, allergensFromName, dietFits, foodAllergens, mixesCurdAndPulse, type Allergen, type DietType, type LeaveOutId, type MealSideId, type UserDietType } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
-import { RecipeModel } from '../../models/Recipe.js';
 import { plainSeasonings, toFoodSource } from '../../routes/admin/recipeComputation.js';
+import { findDishes } from '../ownDishes/ownDishStore.js';
 import { readProfile } from '../profile/profileStore.js';
 import { MEAL_SIDE_FOOD_NAMES, loadMealSides } from './mealSides.js';
 import { loadProteinSides } from './proteinSides.js';
@@ -34,7 +34,7 @@ export async function loadAllergyNotes(userId: string, plans: { days: { meals: N
 
   const meals = plans.flatMap((p) => p.days.flatMap((d) => d.meals));
   const idsOf = (key: 'recipeId' | 'foodId') => [...new Set(meals.flatMap((m) => (m[key] ? [String(m[key])] : [])))];
-  const recipes = await RecipeModel.find({ _id: { $in: idsOf('recipeId') } }).lean();
+  const recipes = await findDishes(idsOf('recipeId'), userId);
   const sideIds = idsOf('foodId');
   const withSides = meals.filter((m) => m.recipeId && m.sides?.length);
   const foods = await FoodModel.find({

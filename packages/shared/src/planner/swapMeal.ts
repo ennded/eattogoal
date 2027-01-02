@@ -45,7 +45,7 @@ export function findOutdatedMeals(days: WeekDay[], context: PlanContext, skip?: 
         if (skipped && (meal.isAdded ? skip.addedRecipeId === meal.recipeId : !skip.addedRecipeId)) continue;
         const recipe = recipeOfMeal(meal, context);
         const profile = { ...context.profile, dislikes: [] };
-        ok = recipe !== undefined && rejectReason(recipe, profile, meal.isAdded ? recipe.mealTypes[0]! : meal.slot, { now: context.now, slotCalorieShare: 1, ignoreBudget: true, allowHidden: true }) === null;
+        ok = recipe !== undefined && rejectReason(recipe, profile, meal.isAdded ? recipe.mealTypes[0]! : meal.slot, { now: context.now, slotCalorieShare: 1, ignoreBudget: true, allowHidden: true, allowOwn: true }) === null;
       }
       if (!ok) outdated.push({ date: day.date, slot: meal.slot });
     }
@@ -74,7 +74,7 @@ const recipeIdsOf = (day: WeekDay | undefined) => (day?.meals ?? []).filter((m) 
  * - It never adds soya or tofu above `SOYA_LIMITS`, and never leaves the day below the lowest safe calories.
  * - Each dish is judged by the whole day with its added fruit. The fruit goes only when no dish passes the checks with it, and
  *   one does without it. A fruit that is gone is never added again.
- * - On a day with another added dish, or with `onlyThisMeal`, only the asked meal changes (see `bestInPlace`).
+ * - On a day with another added dish or an own dish of the user, or with `onlyThisMeal`, only the asked meal changes (see `bestInPlace`).
  * - All hard rules of the planner apply. Only the budget may be relaxed, with a warning (see `buildDay`).
  * Without `onlyThisMeal`, every recipe of the day (except the swapped one) must be in `context.recipes`: check with `findOutdatedMeals` first.
  */
@@ -98,7 +98,8 @@ export function swapMeal(days: WeekDay[], context: PlanContext, ref: MealRef, sw
   const recipesById = new Map(context.recipes.map((r) => [r.id, r]));
   const added = day.meals.filter((m) => m.isAdded);
   // The day builder knows one dish for each meal, so it would lose the added one. Only a fruit can be kept apart from it.
-  if (onlyThisMeal || !added.every((m) => isAddedFruit(m, context))) return inPlace();
+  // It may also change the portions of the other dishes, and the user chose the portion of an own dish.
+  if (onlyThisMeal || day.meals.some((m) => m.isOwn && m.slot !== ref.slot) || !added.every((m) => isAddedFruit(m, context))) return inPlace();
   const forced: Partial<Record<MealType, PlannerRecipe>> = {};
   const portions: Partial<Record<MealType, number>> = {};
   for (const meal of day.meals) {

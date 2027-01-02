@@ -1,8 +1,9 @@
 import type { RecipeIngredient, RecipeSeasonings } from '@eat2goal/shared';
-import { computeRecipeNutrition, gramsToBuy, type FoodNutritionSource } from '@eat2goal/shared';
+import { computeRecipeNutrition, gramsToBuy, masalaToSeasonings, type FoodNutritionSource } from '@eat2goal/shared';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { FoodModel, type FoodDocument } from '../../models/Food.js';
 import { GroceryItemModel } from '../../models/GroceryItem.js';
+import { OwnDishModel } from '../../models/OwnDish.js';
 import { PortionMeasureModel } from '../../models/PortionMeasure.js';
 import type { Types } from 'mongoose';
 import { RecipeModel, type RecipeDocument } from '../../models/Recipe.js';
@@ -65,6 +66,20 @@ export async function computeRecipeComputedFields(
   portionMeasureId: string,
   seasonings: RecipeSeasonings,
 ): Promise<RecipeDocument['computed']> {
+  const portionMeasure = await PortionMeasureModel.findOne({ _id: { $eq: portionMeasureId } });
+  const computed = await computeDish(ingredients, seasonings);
+  if (!portionMeasure) {
+    throw new ApiError(
+      400,
+      'UNKNOWN_PORTION_MEASURE',
+      `Unknown portion measure id "${portionMeasureId}"`,
+    );
+  }
+  return computed;
+}
+
+/** Nutrition, diet, allergens and cost of one serving: the same for a recipe and for a user's own dish. */
+async function computeDish(ingredients: RecipeIngredient[], seasonings: RecipeSeasonings): Promise<RecipeDocument['computed']> {
   const foodDocs = await FoodModel.find({
     _id: { $in: ingredients.map((ingredient) => ingredient.foodId) },
   });
@@ -76,15 +91,6 @@ export async function computeRecipeComputedFields(
   const missingFoodId = ingredients.find((ingredient) => !foodsById[ingredient.foodId]);
   if (missingFoodId) {
     throw new ApiError(400, 'UNKNOWN_FOOD', `Unknown foodId "${missingFoodId.foodId}"`);
-  }
-
-  const portionMeasure = await PortionMeasureModel.findById(portionMeasureId);
-  if (!portionMeasure) {
-    throw new ApiError(
-      400,
-      'UNKNOWN_PORTION_MEASURE',
-      `Unknown portion measure id "${portionMeasureId}"`,
-    );
   }
 
   const nutrition = computeRecipeNutrition({ ingredients, seasonings }, foodsById);
@@ -125,10 +131,24 @@ export async function recomputeRecipesUsingFood(foodId: Types.ObjectId): Promise
       skipped.push(recipe._id.toString());
     }
   }
-  return { updated: recipes.length - skipped.length, skipped };
+  // The users' own dishes too. A saved plan keeps the numbers it was made with, as for a recipe.
+  const own = await OwnDishModel.find({ 'ingredients.foodId': foodId }).select('ingredients masala').lean();
+  for (const dish of own) {
+    try {
+      const computed = await computeDish(
+        dish.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })),
+        masalaToSeasonings(dish.masala),
+      );
+      await OwnDishModel.updateOne({ _id: dish._id }, { $set: { computed } });
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      skipped.push(dish._id.toString());
+    }
+  }
+  return { updated: recipes.length + own.length - skipped.length, skipped };
 }
 
-/** Computes costPerServing again for every recipe that uses one of these foods. Nothing else in the recipe changes. */
+/** Computes costPerServing again for every recipe and own dish that uses one of these foods. Nothing else in the recipe changes. */
 export async function recomputeRecipeCosts(foodIds: Types.ObjectId[]): Promise<void> {
   const recipes = await RecipeModel.find({ 'ingredients.foodId': { $in: foodIds } }).select('ingredients').lean();
   for (const recipe of recipes) {
@@ -136,5 +156,9 @@ export async function recomputeRecipeCosts(foodIds: Types.ObjectId[]): Promise<v
       recipe.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })),
     );
     await RecipeModel.updateOne({ _id: recipe._id }, { $set: { 'computed.costPerServing': costPerServing } });
+  }
+  for (const dish of await OwnDishModel.find({ 'ingredients.foodId': { $in: foodIds } }).select('ingredients').lean()) {
+    const costPerServing = await computeCostPerServing(dish.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })));
+    await OwnDishModel.updateOne({ _id: dish._id }, { $set: { 'computed.costPerServing': costPerServing } });
   }
 }

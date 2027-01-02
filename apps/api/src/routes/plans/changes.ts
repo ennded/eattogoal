@@ -31,6 +31,7 @@ import {
 import { ApiError } from '../../middleware/errorHandler.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import type { PlanGrocery, SwappedAway } from '../../models/MealPlan.js';
+import { OwnDishModel } from '../../models/OwnDish.js';
 import type { IProfile } from '../../models/Profile.js';
 import { changeGrocery, loadGroceryList } from '../../services/grocery/groceryList.js';
 import { assertNoOpenOrder, assertNotReplaced } from '../../services/planner/activePlans.js';
@@ -110,6 +111,7 @@ function toDish({ recipe, fitted, blocked, day, belowFloor, tooMuchSoya }: DishO
   return {
     recipeId: recipe.id,
     name: mealName(recipe, fitted.portion),
+    ...(recipe.isOwn ? { isOwn: true } : {}),
     homeMeasure, kcal, protein, carbs, fat, costInr,
     ...(recipe.leaveOut?.length ? { leaveOut: recipe.leaveOut } : {}),
     ...(blocked
@@ -226,6 +228,13 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
     };
   }
 
+  /** An own dish may have been edited or deleted on another phone while the day was worked out. */
+  async function assertDishesAreThere(userId: string, before: WeekDay, after: WeekDay): Promise<void> {
+    const had = new Set(before.meals.map((m) => m.recipeId));
+    const added = after.meals.filter((m) => m.isOwn && !had.has(m.recipeId)).map((m) => m.recipeId!);
+    for (const _id of added) if (!(await OwnDishModel.exists({ _id, userId, hidden: { $ne: true } }))) throw refusal('no_dish');
+  }
+
   /** Saves the changed week and answers with the plan and its grocery total. If anything fails, nothing is changed. */
   async function saveChange(
     userId: string,
@@ -272,6 +281,7 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
     const answer = grocery ? await groceryAnswer(userId, plan, grocery, context.profile.weeklyBudgetInr, moment, groceryBefore) : { groceryPreview: await groceryPreview(userId, plan, kept, moment, await withRetired(result.days.flatMap((d) => d.meals), context)) };
     // An order may have started while the new dish was worked out.
     if (approved) await assertNoOpenOrder(userId, moment);
+    await assertDishesAreThere(userId, old, changed);
     await savePlan(plan);
     if (approved) await updateHistoryDay(plan, toDayDocument(changed));
 
@@ -284,17 +294,17 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
     };
   }
 
-  // GET /plans/:id/dishes: what may go in this meal, with the day's totals before and after. Read only.
+  // GET /plans/:id/dishes: what may go in this meal, or one dish (recipeId), with the day's totals before and after. Read only.
   router.get('/:id/dishes', async (req, res, next) => {
     try {
-      const { date, slot, change, q } = parseBody(planDishesQuerySchema, req.query);
+      const { date, slot, change, q, recipeId, portion } = parseBody(planDishesQuerySchema, req.query);
       const { days, context } = await openPlan(req.user!.sub, req.params.id, now(), { ref: { date, slot }, change });
       const before = days.find((d) => d.date === date);
       if (!before) throw refusal('no_meal');
       const words = (q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-      const found = context.recipes.filter((r) => words.every((word) => r.name.toLowerCase().includes(word)));
+      const found = context.recipes.filter((r) => (!recipeId || r.id === recipeId.toLowerCase()) && words.every((word) => r.name.toLowerCase().includes(word)));
       // Without a search only dishes that can be chosen. A search also finds the others, and says why they are blocked.
-      const options = dishOptions(days, context, { date, slot }, change, found).filter((o) => words.length > 0 || !o.blocked);
+      const options = dishOptions(days, context, { date, slot }, change, found, portion).filter((o) => words.length > 0 || recipeId || !o.blocked);
       const body: PlanDishesResponse = { before: before.totals, dishes: options.slice(0, MAX_DISHES).map((o) => toDish(o, before, context)) };
       res.json(body);
     } catch (err) {
@@ -306,13 +316,13 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
   router.post('/:id/swap', async (req, res, next) => {
     try {
       const userId = req.user!.sub;
-      const { recipeId, ...ref } = parseBody(swapMealRequestSchema, req.body);
+      const { recipeId, portion, ...ref } = parseBody(swapMealRequestSchema, req.body);
       const moment = now();
       const opened = await openPlan(userId, req.params.id, moment, { ref, change: 'swap' });
       const { plan, context, days: weekDays, isToday } = opened;
       // Dishes that were swapped away, and dishes that were taken back with Undo: the next tap offers something else.
       const seen = [...plan.swappedAway, ...(plan.passedOver ?? [])].map((s) => s.recipeId.toString());
-      const result = recipeId ? changeDish(weekDays, context, ref, recipeId, 'swap') : swapMeal(weekDays, context, ref, seen, isToday);
+      const result = recipeId ? changeDish(weekDays, context, ref, recipeId, 'swap', portion) : swapMeal(weekDays, context, ref, seen, isToday);
       if (!result.ok) throw refusal(result.reason);
 
       // With an allergy, a one-tap swap may not turn a good day into one that misses its targets. A meal that is not safe
@@ -332,10 +342,10 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
   router.post('/:id/dishes', async (req, res, next) => {
     try {
       const userId = req.user!.sub;
-      const { recipeId, ...ref } = parseBody(planDishRequestSchema, req.body);
+      const { recipeId, portion, ...ref } = parseBody(planDishRequestSchema, req.body);
       const moment = now();
       const opened = await openPlan(userId, req.params.id, moment, { ref, change: 'add' });
-      const result = changeDish(opened.days, opened.context, ref, recipeId, 'add');
+      const result = changeDish(opened.days, opened.context, ref, recipeId, 'add', portion);
       if (!result.ok) throw refusal(result.reason);
       res.json(await saveChange(userId, opened, moment, ref, result, 'dish'));
     } catch (err) {

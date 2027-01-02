@@ -45,7 +45,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const recipeIdsOf = (day: WeekDay | undefined) => (day?.meals ?? []).filter((m) => m.kind === 'recipe').map((m) => m.recipeId!);
 /** A plain fruit next to a meal: added by the planner, or by the user. */
 export const isAddedFruit = (meal: WeekMeal, context: PlanContext): boolean =>
-  meal.isAdded === true && isPlainFruit(context.recipes.find((r) => r.id === meal.recipeId) ?? { ingredients: [] }, context.foods);
+  meal.isAdded === true && !meal.isOwn && isPlainFruit(context.recipes.find((r) => r.id === meal.recipeId) ?? { ingredients: [] }, context.foods);
 const isPlanned = (meal: WeekMeal) => meal.kind !== 'side' && !meal.isAdded;
 
 /** What the rest of the week says about one day: recent meals, protein sources, and the dishes that would repeat. */
@@ -99,7 +99,7 @@ export function withMeals(context: PlanContext, day: WeekDay, meals: WeekMeal[])
 }
 
 export function toMeal(recipe: PlannerRecipe, slot: MealType, fitted: FittedPortion, isNewRecipe: boolean, added: boolean): WeekMeal {
-  return { slot, kind: 'recipe', recipeId: recipe.id, ...(recipe.sides ? { sides: recipe.sides } : {}), name: mealName(recipe, fitted.portion), ...fitted, isNewRecipe, isTreat: false, isPinned: false, ...(added ? { isAdded: true } : {}) };
+  return { slot, kind: 'recipe', recipeId: recipe.id, ...(recipe.isOwn ? { isOwn: true } : {}), ...(recipe.sides ? { sides: recipe.sides } : {}), name: mealName(recipe, fitted.portion), ...fitted, isNewRecipe, isTreat: false, isPinned: false, ...(added ? { isAdded: true } : {}) };
 }
 
 /** The meals of the day with the dish in its place. Added dishes come last in their meal. */
@@ -129,9 +129,9 @@ function blockOf(recipe: PlannerRecipe, ref: MealRef, change: DishChange, days: 
 
 /**
  * What each recipe would do to this day, best first and blocked ones last. An added dish is one serving. A swapped dish gets
- * the portion that keeps the day closest to its targets, and takes the added fruit out when the day passes only that way. Empty when there is no such day, or no planned dish to swap.
+ * the portion that keeps the day closest to its targets (an own dish of the user: `ownPortion`, the user's choice), and takes the added fruit out when the day passes only that way. Empty when there is no such day, or no planned dish to swap.
  */
-export function dishOptions(days: WeekDay[], context: PlanContext, ref: MealRef, change: DishChange, recipes = context.recipes): DishOption[] {
+export function dishOptions(days: WeekDay[], context: PlanContext, ref: MealRef, change: DishChange, recipes = context.recipes, ownPortion = 1): DishOption[] {
   const index = days.findIndex((d) => d.date === ref.date);
   const day = days[index];
   if (!day) return [];
@@ -154,8 +154,8 @@ export function dishOptions(days: WeekDay[], context: PlanContext, ref: MealRef,
   return candidates
     .map((recipe): DishOption => {
       const small = portionsFor(forDay, ref.slot, recipe);
-      const portions = change === 'add' ? [portionAt(recipe, 1, context.foods)] : small.length > 0 ? small : portionOptions(recipe, context.foods).slice(0, 1);
-      const isNew = eaten.size > 0 && !eaten.has(recipe.id);
+      const portions = recipe.isOwn ? [portionAt(recipe, ownPortion, context.foods)] : change === 'add' ? [portionAt(recipe, 1, context.foods)] : small.length > 0 ? small : portionOptions(recipe, context.foods).slice(0, 1);
+      const isNew = !recipe.isOwn && eaten.size > 0 && !eaten.has(recipe.id);
       const best = portions
         .map((fitted) => {
           const meals = placeDish(day.meals, toMeal(recipe, ref.slot, fitted, isNew, change === 'add'));
@@ -229,14 +229,17 @@ function changed(days: WeekDay[], context: PlanContext, newDay: WeekDay, replace
   return { ok: true, days: newDays, summary: summarizeWeek(newDays, context.profile), replacedRecipeId };
 }
 
-/** Puts the dish the user picked in the meal: in place of the planned dish, or next to it. Only `DishBlock` stops it. */
-export function changeDish(days: WeekDay[], context: PlanContext, ref: MealRef, recipeId: string, change: DishChange): ChangeResult {
+/**
+ * Puts the dish the user picked in the meal: in place of the planned dish, or next to it. Only `DishBlock` stops it.
+ * `ownPortion` counts for an own dish only: a recipe of ours keeps its normal portions.
+ */
+export function changeDish(days: WeekDay[], context: PlanContext, ref: MealRef, recipeId: string, change: DishChange, ownPortion = 1): ChangeResult {
   const day = days.find((d) => d.date === ref.date);
   if (!day) return { ok: false, reason: 'no_meal' };
   const current = day.meals.find((m) => m.slot === ref.slot && isPlanned(m));
   if (change === 'swap' && !current) return { ok: false, reason: 'no_meal' };
   if (change === 'swap' && current!.kind === 'treat') return { ok: false, reason: 'treat' };
-  const option = dishOptions(days, context, ref, change, context.recipes.filter((r) => r.id === recipeId))[0];
+  const option = dishOptions(days, context, ref, change, context.recipes.filter((r) => r.id === recipeId), ownPortion)[0];
   if (!option) return { ok: false, reason: 'no_dish' };
   if (option.blocked) return { ok: false, reason: option.blocked };
   return changed(days, context, option.day, change === 'swap' ? current!.recipeId : null);

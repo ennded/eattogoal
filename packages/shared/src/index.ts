@@ -327,6 +327,14 @@ export type { HealthCheck, HealthCondition } from './profile/healthCheck.js';
 
 export * from './planner/index.js';
 
+export { HOME_UNITS, HOME_MEASURES, amountUnitSchema, amountToGrams, homeMeasuresOf } from './ownDishes/homeMeasures.js';
+export type { AmountUnit, HomeMeasure, HomeUnit } from './ownDishes/homeMeasures.js';
+export { MASALA_MIXES, masalaAnswerSchema, masalaQuestionSchema, masalaQuestionOf, masalaSchema, masalaToSeasonings, seasoningsToMasala } from './ownDishes/masala.js';
+export type { Masala, MasalaAnswer, MasalaQuestion } from './ownDishes/masala.js';
+export { dishFit } from './ownDishes/dishFit.js';
+export type { FitFood } from './ownDishes/dishFit.js';
+export * from './ownDishes/schema.js';
+
 export {
   MAX_PINNED_MEALS,
   MAX_AVOID_FOODS,

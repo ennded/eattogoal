@@ -17,6 +17,7 @@ import { MakingWeek } from '../../src/components/plan/MakingWeek';
 import { PlanNotice } from '../../src/components/plan/PlanNotice';
 import { PlanSkeleton } from '../../src/components/plan/PlanSkeleton';
 import { RemakeSheet } from '../../src/components/plan/RemakeSheet';
+import { InfoCard } from '../../src/components/plan/InfoCard';
 import { UncheckedHomeCard, useHomeEstimate } from '../../src/components/plan/UncheckedHomeCard';
 import { ReviewDayCard } from '../../src/components/plan/ReviewDayCard';
 import { formatRs } from '../../src/lib/budgetRules';
@@ -231,6 +232,11 @@ export default function PlanReviewScreen() {
       <Screen header={header} footer={footer} gap={12} paddingTop={spacing.xs}>
         <Text style={text.small}>{`${weekLabel(plan.days)}. Tap a dish for more options, or the arrows to swap it.`}</Text>
         {problem ? <PlanNotice problem={problem} /> : null}
+        {plan.ownDishesLeftOut?.length ? (
+          <InfoCard title="Your own dishes are not in this plan" lines={[`A new plan does not take them over: ${plan.ownDishesLeftOut.join(', ')}.`, 'You can add them again.']} testID="own-left-out">
+            <Button title="Open My dishes" variant="secondary" onPress={() => router.push('/own-dish')} disabled={busy} testID="own-left-out-open" />
+          </InfoCard>
+        ) : null}
         {estimate?.unchecked ? <UncheckedHomeCard disabled={busy} onCheck={() => setHomeOpen(true)} /> : null}
         <WeekSummary plan={plan} grocery={grocery.data} failed={grocery.isError} budget={profile.data?.weeklyBudgetInr} disabled={busy} onRaise={() => setBudgetOpen(true)} onHome={() => setHomeOpen(true)} />
         {plan.days.map((day) => {

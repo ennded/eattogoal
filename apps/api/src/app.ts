@@ -12,6 +12,7 @@ import { createAuthRouter } from './routes/auth/index.js';
 import { createProfileRouter } from './routes/profile/index.js';
 import { createPantryRouter } from './routes/pantry/index.js';
 import { createPlansRouter } from './routes/plans/index.js';
+import { createOwnDishesRouter } from './routes/ownDishes/index.js';
 import { createFoodsRouter } from './routes/foods/index.js';
 import { createRecipesRouter } from './routes/recipes/index.js';
 import { createInstamartDisabledRouter, createInstamartRouter } from './routes/instamart/index.js';
@@ -143,6 +144,7 @@ export function createApp(opts: AppOptions): Express {
   app.use('/api/v1/plans', createPlansRouter({ jwtSecret, planner, now }));
   app.use('/api/v1/pantry', createPantryRouter({ jwtSecret, now }));
   app.use('/api/v1/foods', createFoodsRouter({ jwtSecret }));
+  app.use('/api/v1/own-dishes', createOwnDishesRouter({ jwtSecret }));
   app.use('/api/v1/recipes', createRecipesRouter({ jwtSecret }));
   app.use(
     '/api/v1/instamart',

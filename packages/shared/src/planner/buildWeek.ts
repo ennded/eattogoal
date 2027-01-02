@@ -61,6 +61,8 @@ export interface WeekMeal {
   isPinned: boolean;
   /** An extra dish next to the planned one: added by the user, or a fruit from `addFruit`. Missing on the planned dish, and on older plans. */
   isAdded?: boolean;
+  /** The user's own dish. Missing on a recipe of ours. */
+  isOwn?: boolean;
 }
 
 export interface WeekDay {

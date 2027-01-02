@@ -72,7 +72,10 @@ describe('encrypt-profiles', () => {
     expect(lines.slice(-2)).toEqual(['Saved: 1 profiles and 1 plans encrypted, 1 old health answers deleted.', 'Checked: no old profile or plan is left.']);
 
     const after = await everything();
-    expect(after).not.toMatch(/Zorawar|karela|peanut|83\.7|1834|lose|healthAnswersEncrypted|old-secret/);
+    // The encrypted text is random hex, which can have 1834 in it by chance. So only the number on its own counts.
+    const secrets = /Zorawar|karela|peanut|83\.7|(?<![0-9a-f])1834(?![0-9a-f])|lose|healthAnswersEncrypted|old-secret/;
+    expect(JSON.stringify(TARGETS)).toMatch(secrets);
+    expect(after).not.toMatch(secrets);
     expect(after).toContain('pan_indian');
     expect(await readProfile(userId.toString())).toEqual(before);
     expect(before!.avoidFoodIds.map(String)).toEqual([foodId.toString()]);

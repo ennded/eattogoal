@@ -170,6 +170,8 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
     const context = await loadPlannerContext(profile, moment, weekStart);
     const weekContext: WeekContext = {
       ...context,
+      // Own dishes are never picked by the planner. Here they are not even sent to it.
+      recipes: context.recipes.filter((r) => !r.isOwn),
       weekStart: dayText(weekStart),
       pins: profile.pinnedMeals.map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
       treatMealsPerWeek: profile.treatMealsPerWeek ?? 0,
@@ -196,6 +198,17 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
     if (!made.ok) throw notMade[made.reason]();
     const { seed, week, listInr } = made;
 
+    // The own dishes of the plan before this one. Also what an older draft left out: making the week again must not hide it.
+    const older = [current?.pendingDraft, current?.plan].filter((old) => old != null);
+    const ownDishesLeftOut = [
+      ...new Set(
+        older.flatMap((old) => [
+          ...old.days.flatMap((day) => day.meals.filter((m) => m.isOwn).map((m) => m.name)),
+          ...(old.status === 'draft' ? (old.ownDishesLeftOut ?? []) : []),
+        ]),
+      ),
+    ];
+
     const _id = new Types.ObjectId();
     const plan = await MealPlanModel.create({
       _id,
@@ -214,6 +227,7 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
       builtWith: sealBuiltWith({ _id, userId: profile.userId }, { ...context.targets, weeklyBudgetInr }),
       groceryAtBuild: { totalInr: listInr, budgetInr: weeklyBudgetInr },
       ...(replaces ? { replaces } : {}),
+      ...(ownDishesLeftOut.length > 0 ? { ownDishesLeftOut } : {}),
     });
     // Only one draft for the same days: older ones go once the new one is saved. `$lt`: of two at once, the last stays.
     await MealPlanModel.deleteMany({ userId, status: 'draft', _id: { $lt: plan._id }, weekStart: sharesDaysWith(weekStart) });

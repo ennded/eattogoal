@@ -6,6 +6,8 @@ import { REFRESH_COOKIE_NAME, verifyAccessToken, verifyRefreshToken } from '../r
 
 /** Logging in, and the codes of delete account, are always counted by IP address, also when the request carries a valid login. */
 const LOGIN_PATH = /^\/v1\/(auth\/(otp|google)|account\/deletion\/.)/i;
+/** Calculating and saving an own dish. These have their own limits (createUserLimiter). */
+const OWN_DISH_PATH = /^\/v1\/own-dishes(\/|$)/i;
 const REFRESH_PATH = /^\/v1\/auth\/refresh\/?$/i;
 
 /**
@@ -51,6 +53,7 @@ export function createApiLimiter({ jwtSecret, jwtRefreshSecret }: { jwtSecret: s
 
   return rateLimit({
     windowMs: RATE_LIMIT_WINDOW_MS,
+    skip: (req) => req.method !== 'GET' && OWN_DISH_PATH.test(req.path) && userOf(req) !== null,
     limit: (req) => (userOf(req) ? RATE_LIMIT_MAX_REQUESTS_PER_USER : RATE_LIMIT_MAX_REQUESTS),
     keyGenerator: (req) => {
       const user = userOf(req);
@@ -58,10 +61,16 @@ export function createApiLimiter({ jwtSecret, jwtRefreshSecret }: { jwtSecret: s
     },
     standardHeaders: true,
     legacyHeaders: false,
-    handler: (req, res) => {
-      const resetTime = (req as Request & { rateLimit?: { resetTime?: Date } }).rateLimit?.resetTime;
-      const retryAfterSeconds = Math.max(1, Math.ceil(((resetTime?.getTime() ?? Date.now() + RATE_LIMIT_WINDOW_MS) - Date.now()) / 1000));
-      res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Please wait a moment, then try again.', details: { retryAfterSeconds } } });
-    },
+    handler: tooMany,
   });
 }
+
+const tooMany: RequestHandler = (req, res) => {
+  const resetTime = (req as Request & { rateLimit?: { resetTime?: Date } }).rateLimit?.resetTime;
+  const retryAfterSeconds = Math.max(1, Math.ceil(((resetTime?.getTime() ?? Date.now() + RATE_LIMIT_WINDOW_MS) - Date.now()) / 1000));
+  res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Please wait a moment, then try again.', details: { retryAfterSeconds } } });
+};
+
+/** A limit for one kind of request of one signed-in user. Use it after `requireAuth`. */
+export const createUserLimiter = (limit: number): RequestHandler =>
+  rateLimit({ windowMs: RATE_LIMIT_WINDOW_MS, limit, keyGenerator: (req) => `user:${req.user!.sub}`, standardHeaders: true, legacyHeaders: false, handler: tooMany });

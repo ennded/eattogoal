@@ -33,6 +33,8 @@ interface WholeItems {
  * Rotis only count when the dish name says there are rotis, because flour is also used for halwa and ladoo.
  */
 function wholeItemsOf(recipe: PlannerRecipe, foods: FoodLookup): WholeItems {
+  // Nobody checked how many rotis or eggs are on the plate of a user's own dish, so nothing is said about them.
+  if (recipe.isOwn) return { rotis: 0, eggs: 0 };
   const count = (name: RegExp, each: number) => {
     const grams = recipe.ingredients.filter((i) => name.test(foods[i.foodId]?.name ?? '')).reduce((sum, i) => sum + i.rawGrams, 0);
     return grams > 0 ? Math.max(1, Math.round(grams / each)) : 0;
@@ -118,11 +120,12 @@ function portionOf(recipe: PlannerRecipe, exactPortion: number, whole: WholeItem
     return n === 0 ? [] : [`${n} ${n === 1 ? kind.slice(0, -1) : kind}`];
   });
   const amount = exactPortion * quantity;
+  const label = recipe.isOwn && unit === 'serving' && amount > 1 ? 'servings' : unitLabel(unit, amount);
   const n = recipe.nutrition;
   const scale = (value: number) => Math.round(value * portion * 10) / 10;
   return {
     portion,
-    homeMeasure: whole.fruit ? fruitMeasure(recipe, whole.fruit, portion, amount, unit) : `${formatQuantity(amount)} ${unitLabel(unit, amount)}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`,
+    homeMeasure: whole.fruit ? fruitMeasure(recipe, whole.fruit, portion, amount, unit) : `${formatQuantity(amount)} ${label}${parts.length > 0 ? ` (${parts.join(', ')})` : ''}`,
     kcal: Math.round(n.kcal * portion),
     protein: scale(n.protein),
     carbs: scale(n.carbs),

@@ -8,6 +8,7 @@ import {
   type ChangedPlanResponse,
   type CurrentPlanResponse,
   type MealType,
+  type OwnDishPortion,
   type PlanDayResponse,
   type PlanDishesResponse,
   type PlanMealResponse,
@@ -135,8 +136,8 @@ export interface SwapRequest {
 
 /** One change to a dish. Without recipeId a swap takes the server's best match. */
 export type PlanChange =
-  | (SwapRequest & { kind: 'swap'; recipeId?: string })
-  | (SwapRequest & { kind: 'add'; recipeId: string })
+  | (SwapRequest & { kind: 'swap'; recipeId?: string; portion?: OwnDishPortion })
+  | (SwapRequest & { kind: 'add'; recipeId: string; portion?: OwnDishPortion })
   /** An added dish (recipeId), or a side that does not fit the user (foodId). */
   | (SwapRequest & { kind: 'remove'; recipeId?: string; foodId?: string })
   | (SwapRequest & { kind: 'undo'; undoId: string });
@@ -146,8 +147,13 @@ const CHANGE_PATH = { swap: 'swap', add: 'dishes', remove: 'dishes/remove', undo
 /** The server saves the change and answers with the whole plan and its grocery total. */
 export function sendChange(planId: string, change: PlanChange): Promise<ChangedPlanResponse> {
   const { kind, date, slot } = change;
-  const body = change.kind === 'undo' ? { undoId: change.undoId } : { date, slot, ...(change.recipeId ? { recipeId: change.recipeId } : {}), ...(change.kind === 'remove' && change.foodId ? { foodId: change.foodId } : {}) };
+  const body = change.kind === 'undo' ? { undoId: change.undoId } : { date, slot, ...(change.recipeId ? { recipeId: change.recipeId } : {}), ...(change.kind === 'remove' && change.foodId ? { foodId: change.foodId } : {}), ...(change.kind !== 'remove' && change.portion ? { portion: change.portion } : {}) };
   return apiRequest(`/plans/${planId}/${CHANGE_PATH[kind]}`, changedPlanResponseSchema, { method: 'POST', body });
+}
+
+/** GET /plans/:id/dishes for one own dish, with the portion the user picked. */
+export function fetchOwnDishInPlan(planId: string, { date, slot }: SwapRequest, change: 'swap' | 'add', recipeId: string, portion: OwnDishPortion): Promise<PlanDishesResponse> {
+  return apiRequest(`/plans/${planId}/dishes?change=${change}&date=${date}&slot=${slot}&recipeId=${recipeId}&portion=${portion}`, planDishesResponseSchema);
 }
 
 /** GET /plans/:id/dishes: what may go in this meal, with the day before and after. */

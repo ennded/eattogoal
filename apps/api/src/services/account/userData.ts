@@ -3,6 +3,7 @@ import { DeletionChallengeModel } from '../../models/DeletionChallenge.js';
 import { MealHistoryModel } from '../../models/MealHistory.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
 import { OtpModel, OtpSendModel } from '../../models/Otp.js';
+import { OwnDishModel } from '../../models/OwnDish.js';
 import { PantryModel } from '../../models/Pantry.js';
 import { ProfileModel } from '../../models/Profile.js';
 import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
@@ -30,6 +31,7 @@ export const BY_USER_ID: Deletable[] = [
   DeletionChallengeModel,
   ProfileModel,
   MealPlanModel,
+  OwnDishModel,
   MealHistoryModel,
   RecipeFeedbackModel,
   PantryModel,
