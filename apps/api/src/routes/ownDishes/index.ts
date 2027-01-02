@@ -79,7 +79,7 @@ export function createOwnDishesRouter({ jwtSecret }: { jwtSecret: string }): Rou
       return saved;
     }
   }
-  const bySaveKey = (userId: string, saveKey: string) => OwnDishModel.findOne({ userId, saveKey }).lean<SavedOwnDish>();
+  const bySaveKey = (userId: string, saveKey: string) => OwnDishModel.findOne({ userId, saveKey: { $eq: saveKey } }).lean<SavedOwnDish>();
 
   // GET /own-dishes: "My dishes", the newest first
   router.get('/', inScope, async (req, res, next) => {

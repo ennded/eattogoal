@@ -66,7 +66,7 @@ export async function computeRecipeComputedFields(
   portionMeasureId: string,
   seasonings: RecipeSeasonings,
 ): Promise<RecipeDocument['computed']> {
-  const portionMeasure = await PortionMeasureModel.findById(portionMeasureId);
+  const portionMeasure = await PortionMeasureModel.findOne({ _id: { $eq: portionMeasureId } });
   const computed = await computeDish(ingredients, seasonings);
   if (!portionMeasure) {
     throw new ApiError(
