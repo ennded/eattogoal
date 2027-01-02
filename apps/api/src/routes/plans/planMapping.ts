@@ -1,6 +1,7 @@
 import { Types, type HydratedDocument } from 'mongoose';
 import { dayMisses, type PlanBuiltWith, type PlanDayResponse, type PlanResponse, type WeekDay } from '@eat2goal/shared';
 import type { MealPlanDocument, PlanDayDocument, PlanDayTotals, PlanMealDocument } from '../../models/MealPlan.js';
+import { openBuiltWith } from '../../services/planner/builtWith.js';
 import { noteKey, type AllergyNote } from '../../services/planner/allergyNotes.js';
 import { dayText, parseDay } from '../../services/planner/planDates.js';
 
@@ -54,8 +55,6 @@ export function toWeekDays(plan: Pick<MealPlanDocument, 'days'>): WeekDay[] {
   }));
 }
 
-const plainBuiltWith = ({ calories, protein, fat, carbs, weeklyBudgetInr }: PlanBuiltWith): PlanBuiltWith => ({ calories, protein, fat, carbs, weeklyBudgetInr });
-
 export function toDayDto(day: PlanDayDocument, builtWith: PlanBuiltWith | undefined, notes: ReadonlyMap<string, AllergyNote>): PlanDayResponse {
   return {
     date: dayText(day.date),
@@ -78,6 +77,7 @@ export function toDayDto(day: PlanDayDocument, builtWith: PlanBuiltWith | undefi
 /** What the user sees. The seed, the scoring notes (reasons) and the swap list stay on the server. */
 export function toPlanDto(plan: HydratedDocument<MealPlanDocument>, notes: ReadonlyMap<string, AllergyNote>): PlanResponse {
   const { averages, estimatedGroceryCostInr, newMealCount, treatCount } = plan.summary;
+  const builtWith = openBuiltWith(plan);
   return {
     id: plan._id.toString(),
     weekStart: dayText(plan.weekStart),
@@ -90,8 +90,8 @@ export function toPlanDto(plan: HydratedDocument<MealPlanDocument>, notes: Reado
       newMealCount,
       treatCount,
     },
-    days: plan.days.map((day) => toDayDto(day, plan.builtWith, notes)),
-    ...(plan.builtWith ? { builtWith: plainBuiltWith(plan.builtWith) } : {}),
+    days: plan.days.map((day) => toDayDto(day, builtWith, notes)),
+    ...(builtWith ? { builtWith } : {}),
     ...(plan.groceryAtBuild ? { groceryAtBuild: { totalInr: plan.groceryAtBuild.totalInr, budgetInr: plan.groceryAtBuild.budgetInr } } : {}),
     ...(plan.status === 'approved' && plan.grocery?.byMeal?.length ? { canChange: true } : {}),
   };

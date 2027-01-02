@@ -1,4 +1,4 @@
-import mongoose, { type HydratedDocument } from 'mongoose';
+import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 import {
   WEEK_DAYS,
   findOutdatedMeals,
@@ -18,11 +18,12 @@ import {
 import { ApiError } from '../../middleware/errorHandler.js';
 import { FoodModel } from '../../models/Food.js';
 import { MealPlanModel, type MealPlanDocument, type PlanDayDocument, type PlanGrocery } from '../../models/MealPlan.js';
-import { ProfileModel } from '../../models/Profile.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { loadGroceryList, planGrocery, type GrocerySources } from '../../services/grocery/groceryList.js';
 import { loadAllergyNotes, noteKey } from '../../services/planner/allergyNotes.js';
 import { addDays, dayText, indiaToday, mealIsAhead, parseDay } from '../../services/planner/planDates.js';
+import { openBuiltWith } from '../../services/planner/builtWith.js';
+import { readProfile } from '../../services/profile/profileStore.js';
 import { notEligibleError } from '../../services/planner/plannerContext.js';
 import { toDayDocument, toPlanDto, toWeekDays } from './planMapping.js';
 
@@ -41,7 +42,7 @@ export async function findOwnPlan(userId: string, planId: string): Promise<PlanD
 
 /** Someone who is out of scope gets the doctor message, never a plan (also not an older one). */
 export async function assertNotOutOfScope(userId: string): Promise<void> {
-  if (await ProfileModel.exists({ userId, healthEligible: false })) throw notEligibleError();
+  if ((await readProfile(userId, ['healthEligible']))?.healthEligible === false) throw notEligibleError();
 }
 
 export const alreadyApproved = () => new ApiError(409, 'PLAN_ALREADY_APPROVED', 'You already approved a plan for these days.');
@@ -94,12 +95,13 @@ export async function loadKeptDays(plan: Pick<MealPlanDocument, 'userId' | 'week
   const from = plan.weekStart < today ? plan.weekStart : today;
   let next = plan.replaces;
   while (next && !kept.has(dayText(from))) {
-    const old: Pick<MealPlanDocument, 'days' | 'builtWith' | 'replaces' | 'weekStart' | 'keptDay'> | null = await MealPlanModel.findOne({ _id: next, userId: plan.userId }).lean();
+    const old: (Pick<MealPlanDocument, 'userId' | 'days' | 'builtWith' | 'replaces' | 'weekStart' | 'keptDay'> & { _id: Types.ObjectId }) | null = await MealPlanModel.findOne({ _id: next, userId: plan.userId }).lean();
     if (!old) break;
     addSwapped(old.keptDay);
+    const builtWith = openBuiltWith(old);
     for (const day of toWeekDays(old)) {
       const date = parseDay(day.date);
-      if (date >= from && date <= today && !kept.has(day.date)) kept.set(day.date, { day: swapped.get(day.date) ?? day, ...(old.builtWith ? { builtWith: old.builtWith } : {}) });
+      if (date >= from && date <= today && !kept.has(day.date)) kept.set(day.date, { day: swapped.get(day.date) ?? day, ...(builtWith ? { builtWith } : {}) });
     }
     next = old.replaces;
   }

@@ -12,6 +12,8 @@ import PlanScreen from '../app/(app)/(tabs)/plan';
 import ProfileScreen from '../app/(app)/(tabs)/profile';
 import WeightScreen from '../app/(app)/weight';
 import { chartPoints } from '../src/components/profile/WeightChart';
+import { ApiError } from '../src/lib/api';
+import { describePlanError, redirectForPlanError } from '../src/lib/planService';
 import { syncPendingGoals } from '../src/lib/goalsService';
 import { useAuthStore } from '../src/stores/authStore';
 import { useGoalStore } from '../src/stores/goalStore';
@@ -396,6 +398,40 @@ describe('Weight log', () => {
     const points = chartPoints([at('01', 70), at('02', 70.5), at('11', 70)], 320);
     expect(points.map((p) => Math.round(p.x))).toEqual([10, 40, 310]);
     expect(points[0]!.y - points[1]!.y).toBeCloseTo(12.5);
+  });
+});
+
+describe('saved answers that cannot be opened', () => {
+  const unreadable = () => jsonResponse(500, errorBody('PROFILE_UNREADABLE', "We can't open your saved answers right now. Nothing was changed. Please try again."));
+
+  it('the Profile tab says so with Try again, and never looks like an empty profile', async () => {
+    answers['GET /profile'] = unreadable;
+    await open(ProfileScreen);
+    expect(await screen.findByTestId('profile-error', {}, { timeout: 5000 })).toHaveTextContent(/could not load your answers\. Nothing was changed/);
+    expect(screen.queryByText('Add your weight')).toBeNull();
+    delete answers['GET /profile'];
+    await press('profile-retry');
+    expect(await screen.findByText('Last: 70 kg')).toBeTruthy();
+    expect(screen.queryByTestId('profile-error')).toBeNull();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it('the allergies screen shows Try again, not a form without allergies', async () => {
+    answers['GET /profile'] = unreadable;
+    await open(EditFoodScreen);
+    expect(await screen.findByText("We couldn't load your answers", {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByTestId('edit-save')).toBeNull();
+    delete answers['GET /profile'];
+    await press('edit-retry');
+    expect(await screen.findByTestId('edit-save')).toBeTruthy();
+  });
+
+  it('a plan that cannot be made or loaded says it clearly, and the user stays there', () => {
+    const err = new ApiError(500, 'PROFILE_UNREADABLE', 'x');
+    for (const action of ['load', 'build', 'approve', 'swap'] as const) {
+      expect(redirectForPlanError(err, action)).toBeNull();
+      expect(describePlanError(err, action)).toMatchObject({ title: "We can't open your answers", message: expect.stringMatching(/Nothing was changed\. Please try again/), fix: 'retry' });
+    }
   });
 });
 

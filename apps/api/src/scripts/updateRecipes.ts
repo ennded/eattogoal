@@ -22,8 +22,9 @@ import { FoodModel } from '../models/Food.js';
 import { GroceryItemModel } from '../models/GroceryItem.js';
 import { MealPlanModel } from '../models/MealPlan.js';
 import { PortionMeasureModel } from '../models/PortionMeasure.js';
-import { ProfileModel } from '../models/Profile.js';
 import { RecipeModel, type RecipeDocument } from '../models/Recipe.js';
+import { useHealthKeyOfEnv } from '../services/healthVault.js';
+import { readAllDiets } from '../services/profile/profileStore.js';
 import { withCurrentSafety } from '../services/planner/recipeSafety.js';
 import { computeRecipeComputedFields, plainSeasonings, toFoodSource } from '../routes/admin/recipeComputation.js';
 import { readAllRecipes, readDataFile, type FileRecipe } from './checkRecipes.js';
@@ -233,7 +234,7 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
  */
 export async function savedPlanEffects({ after, changedIds }: Pick<UpdateResult, 'after' | 'changedIds'>, today: Date): Promise<string[]> {
   const plans = await MealPlanModel.find().select('userId weekStart status days').lean();
-  const profiles = new Map((await ProfileModel.find().select('userId dietType allergens').lean()).map((p) => [p.userId.toString(), p]));
+  const profiles = await readAllDiets();
   const foods = Object.fromEntries((await FoodModel.find().lean()).map((f) => [f._id.toString(), toFoodSource(f)]));
   const current = plans.filter((p) => p.weekStart > new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000));
   const lines = [`Saved plans: ${plans.length} (${current.length} for this week or later)`];
@@ -304,6 +305,7 @@ export async function previewAndUpdate(data: UpdateData, apply: boolean, options
 }
 
 async function main(): Promise<void> {
+  useHealthKeyOfEnv(); // to check saved plans against the diet and allergies of their users
   await previewAndUpdate({ foods: await readDataFile('foods'), groceryItems: await readDataFile('groceryItems'), portionMeasures: await readDataFile('portionMeasures'), recipes: await readAllRecipes() }, process.argv.includes('--apply'));
 }
 

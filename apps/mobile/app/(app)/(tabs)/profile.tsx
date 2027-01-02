@@ -34,7 +34,7 @@ const kg = (profile: Profile | null | undefined) => (profile?.weightKg != null ?
 
 const ROWS: Row[] = [
   { id: 'targets', href: '/targets', icon: Target, title: 'Your daily targets', text: () => 'Calories, protein, carbs and fat' },
-  { id: 'weight', href: '/weight', icon: Scale, title: 'Weight log', text: (p) => (kg(p) ? `Last: ${kg(p)}` : 'Add your weight') },
+  { id: 'weight', href: '/weight', icon: Scale, title: 'Weight log', text: (p) => (kg(p) ? `Last: ${kg(p)}` : p ? 'Add your weight' : 'Your weight over time') },
   { id: 'about', href: '/edit/about', icon: User, title: 'About me', text: () => 'Name, gender, age, height and weight' },
   { id: 'goal', href: '/edit/goal', icon: TrendingUp, title: 'Goal', text: (p) => (p?.mainGoal && GOAL_LABELS[p.mainGoal]) || 'What you want to reach' },
   { id: 'activity', href: '/edit/activity', icon: Dumbbell, title: 'Activity', text: () => 'Your week and your workouts' },
@@ -76,6 +76,14 @@ export default function ProfileScreen() {
         ) : null}
         <Text style={text.label}>{`Signed in as ${who}`}</Text>
       </View>
+      {profile.isError ? (
+        <View style={styles.card}>
+          <Text style={text.error} accessibilityRole="alert" testID="profile-error">
+            We could not load your answers. Nothing was changed.
+          </Text>
+          <Button title="Try again" variant="secondary" onPress={() => void profile.refetch()} loading={profile.isFetching} testID="profile-retry" />
+        </View>
+      ) : null}
       {ROWS.map(({ id, href, icon: Icon, title, text: describe }) => (
         <PressableScale
           key={id}

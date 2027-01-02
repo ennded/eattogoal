@@ -4,6 +4,7 @@ import pino from 'pino';
 import { createApp } from '../../app.js';
 import { UserModel } from '../../models/User.js';
 import { ProfileModel } from '../../models/Profile.js';
+import { readProfile } from '../../services/profile/profileStore.js';
 import { clearMongoCollections, startMongoMemory, stopMongoMemory } from '../../test/mongoMemory.js';
 import { ConsoleSmsProvider } from '../../services/sms/SmsProvider.js';
 import { MockGoalParser } from '../../services/goal/GoalParser.js';
@@ -259,7 +260,7 @@ describe('POST /profile/health-check', () => {
 
     // `select: false` means we must explicitly include the field
     const dbRecord = await ProfileModel.findOne({ userId: user._id }).select('+healthAnswersEncrypted');
-    expect(dbRecord?.healthEligible).toBe(false);
+    expect((await readProfile(user._id.toString()))?.healthEligible).toBe(false);
     expect(dbRecord?.healthAnswersEncrypted).toBeUndefined();
   });
 

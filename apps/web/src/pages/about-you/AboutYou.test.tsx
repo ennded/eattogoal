@@ -7,7 +7,7 @@ import { DoctorScreen } from './DoctorScreen';
 import { TargetsScreen } from './TargetsScreen';
 import { Step5HealthCheck } from './Step5HealthCheck';
 import { Step6Consents } from './Step6Consents';
-import { apiPost } from '../../lib/api';
+import { apiGet, apiPost } from '../../lib/api';
 
 // Silence actual fetch calls
 vi.mock('../../lib/api', () => ({
@@ -175,6 +175,18 @@ describe('TargetsScreen', () => {
     await waitFor(() => {
       expect(screen.getByText('2,820')).toBeTruthy();
     });
+  });
+
+  it('targets that cannot be loaded: the message and Try again, which then works', async () => {
+    vi.mocked(apiGet).mockRejectedValueOnce(new Error("We can't open your saved answers right now. Nothing was changed. Please try again."));
+    render(
+      <MemoryRouter>
+        <TargetsScreen />
+      </MemoryRouter>,
+    );
+    expect((await screen.findByRole('alert')).textContent).toMatch(/can't open your saved answers/);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('2,820')).toBeTruthy();
   });
 
   it('renders macro bars with Protein, Carbs, Fat labels', async () => {

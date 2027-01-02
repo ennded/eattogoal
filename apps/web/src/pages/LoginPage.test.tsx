@@ -143,6 +143,26 @@ describe('login with Google', () => {
     await waitFor(() => expect(screen.queryByText('Save your plan')).toBeNull());
   });
 
+  it.each<[string, () => unknown]>([
+    ['the saved answers cannot be opened', () => answer(500, { error: { code: 'PROFILE_UNREADABLE', message: "We can't open your saved answers right now. Nothing was changed. Please try again." } })],
+    ['the server is down', () => answer(503, null)],
+    ['offline', () => { throw new TypeError('offline'); }],
+  ])('%s: a message with "Try again", never About you', async (name, broken) => {
+    answers['/profile'] = broken;
+    open();
+    await chooseAccount();
+    expect(await screen.findByText('We could not load your answers')).toBeInTheDocument();
+    if (name.includes('opened')) expect(screen.getByRole('alert')).toHaveTextContent(/can't open your saved answers right now\. Nothing was changed/);
+    click(/try again/i);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/How old are you|About you/i)).toBeNull();
+
+    answers['/profile'] = () => answer(200, { aboutYouComplete: true, healthEligible: true });
+    click(/try again/i);
+    await waitFor(() => expect(screen.queryByText('We could not load your answers')).toBeNull());
+    expect(await screen.findByRole('link', { name: 'Home' })).toBeInTheDocument();
+  });
+
   it('the server refuses the token: says so, and nobody is logged in', async () => {
     answers['/auth/google'] = () => answer(401, { error: { message: 'Google sign-in could not be verified.' } });
     open();

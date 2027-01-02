@@ -1,8 +1,8 @@
 import { DIET_TYPE_RANK, MEAL_SIDES, allergensFromName, dietFits, foodAllergens, mixesCurdAndPulse, type Allergen, type DietType, type LeaveOutId, type MealSideId, type UserDietType } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
-import { ProfileModel } from '../../models/Profile.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { plainSeasonings, toFoodSource } from '../../routes/admin/recipeComputation.js';
+import { readProfile } from '../profile/profileStore.js';
 import { MEAL_SIDE_FOOD_NAMES, loadMealSides } from './mealSides.js';
 import { loadProteinSides } from './proteinSides.js';
 import { withCurrentSafety } from './recipeSafety.js';
@@ -27,7 +27,7 @@ export interface AllergyNote {
  */
 export async function loadAllergyNotes(userId: string, plans: { days: { meals: NotedMeal[] }[] }[]): Promise<Map<string, AllergyNote>> {
   const notes = new Map<string, AllergyNote>();
-  const profile = await ProfileModel.findOne({ userId }, { allergens: 1, dietType: 1 }).lean();
+  const profile = await readProfile(userId, ['allergens', 'dietType']);
   const allergies = (profile?.allergens ?? []) as Allergen[];
   const dietType = profile?.dietType as UserDietType | undefined;
   if (allergies.length === 0 && !dietType) return notes;

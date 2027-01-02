@@ -10,6 +10,7 @@ import { Profile } from './pages/Profile';
 import { NotFound } from './pages/NotFound';
 import { GoalsPage } from './pages/GoalsPage';
 import { DeleteAccountPage } from './pages/DeleteAccountPage';
+import { StartPage } from './pages/StartPage';
 import { LoginPage } from './pages/LoginPage';
 import { OtpVerifyPage } from './pages/OtpVerifyPage';
 import { PrivacyPage } from './pages/legal/PrivacyPage';
@@ -44,6 +45,7 @@ export default function App() {
       <Route path="/goals" element={<GoalsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/login/otp" element={<OtpVerifyPage />} />
+      <Route path="/start" element={<StartPage />} />
 
       {/* Public, without login: the links for Google Play */}
       <Route path="/privacy" element={<PrivacyPage />} />

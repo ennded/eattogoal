@@ -1,0 +1,3 @@
+# One line for each false alarm of the secret scan, by commit, file, rule and line. Never a real secret.
+# A made-up key (0123456789abcdef) in a test. The test uses a random key now, but the old commit stays in the history.
+63a77aac42f1bba3f135c48af3e5bd4b49df0390:apps/api/src/services/profile/profileStore.test.ts:generic-api-key:237

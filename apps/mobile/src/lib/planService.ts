@@ -284,6 +284,11 @@ const KNOWN_PROBLEMS: Record<string, Omit<PlanProblem, 'offline'>> = {
     message: 'This plan was approved before meals could be changed. It stays as it is until you approve a new one.',
     fix: 'rebuild',
   },
+  PROFILE_UNREADABLE: {
+    title: "We can't open your answers",
+    message: 'Something is wrong on our side. Nothing was changed. Please try again.',
+    fix: 'retry',
+  },
   PLANNER_BUSY: {
     title: 'Many people are making a plan',
     message: 'Please try again in a minute. Your answers are saved.',

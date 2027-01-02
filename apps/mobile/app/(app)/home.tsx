@@ -2,10 +2,11 @@ import { useEffect } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { WifiOff } from 'lucide-react-native';
+import { CircleAlert, WifiOff } from 'lucide-react-native';
 import { Button } from '../../src/components/Button';
 import { CenterMessage } from '../../src/components/CenterMessage';
 import { Screen } from '../../src/components/Screen';
+import { ApiError } from '../../src/lib/api';
 import { logout } from '../../src/lib/authService';
 import { resolveDestination } from '../../src/lib/profileService';
 import { useAndroidBack } from '../../src/lib/useAndroidBack';
@@ -38,6 +39,8 @@ export default function HomeScreen() {
   }, [destination, router]);
 
   if (check.isError) {
+    const unreadable = check.error instanceof ApiError && check.error.code === 'PROFILE_UNREADABLE';
+    const Icon = unreadable ? CircleAlert : WifiOff;
     return (
       <Screen
         footer={
@@ -48,9 +51,9 @@ export default function HomeScreen() {
         }
       >
         <CenterMessage
-          icon={<WifiOff size={40} color={colors.primary} strokeWidth={2} />}
-          title="Can't reach Eat2Goal"
-          message="We could not check your answers. Nothing was lost. Please try again."
+          icon={<Icon size={40} color={colors.primary} strokeWidth={2} />}
+          title={unreadable ? "We can't open your answers" : "Can't reach Eat2Goal"}
+          message={unreadable ? check.error.message : 'We could not check your answers. Nothing was lost. Please try again.'}
         />
       </Screen>
     );

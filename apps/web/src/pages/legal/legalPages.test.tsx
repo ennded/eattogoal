@@ -66,13 +66,17 @@ describe('/privacy', () => {
     expect(pageText()).toMatch(/Server logs and backups: they are removed later/);
   });
 
-  it('claims encryption for the Swiggy login only', async () => {
+  it('says what is encrypted, who has the key, and what is not encrypted', async () => {
     open('/privacy');
     await heading('Privacy policy');
     const claims = screen.getAllByRole('listitem').map((row) => row.textContent ?? '').filter((row) => /encrypt/i.test(row));
-    expect(claims).toHaveLength(2);
+    expect(claims).toHaveLength(3);
     expect(claims[0]).toMatch(/^Your saved Swiggy login is encrypted/);
-    expect(claims[1]).toMatch(/health check, do not have this extra encryption/);
+    for (const field of ['name', 'age', 'gender', 'height', 'weight log', 'goal', 'activity', 'workout days', 'daily targets', 'diet', 'allergies', 'dislike or avoid', 'health check']) {
+      expect(claims[1]).toContain(field);
+    }
+    expect(claims[2]).toMatch(/^Not encrypted this way: .*region.*budget.*pinned meals.*daily totals.*dish ratings.*grocery lists.*could read these.*hint about your calories, diet or allergies/);
+    expect(pageText()).toMatch(/The key is not in the database\. Our server has it/);
   });
 
   it('leads to the delete page', async () => {

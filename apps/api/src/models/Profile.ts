@@ -1,4 +1,4 @@
-import { Schema, model, type Document, type Types } from 'mongoose';
+import { Schema, model, type Types } from 'mongoose';
 import { MAX_AVOID_FOODS, MAX_NAME_LENGTH, MAX_PINNED_MEALS, type MealType } from '@eat2goal/shared';
 
 export interface IWeighIn {
@@ -27,8 +27,8 @@ export interface IPinnedMeal {
   slot: MealType;
 }
 
-export interface IProfile extends Document {
-  _id: Types.ObjectId;
+/** The answers of one user, opened. Only services/profile/profileStore.ts reads and writes the rows. */
+export interface IProfile {
   userId: Types.ObjectId;
   // Goals (F4)
   mainGoal: string;
@@ -57,8 +57,6 @@ export interface IProfile extends Document {
   treatMealsPerWeek?: number;
   // Health check (step 5)
   healthEligible?: boolean;
-  /** Old answers, saved before the health check became one yes/no. Never written now. */
-  healthAnswersEncrypted?: string;
   // Consents (step 6)
   dataProcessingConsent?: boolean;
   consentedAt?: Date;
@@ -71,6 +69,20 @@ export interface IProfile extends Document {
   targets?: ITargets;
   /** The weight log: one entry for each day in India. */
   weightsHistory: IWeighIn[];
+}
+
+/** A row in the database. */
+export interface ProfileRow extends IProfile {
+  _id: Types.ObjectId;
+  /**
+   * The encrypted answers, one text for each field of SEALED_FIELDS (profileStore.ts). A row with `sealed` or `rev` has none of
+   * these fields as a plain value. Without both, it is an old row that was never encrypted.
+   */
+  sealed?: Record<string, string>;
+  /** One more with every save, so that two saves at once cannot overwrite each other. */
+  rev?: number;
+  /** Old answers, saved before the health check became one yes/no. Never read or written. `encrypt-profiles` deletes them. */
+  healthAnswersEncrypted?: string;
 }
 
 const targetsSchema = new Schema<ITargets>(
@@ -105,8 +117,11 @@ const pinnedMealSchema = new Schema<IPinnedMeal>(
   { _id: false },
 );
 
-const profileSchema = new Schema<IProfile>({
+const profileSchema = new Schema<ProfileRow>({
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true, index: true },
+  sealed: { type: Schema.Types.Mixed },
+  rev: { type: Number },
+  // The plain body and health fields below are only on old rows.
   // Goals
   mainGoal: { type: String, required: true },
   addOns: [{ type: String }],
@@ -166,4 +181,4 @@ const profileSchema = new Schema<IProfile>({
   weightsHistory: { type: [weighInSchema], default: [] },
 });
 
-export const ProfileModel = model<IProfile>('Profile', profileSchema);
+export const ProfileModel = model<ProfileRow>('Profile', profileSchema);

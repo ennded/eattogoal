@@ -8,6 +8,7 @@ import { createApp } from './app.js';
 import mongoose from 'mongoose';
 import { connectWithRetry, disconnect } from './db/connect.js';
 import { keepDeletionsGoing, type AccountDeletion } from './services/account/deleteAccount.js';
+import { keyFingerprint } from './services/healthVault.js';
 import type { PlanRunner } from './services/planner/planRunner.js';
 import { MockInstamartClient } from './services/instamart/mockClient.js';
 import { SwiggyInstamartClient } from './services/instamart/swiggyClient.js';
@@ -33,6 +34,9 @@ const instamart =
 const logger = pino({ level: env.LOG_LEVEL });
 if (!providers.googleVerifier) logger.warn('GOOGLE_CLIENT_ID is not set: Google login is off.');
 if (!providers.smsProvider) logger.warn('PHONE_LOGIN_ENABLED is not true: phone login is off.');
+
+// The same short hash as encrypt-profiles shows: both must use the same key.
+logger.info(`Health key fingerprint: ${keyFingerprint(env.HEALTH_ENCRYPTION_KEY)}`);
 
 const app = createApp({
   webOrigin: env.WEB_ORIGIN,

@@ -16,8 +16,8 @@ import {
   type PreviewLine,
 } from '../../models/Instamart.js';
 import { MealPlanModel } from '../../models/MealPlan.js';
-import { ProfileModel } from '../../models/Profile.js';
 import { decrypt, encrypt } from '../encryption.js';
+import { readProfile } from '../profile/profileStore.js';
 import { loadGroceryList } from '../grocery/groceryList.js';
 import { assertCurrentList, assertNotReplaced } from '../planner/activePlans.js';
 import { notEligibleError } from '../planner/plannerContext.js';
@@ -434,7 +434,7 @@ export class InstamartService {
     await deleteExpiredInstamartData(this.now());
     const [plan, profile] = await Promise.all([
       MealPlanModel.findOne({ _id: planId, userId }),
-      ProfileModel.findOne({ userId }, { dietType: 1, allergens: 1, healthEligible: 1 }).lean(),
+      readProfile(userId, ['dietType', 'allergens', 'healthEligible']),
     ]);
     if (profile?.healthEligible === false) throw notEligibleError();
     if (!plan) throw new ApiError(404, 'NOT_FOUND', 'Plan not found');
