@@ -26,6 +26,7 @@ import { RecipeModel } from '../../models/Recipe.js';
 import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { plainSeasonings, toFoodSource } from '../../routes/admin/recipeComputation.js';
+import { avoidedFoodIds, loadOwnDishes, toPlannerDish } from '../ownDishes/ownDishStore.js';
 import { readProfile } from '../profile/profileStore.js';
 import { addDays, daysBetween, indiaToday, toIndiaClock } from './planDates.js';
 import { MEAL_SIDE_FOOD_NAMES, loadMealSides } from './mealSides.js';
@@ -128,7 +129,9 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
   const userId = profile.userId.toString();
   const today = indiaToday(now);
 
-  const loaded = await loadRecipes();
+  // The user's own dishes are marked `isOwn`: only the user can put them in a meal.
+  const [ours, own] = await Promise.all([loadRecipes(), loadOwnDishes(userId)]);
+  const loaded = [...ours, ...own.map(toPlannerDish)];
   const ingredientIds = [...new Set(loaded.flatMap((r) => r.ingredients.map((i) => i.foodId)))];
   const [foodDocs, feedback, recentRows, eatenIds, recentPlans] = await Promise.all([
     FoodModel.find({ $or: [{ _id: { $in: ingredientIds } }, { name: { $in: [...SIDE_FOOD_NAMES, ...MEAL_SIDE_FOOD_NAMES] } }] }).sort({ _id: 1 }).lean(),
@@ -151,15 +154,10 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
   const foods: FoodLookup = Object.fromEntries(foodSources.map((f) => [f.id, { name: f.name, displayName: f.displayName, category: f.category, ...(f.ediblePart ? { ediblePart: f.ediblePart } : {}), proteinPer100g: f.per100g.protein }]));
 
   // Dislikes typed in About you: an exact food name (or local name) counts as "I avoid". Other words have no effect.
-  const typed = new Set((profile.dislikes ?? []).map((text) => text.trim().toLowerCase()));
-  const typedFoodIds = foodDocs
-    .filter((doc) => [doc.name, ...(doc.localNames ?? [])].some((name) => typed.has(name.trim().toLowerCase())))
-    .map((doc) => doc._id.toString());
-
   const plannerProfile: PlannerProfile = {
     dietType: profile.dietType as UserDietType,
     allergens,
-    avoidFoodIds: [...new Set([...profile.avoidFoodIds.map((id) => id.toString()), ...typedFoodIds])],
+    avoidFoodIds: avoidedFoodIds(profile, foodDocs),
     neverRecipeIds: feedback.neverRecipeIds,
     dislikes: feedback.dislikes,
     weeklyBudgetInr: profile.weeklyBudgetInr!,

@@ -2,13 +2,13 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { DIET_TYPE_RANK, dietFits, foodAllergens, mealSideSchema, mixesCurdAndPulse, recipeFeedbackRequestSchema, seasoningAllergens, shownFoodName, type Allergen, type RecipeDetailResponse, type UserDietType } from '@eat2goal/shared';
 import { FoodModel } from '../../models/Food.js';
-import { MealPlanModel } from '../../models/MealPlan.js';
 import { RecipeModel } from '../../models/Recipe.js';
 import { RecipeFeedbackModel } from '../../models/RecipeFeedback.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
 import { notEligibleError } from '../../services/planner/plannerContext.js';
+import { findVisibleRecipe } from '../../services/ownDishes/ownDishStore.js';
 import { readProfile } from '../../services/profile/profileStore.js';
 import { MEAL_SIDE_FOOD_NAMES, loadMealSides } from '../../services/planner/mealSides.js';
 import { withCurrentSafety } from '../../services/planner/recipeSafety.js';
@@ -26,7 +26,8 @@ export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Route
   router.use(requireAuth(jwtSecret));
   router.param('id', validateObjectIdParam);
 
-  // GET /recipes/:id: an approved recipe, or a retired one that is in one of this user's own plans. With ?sides= as a meal.
+  // GET /recipes/:id: an approved recipe, a retired one that is in one of this user's own plans, or an own dish of this
+  // user. With ?sides= as a meal.
   // Drafts are never shown: they are not reviewed yet.
   router.get('/:id', async (req, res, next) => {
     try {
@@ -34,12 +35,8 @@ export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Route
       const wanted = parseBody(detailQuerySchema, req.query).sides ?? [];
       const profile = await readProfile(userId, ['healthEligible', 'allergens', 'dietType']);
       if (profile?.healthEligible === false) throw notEligibleError();
-      const recipe = await RecipeModel.findById(req.params.id).lean();
-      const visible =
-        recipe &&
-        (recipe.status === 'approved' ||
-          (recipe.status === 'retired' && (await MealPlanModel.exists({ userId, 'days.meals.recipeId': recipe._id }))));
-      if (!recipe || !visible) throw new ApiError(404, 'NOT_FOUND', 'Recipe not found');
+      const recipe = await findVisibleRecipe(req.params.id, userId);
+      if (!recipe) throw new ApiError(404, 'NOT_FOUND', 'Recipe not found');
 
       const foods = await FoodModel.find({ _id: { $in: recipe.ingredients.map((i) => i.foodId) } }).lean();
       const sideFoods = wanted.length > 0 ? await FoodModel.find({ name: { $in: MEAL_SIDE_FOOD_NAMES } }).lean() : [];
@@ -111,6 +108,7 @@ export function createRecipesRouter({ jwtSecret }: { jwtSecret: string }): Route
         ...(recipe.optionalItems?.length ? { optionalItems: recipe.optionalItems } : {}),
         ...(recipe.source ? { source: { name: recipe.source.name, url: recipe.source.url } } : {}),
         ...(recipe.plainOil ? { plainOil: true } : {}),
+        ...(recipe.own ? { own: recipe.own } : {}),
       };
       res.json(body);
     } catch (err) {

@@ -15,6 +15,8 @@ export interface PlannerRecipe {
   styles: RecipeStyle[];
   tags: string[];
   status: RecipeStatus;
+  /** The user's own dish. Only the user puts it in a meal: the planner never picks, swaps in or pins it. */
+  isOwn?: boolean;
   /** Never planned, suggested or found any more. Plans that already have it keep it. */
   hidden?: boolean;
   dietType: DietType;

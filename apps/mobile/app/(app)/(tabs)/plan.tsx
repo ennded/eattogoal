@@ -301,6 +301,11 @@ export default function PlanScreen() {
             />
           </GroceryCompareCard>
         ) : null}
+        {plan.ownDishesLeftOut?.length ? (
+          <InfoCard title="Your own dishes are not in this plan" lines={[`A new plan does not take them over: ${plan.ownDishesLeftOut.join(', ')}.`, 'You can add them again.']} testID="own-left-out">
+            <Button title="Open My dishes" variant="secondary" onPress={() => router.push('/own-dish')} disabled={busy} testID="own-left-out-open" />
+          </InfoCard>
+        ) : null}
         {isDraft && estimate?.unchecked ? <UncheckedHomeCard disabled={busy} onCheck={() => setHomeOpen(true)} /> : null}
         {lowWeight}
         {changed && !lowWeight ? (

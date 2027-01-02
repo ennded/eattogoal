@@ -7,7 +7,7 @@ export const DELETED_DATA = [
   'Your phone number or Google login, on every device',
   'Your profile, allergies and health check answer',
   'Your weight log and daily targets',
-  'All your meal plans and dish ratings',
+  'All your meal plans, dish ratings and own dishes',
   'Your grocery lists and what you have at home',
   'Your saved Swiggy login and order details in Eat2Goal',
 ] as const;

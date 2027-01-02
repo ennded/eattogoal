@@ -8,6 +8,10 @@ export const RATE_LIMIT_MAX_REQUESTS = 100;
 /** For each signed-in user, on any network: about one request every 3 seconds, enough for a lot of swapping and searching. */
 export const RATE_LIMIT_MAX_REQUESTS_PER_USER = 300;
 
+/** An own dish has its own limits for each user, so typing one never uses up the requests of the rest of the app. */
+export const OWN_DISH_PREVIEWS_PER_USER = 300;
+export const OWN_DISH_SAVES_PER_USER = 60;
+
 export const DB_CONNECT_RETRY_DELAY_MS = 5000;
 
 /** Plans that may wait while another one is made. One more gets "busy, try again". */

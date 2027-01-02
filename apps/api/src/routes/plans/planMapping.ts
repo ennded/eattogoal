@@ -36,6 +36,7 @@ const plainMeal = (meal: PlanMealDocument) => ({
   isTreat: meal.isTreat,
   isPinned: meal.isPinned,
   ...(meal.isAdded ? { isAdded: true } : {}),
+  ...(meal.isOwn ? { isOwn: true } : {}),
   ...(meal.sides?.length ? { sides: [...meal.sides] } : {}),
 });
 
@@ -77,6 +78,9 @@ export function toDayDto(day: PlanDayDocument, builtWith: PlanBuiltWith | undefi
 /** What the user sees. The seed, the scoring notes (reasons) and the swap list stay on the server. */
 export function toPlanDto(plan: HydratedDocument<MealPlanDocument>, notes: ReadonlyMap<string, AllergyNote>): PlanResponse {
   const { averages, estimatedGroceryCostInr, newMealCount, treatCount } = plan.summary;
+  // Not the ones the user has added back since.
+  const ownNames = new Set(plan.days.flatMap((day) => day.meals.filter((m) => m.isOwn).map((m) => m.name)));
+  const leftOut = plan.status === 'draft' ? (plan.ownDishesLeftOut ?? []).filter((name) => !ownNames.has(name)) : [];
   const builtWith = openBuiltWith(plan);
   return {
     id: plan._id.toString(),
@@ -94,5 +98,6 @@ export function toPlanDto(plan: HydratedDocument<MealPlanDocument>, notes: Reado
     ...(builtWith ? { builtWith } : {}),
     ...(plan.groceryAtBuild ? { groceryAtBuild: { totalInr: plan.groceryAtBuild.totalInr, budgetInr: plan.groceryAtBuild.budgetInr } } : {}),
     ...(plan.status === 'approved' && plan.grocery?.byMeal?.length ? { canChange: true } : {}),
+    ...(leftOut.length > 0 ? { ownDishesLeftOut: leftOut } : {}),
   };
 }

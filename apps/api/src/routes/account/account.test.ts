@@ -155,6 +155,7 @@ describe('delete account from the app', () => {
     const ravi = await fullUser();
     const raviRows = await rowsWith(ravi.id);
     expect(raviRows).toHaveLength(BY_USER_ID.length + 1);
+    expect(raviRows).toContain('owndishes');
 
     const info = await asha.call('get', '/account/deletion');
     expect(deletionInfoSchema.parse(info.body)).toEqual({ available: true, method: 'phone', waitMessage: null, note: null });

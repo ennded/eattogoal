@@ -40,6 +40,8 @@ export const planMealResponseSchema = z.object({
   isPinned: z.boolean(),
   /** An extra dish the user added to this meal. Missing on the planned dish. */
   isAdded: z.boolean().optional(),
+  /** The user's own dish. Missing on a recipe of ours. */
+  isOwn: z.boolean().optional(),
   /** Make the dish without these, because of this user's allergy. Missing: nothing to leave out. */
   leaveOut: z.array(leaveOutIdSchema).optional(),
   /** This user's allergens that are, or may be, in the dish and cannot be left out. Only on a plan older than the allergy. */
@@ -97,6 +99,8 @@ export const planResponseSchema = z.object({
   groceryAtBuild: z.object({ totalInr: z.number(), budgetInr: z.number() }).optional(),
   /** An approved plan whose dishes can be changed from tomorrow on. Missing on plans that were approved before this existed. */
   canChange: z.boolean().optional(),
+  /** Own dishes of the plan before this draft. A new plan never has them: the user adds them again. */
+  ownDishesLeftOut: z.array(z.string()).optional(),
 });
 export type PlanResponse = z.infer<typeof planResponseSchema>;
 
@@ -118,6 +122,8 @@ export type ChangedPlanResponse = z.infer<typeof changedPlanResponseSchema>;
 export const planDishSchema = z.object({
   recipeId: objectIdString,
   name: z.string(),
+  /** The user's own dish, so the user chooses the portion. */
+  isOwn: z.boolean().optional(),
   homeMeasure: z.string(),
   kcal: z.number(),
   protein: z.number(),

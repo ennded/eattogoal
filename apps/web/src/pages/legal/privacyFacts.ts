@@ -21,6 +21,7 @@ export const DATA_WE_SAVE: readonly DataFact[] = [
   },
   { data: 'Your consent and its date', why: 'To show that you agreed.' },
   { data: 'Your targets, meal plans, meal history, dish ratings, grocery lists and food at home', why: 'To run the app for you.' },
+  { data: 'Dishes you make yourself: the name, meals, ingredients with amounts, and your answers about masala', why: 'To show them to you and use them in your plan. Other users cannot see them.' },
   {
     data: 'If you connect Swiggy: your Swiggy login, the ID of the address you pick, your cart, and the number, amount, payment type and payment reference of an order',
     why: 'To fill your cart and show your order. We do not save the text of your address, your card details or your UPI PIN.',
@@ -54,11 +55,12 @@ export const PROTECTION: readonly string[] = [
   'Your saved Swiggy login is encrypted before it goes into our database.',
   'These answers are encrypted in our database too: your name, age, gender, height, weight, weight log, goal, activity, workout days, daily targets, diet, allergies, the foods you dislike or avoid, and the health check. The target numbers we save with a plan are also encrypted.',
   'The key is not in the database. Our server has it, because it needs your answers to make your plan.',
-  'Not encrypted this way: your login number, region, food style, budget, number of people, treat meals, pinned meals, consent, meal plans with their dishes and daily totals, meal history, dish ratings, grocery lists, food at home, and your Swiggy cart and order details. People who run our database could read these. They can give a hint about your calories, diet or allergies.',
+  'Not encrypted this way: your login number, region, food style, budget, number of people, treat meals, pinned meals, consent, meal plans with their dishes and daily totals, the dishes you make yourself, meal history, dish ratings, grocery lists, food at home, and your Swiggy cart and order details. People who run our database could read these. They can give a hint about your calories, diet or allergies.',
 ];
 
 export const HOW_LONG: readonly string[] = [
   'Your account, answers and plans: until you delete your account. A draft plan can be replaced earlier by a new one.',
+  'A dish you make yourself: until you delete it or your account. If a saved plan has the dish, we keep the version in that plan until you delete your account.',
   'A login: 7 days after you last used it. A login code for a phone number: 5 minutes.',
   'A Swiggy cart check: 30 minutes. Swiggy order details: 30 days. Your Swiggy login: until you disconnect it or it ends.',
   'Server logs and backups: they are removed later, on the schedule of the companies that host them. So deleted data can stay in a backup for some time.',

@@ -11,6 +11,7 @@ import { Button } from '../../../src/components/Button';
 import { ChoiceTile } from '../../../src/components/Choice';
 import { CenterMessage } from '../../../src/components/CenterMessage';
 import { Screen } from '../../../src/components/Screen';
+import { DeleteDish } from '../../../src/components/ownDish/DeleteDish';
 import { AllergyNote } from '../../../src/components/plan/AllergyNote';
 import { SLOTS } from '../../../src/components/plan/MealCard';
 import { allergenText } from '../../../src/lib/foodChoices';
@@ -30,6 +31,7 @@ export default function RecipeScreen() {
   const userId = useAuthStore((s) => s.user?.id);
   const [people, setPeople] = useState<1 | 2>(1);
   const [linkFailed, setLinkFailed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // The same plan query as the Plan tab: the portion and numbers come from that day's meal.
   const plan = useQuery({ queryKey: ['plan', userId], queryFn: fetchCurrentPlan, retry: shouldRetry });
@@ -85,6 +87,9 @@ export default function RecipeScreen() {
     ownAmount: 'ownAmount' in part && part.ownAmount === true,
     items: scaleIngredients(part.ingredients, portion * people).map((item) => ({ ...item, row: row++ })),
   }));
+  const own = data.own;
+  const canEdit = own?.canEdit === true;
+  const change = () => router.push({ pathname: '/own-dish/edit', params: canEdit ? { id: data.id } : { from: data.id, ...(sides ? { sides } : {}) } });
   const slotLabel = slot && slot in SLOTS ? SLOTS[slot as MealType].label : null;
   const when = [slotLabel, found ? WEEKDAY_LONG[found.weekday] : null].filter(Boolean).join(', ');
   const macros = [
@@ -95,7 +100,7 @@ export default function RecipeScreen() {
   ];
 
   return (
-    <Screen header={header} gap={20}>
+    <Screen header={header} gap={20} footer={canEdit ? <Button title="Add to my plan" onPress={() => router.push({ pathname: '/own-dish/plan', params: { id: data.id } })} testID="recipe-plan" /> : undefined}>
       <Animated.View entering={FadeIn.duration(220)} style={styles.block}>
         <View style={styles.meta}>
           {when ? <Text style={text.smallBold}>{when}</Text> : null}
@@ -112,6 +117,7 @@ export default function RecipeScreen() {
         <Text style={text.body} testID="recipe-portion">
           {found ? found.meal.homeMeasure : '1 serving'}
         </Text>
+        {own ? <Text style={text.small} testID="recipe-own">{canEdit ? 'Your own dish' : 'Your own dish, as it was when you put it in your plan. You changed or deleted it since.'}</Text> : null}
       </Animated.View>
 
       <AllergyNote leaveOut={data.leaveOut} allergyAlert={data.allergyAlert} dietAlert={data.dietAlert} testID="recipe-leave-out" />
@@ -168,6 +174,8 @@ export default function RecipeScreen() {
         </View>
       ) : null}
 
+      {/* An own dish has no steps. */}
+      {own ? null : (
       <View style={styles.block}>
         <Text style={styles.section}>How to make it</Text>
         {data.leaveOut?.length && data.steps.length > 0 ? (
@@ -205,6 +213,13 @@ export default function RecipeScreen() {
           </>
         ) : null}
       </View>
+      )}
+
+      <View style={styles.block}>
+        <Button title={canEdit ? 'Edit this dish' : 'Change this dish'} variant="secondary" onPress={change} testID="recipe-change" />
+        {canEdit ? <Button title="Delete this dish" variant="secondary" onPress={() => setDeleting(true)} testID="recipe-delete" /> : <Text style={text.small}>Makes your own copy. This one stays the same.</Text>}
+      </View>
+      {deleting ? <DeleteDish dish={data} onDeleted={goBack} onClose={() => setDeleting(false)} /> : null}
 
       <Text style={styles.disclaimer}>General wellness guidance, not medical advice.</Text>
     </Screen>

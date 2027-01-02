@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ChevronRight, Dumbbell, HeartPulse, Scale, Target, TrendingUp, User, Users, UtensilsCrossed, type LucideProps } from 'lucide-react-native';
+import { ChevronRight, Dumbbell, HeartPulse, Scale, Soup, Target, TrendingUp, User, Users, UtensilsCrossed, type LucideProps } from 'lucide-react-native';
 import { Button } from '../../../src/components/Button';
 import { PressableScale } from '../../../src/components/PressableScale';
 import { Screen } from '../../../src/components/Screen';
@@ -39,6 +39,7 @@ const ROWS: Row[] = [
   { id: 'goal', href: '/edit/goal', icon: TrendingUp, title: 'Goal', text: (p) => (p?.mainGoal && GOAL_LABELS[p.mainGoal]) || 'What you want to reach' },
   { id: 'activity', href: '/edit/activity', icon: Dumbbell, title: 'Activity', text: () => 'Your week and your workouts' },
   { id: 'food', href: '/edit/food', icon: UtensilsCrossed, title: 'Food and allergies', text: () => 'Diet, allergies and foods to avoid' },
+  { id: 'dishes', href: '/own-dish', icon: Soup, title: 'My dishes', text: () => 'Dishes you cook at home' },
   {
     id: 'people',
     href: '/edit/people',

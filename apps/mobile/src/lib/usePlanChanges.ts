@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { leaveOutText, type ChangedPlanResponse, type CurrentPlanResponse, type MealType, type PlanMealResponse, type PlanResponse } from '@eat2goal/shared';
+import { leaveOutText, type ChangedPlanResponse, type CurrentPlanResponse, type MealType, type OwnDishPortion, type PlanMealResponse, type PlanResponse } from '@eat2goal/shared';
 import { ApiError, NetworkError, waitProblem } from './api';
 import { belowTargetText } from './planAdvice';
 import { formatRs } from './budgetRules';
@@ -28,6 +28,8 @@ export interface DishTarget {
   date: string;
   slot: MealType;
   change: 'swap' | 'add';
+  /** An own dish that is picked already. Missing: the list of dishes opens. */
+  recipeId?: string;
 }
 
 interface Note {
@@ -231,6 +233,7 @@ export function usePlanChanges(current: CurrentPlanResponse | null | undefined, 
   );
   const openOptions = useCallback((date: string, slot: MealType) => latest.current.startDishes({ date, slot, change: 'swap' }), []);
   const openAdd = useCallback((date: string, slot: MealType) => latest.current.startDishes({ date, slot, change: 'add' }), []);
+  const openDish = useCallback((next: DishTarget & { recipeId: string }) => latest.current.startDishes(next), []);
   const hideNote = useCallback(() => setNote(null), []);
 
   // The newest list decides: a food that a later change took out, or that is at home now, is not named any more.
@@ -288,6 +291,7 @@ export function usePlanChanges(current: CurrentPlanResponse | null | undefined, 
     remove,
     openOptions,
     openAdd,
+    openDish,
     toast: note ? { message: note.message, problem: note.problem, durationMs: note.durationMs, action: note.action ? actions[note.action] : undefined, onHide: hideNote } : null,
     sheet: target && targetPlan
       ? {
@@ -296,10 +300,10 @@ export function usePlanChanges(current: CurrentPlanResponse | null | undefined, 
           pending: mutation.isPending,
           problem: mutation.error && (errorKind === 'retry' || errorKind === 'final') ? { ...describePlanError(mutation.error, 'swap'), ...(errorKind === 'retry' ? { title: waitProblem(mutation.error)?.title ?? 'Not saved', message: waitProblem(mutation.error)?.message ?? keptText(mutation.error, undefined) } : {}) } : null,
           canRetry: errorKind === 'retry',
-          choose: (recipeId: string) => {
+          choose: (recipeId: string, portion?: OwnDishPortion) => {
             const last = mutation.variables?.change;
             const again = errorKind === 'retry' && last !== undefined && last.kind !== 'undo' && last.recipeId === recipeId;
-            send({ kind: target.change, date: target.date, slot: target.slot, recipeId }, undefined, again);
+            send({ kind: target.change, date: target.date, slot: target.slot, recipeId, ...(portion ? { portion } : {}) }, undefined, again);
           },
           clearProblem: () => mutation.reset(),
           close: () => {

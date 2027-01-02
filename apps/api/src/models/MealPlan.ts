@@ -26,6 +26,8 @@ export interface PlanMealDocument {
   isPinned: boolean;
   /** An extra dish the user added to this meal. */
   isAdded?: boolean;
+  /** The user's own dish: `recipeId` is an OwnDish. */
+  isOwn?: boolean;
 }
 
 export interface PlanDayTotals {
@@ -137,6 +139,8 @@ export interface MealPlanDocument {
    * switches the plan and its grocery list together, and there are never two active plans, or none.
    */
   replaces?: Types.ObjectId;
+  /** Names of the own dishes in the plan before this one, which a new plan never takes over. */
+  ownDishesLeftOut?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -162,6 +166,7 @@ const mealSchema = new Schema<PlanMealDocument>(
     isTreat: { type: Boolean, required: true, default: false },
     isPinned: { type: Boolean, required: true, default: false },
     isAdded: { type: Boolean },
+    isOwn: { type: Boolean },
   },
   { _id: false },
 );
@@ -287,6 +292,7 @@ const mealPlanSchema = new Schema<MealPlanDocument>(
     builtWith: { type: new Schema<StoredBuiltWith>({ calories: Number, protein: Number, carbs: Number, fat: Number, weeklyBudgetInr: num, sealed: String }, { _id: false }) },
     groceryAtBuild: { type: new Schema({ totalInr: num, budgetInr: num }, { _id: false }) },
     replaces: { type: Schema.Types.ObjectId, ref: 'MealPlan' },
+    ownDishesLeftOut: { type: [String], default: undefined },
   },
   // optimisticConcurrency: a save fails if the plan changed since it was read, so two swaps cannot overwrite each other.
   { timestamps: true, optimisticConcurrency: true },

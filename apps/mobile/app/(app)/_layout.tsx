@@ -6,6 +6,10 @@ export default function AppLayout() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }}>
       {/* Recipe and targets slide in from the right, over the tabs. */}
       <Stack.Screen name="recipe/[id]" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="own-dish/index" options={{ animation: 'slide_from_right' }} />
+      {/* A swipe back would lose what is typed without asking. */}
+      <Stack.Screen name="own-dish/edit" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
+      <Stack.Screen name="own-dish/plan" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="plan-review" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="targets" options={{ animation: 'slide_from_right' }} />
       {['about', 'goal', 'activity', 'food', 'people', 'health'].map((name) => (
