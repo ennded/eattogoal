@@ -34,7 +34,7 @@
     {"food":"Amaranth Leaves","names":["amaranth leaves"],"fdcId":168385,"usdaName":"Amaranth leaves, raw","grams":{"cup":28},"estimates":{"sprig":12},"verified":false},
     {"food":"Gongura Leaves","names":["gongura leaves"],"grams":{},"estimates":{"cup":30},"waiting":"no USDA data for this food","verified":false},
     {"food":"Mint Leaves","names":["mint leaves"],"fdcId":173475,"usdaName":"Spearmint, fresh","grams":{"tbsp":5.7}},
-    {"food":"Sweet Corn","names":["corn cobs"],"fdcId":169998,"usdaName":"Corn, sweet, yellow, raw","grams":{"small":73,"medium":102,"large":143}},
+    {"food":"Sweet Corn","names":["corn cobs","sweet corn"],"fdcId":169998,"usdaName":"Corn, sweet, yellow, raw","grams":{"small":73,"medium":102,"large":143}},
     {"food":"Pomegranate","names":["pomegranate"],"fdcId":169134,"usdaName":"Pomegranates, raw","grams":{"cup":174}},
     {"food":"Lemon Juice","names":["lemon juice","lime juice","lemon"],"fdcId":167747,"usdaName":"Lemon juice, raw","grams":{"cup":244,"piece":48}},
     {"food":"Tamarind","names":["tamarind"],"fdcId":167763,"usdaName":"Tamarinds, raw","grams":{"cup":120},"estimates":{"marble size":10,"small lemon size":25,"cup loosely packed":80},"verified":false},
@@ -96,6 +96,22 @@
     {"food":"Rohu","names":["rohu fish"],"fdcId":171952,"usdaName":"Fish, carp, raw","grams":{},"note":"the source does not say if it has bone"},
     {"food":"Surmai","names":["surmai"],"fdcId":175122,"usdaName":"Fish, mackerel, king, raw","grams":{},"note":"the source does not say if it has bone"},
     {"food":"Fish (Any)","names":["fish","firm fish"],"fdcId":171952,"usdaName":"Fish, carp, raw","grams":{},"note":"the source does not name the fish, or say if it has bone"},
-    {"food":"Fish (Any)","names":["fish fillet"],"fdcId":171952,"usdaName":"Fish, carp, raw","grams":{},"note":"the source does not name the fish"}
+    {"food":"Fish (Any)","names":["fish fillet"],"fdcId":171952,"usdaName":"Fish, carp, raw","grams":{},"note":"the source does not name the fish"},
+    {"food":"Oats","names":["oats","rolled oats","quick oats","instant oats"],"fdcId":172989,"usdaName":"Cereals, QUAKER, Quick Oats, Dry","grams":{"cup":80}},
+    {"food":"Banana","names":["banana","bananas","fruit"],"fdcId":173944,"usdaName":"Bananas, raw","grams":{"small":101,"medium":118,"large":136,"cup":150},"about":"The cup is sliced. Overnight Oats only says \"fruit\": banana is our choice"},
+    {"food":"Avocado","names":["avocado"],"fdcId":171705,"usdaName":"Avocados, raw, all commercial varieties","grams":{"piece":201,"cup":150}},
+    {"food":"Quinoa","names":["quinoa"],"fdcId":168874,"usdaName":"Quinoa, uncooked","grams":{"cup":170}},
+    {"food":"Tofu","names":["firm tofu","tofu"],"fdcId":172475,"usdaName":"Tofu, raw, firm, prepared with calcium sulfate","grams":{}},
+    {"food":"Peanut Butter","names":["peanut butter"],"fdcId":172470,"usdaName":"Peanut butter, smooth style, without salt","grams":{"tbsp":16,"cup":258}},
+    {"food":"Almonds","names":["almonds","nuts"],"fdcId":170567,"usdaName":"Nuts, almonds","grams":{"piece":1.2,"cup":143},"about":"Overnight Oats only says \"nuts\": almonds are our choice"},
+    {"food":"Walnuts","names":["walnuts"],"fdcId":170187,"usdaName":"Nuts, walnuts, english","grams":{"cup":100}},
+    {"food":"Pistachios","names":["pistachios"],"fdcId":170184,"usdaName":"Nuts, pistachio nuts, raw","grams":{"piece":0.7,"cup":123}},
+    {"food":"Flax Seed Powder","names":["flax seed powder"],"fdcId":169414,"usdaName":"Seeds, flaxseed","grams":{"tbsp":7,"tsp":2.5}},
+    {"food":"Chia Seeds","names":["chia seeds"],"fdcId":170554,"usdaName":"Seeds, chia seeds, dried","grams":{}},
+    {"food":"Dates","names":["dates"],"fdcId":171726,"usdaName":"Dates, deglet noor","grams":{"piece":7.1,"cup":147}},
+    {"food":"Whole Wheat Bread","names":["bread"],"fdcId":172688,"usdaName":"Bread, whole-wheat, commercially prepared","grams":{"piece":32}},
+    {"food":"Olive Oil","names":["olive oil"],"fdcId":171413,"usdaName":"Oil, olive, salad or cooking","grams":{"tsp":4.5,"tbsp":13.5,"cup":216}},
+    {"food":"Orange Juice","names":["orange juice"],"fdcId":169098,"usdaName":"Orange juice, raw","grams":{"cup":248}},
+    {"food":"Apple Juice","names":["apple juice"],"fdcId":173933,"usdaName":"Apple juice, canned or bottled, unsweetened","grams":{"cup":248}}
   ]
 }

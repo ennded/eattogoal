@@ -3,6 +3,7 @@ import {
   DISLIKE_COOLDOWN_DAYS,
   shownFoodName,
   isTooLightToLose,
+  juiceGrams,
   pairMeal,
   type AddOnCard,
   type Allergen,
@@ -86,10 +87,10 @@ async function loadFeedback(userId: string) {
   return { likedRecipeIds, neverRecipeIds, dislikes };
 }
 
-type LoadedRecipe = PlannerRecipe & { seasonings: RecipeSeasonings; steps: string[] };
+type LoadedRecipe = PlannerRecipe & { seasonings: RecipeSeasonings; steps: string[]; onlyIfPickedName?: string };
 
 /** Approved recipes only, as plain planner data. */
-async function loadRecipes(): Promise<LoadedRecipe[]> {
+export async function loadRecipes(): Promise<LoadedRecipe[]> {
   const docs = await RecipeModel.find({ status: 'approved' }).sort({ _id: 1 }).lean();
   const measures = await PortionMeasureModel.find({ _id: { $in: docs.map((d) => d.servingMeasure.portionMeasureId) } }).lean();
   // Measures are named "1 katori": the planner wants the unit without the number.
@@ -109,6 +110,7 @@ async function loadRecipes(): Promise<LoadedRecipe[]> {
       ...(doc.mainSide ? { mainSide: doc.mainSide } : {}),
       ...(doc.sameDish ? { sameDish: doc.sameDish } : {}),
       ...(doc.source ? { fromSource: true } : {}),
+      ...(doc.onlyIfPicked ? { onlyIfPickedName: doc.onlyIfPicked } : {}),
       dietType: doc.computed.dietType,
       jainSafe: doc.computed.jainSafe,
       allergens: doc.computed.allergens,
@@ -119,6 +121,16 @@ async function loadRecipes(): Promise<LoadedRecipe[]> {
       steps: doc.steps ?? [],
     };
   });
+}
+
+/**
+ * Who may get a dish: juice only when the user chooses it, and an `onlyIfPicked` dish only in the plans of a user who picked its
+ * food. When that food is not in the Food table nobody can pick it, so the planner never uses the dish.
+ */
+export function withPickRules<T extends PlannerRecipe & { onlyIfPickedName?: string }>({ onlyIfPickedName, ...recipe }: T, foods: FoodLookup, wantFoodIds: readonly string[]): Omit<T, 'onlyIfPickedName'> {
+  const foodId = onlyIfPickedName && Object.keys(foods).find((id) => foods[id]!.name === onlyIfPickedName);
+  const byHand = (onlyIfPickedName !== undefined && !(foodId && wantFoodIds.includes(foodId))) || (!recipe.isOwn && juiceGrams(recipe, foods) > 0);
+  return { ...recipe, ...(foodId ? { onlyIfPicked: foodId } : {}), ...(byHand ? { byHandOnly: true } : {}) };
 }
 
 /**
@@ -167,10 +179,11 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
     region: profile.region as Region | undefined,
   };
   const mealSides = await loadMealSides(foodSources);
+  const wantFoodIds = (profile.wantFoodIds ?? []).map(String);
 
   return {
     // A curry, dal or sabzi comes with its sides, chosen for this user.
-    recipes: dishes.map((dish) => pairMeal(dish, mealSides, plannerProfile, foods)),
+    recipes: dishes.map((dish) => pairMeal(withPickRules(dish, foods, wantFoodIds), mealSides, plannerProfile, foods)),
     foods,
     sides: await loadProteinSides(foodSources),
     mealSides,
@@ -191,5 +204,6 @@ export async function loadPlannerContext(profile: IProfile, now: Date, weekStart
     // Can be below 0 for a meal planned between today and weekStart: the planner counts from the plan day.
     recentMeals: recentRows.map((row) => ({ recipeId: row.recipeId.toString(), daysAgo: daysBetween(row.date, today) })),
     eatenRecipeIds: eatenIds.map(String),
+    ...(wantFoodIds.length > 0 ? { wantFoodIds } : {}),
   };
 }

@@ -37,6 +37,8 @@ export interface RecipeDocument {
   optionalItems?: string[];
   /** Made with plain oil, although the source prefers another one. */
   plainOil?: boolean;
+  /** Name of a food: planned only for a user who picked it. */
+  onlyIfPicked?: string;
   computed: {
     nutrition: {
       kcal: number;
@@ -81,6 +83,7 @@ const recipeSchema = new Schema<RecipeDocument>(
     source: { type: new Schema({ name: { type: String, required: true }, url: { type: String, required: true } }, { _id: false }) },
     optionalItems: { type: [String], default: undefined },
     plainOil: { type: Boolean },
+    onlyIfPicked: { type: String },
     computed: {
       nutrition: {
         kcal: { type: Number, required: true, default: 0 },

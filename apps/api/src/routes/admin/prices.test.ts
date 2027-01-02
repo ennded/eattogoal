@@ -92,7 +92,7 @@ describe('GET /admin/prices', () => {
   it('has every item; the prices we ship are all samples', async () => {
     const admin = await login('admin');
     const body = priceListResponseSchema.parse(await admin.ok('get', '/admin/prices'));
-    expect(body.items).toHaveLength(86);
+    expect(body.items).toHaveLength(99);
     expect(body.items.every((r) => r.status === 'sample' && r.checkedOn === null)).toBe(true);
     expect(body.foodsWithoutPrice).toEqual([]);
     expect(await rowOf(admin, 'Egg')).toMatchObject({ units: ['piece'], maxAgeDays: 7, packs: [{ amount: 12, unit: 'piece', priceInr: 72 }] });

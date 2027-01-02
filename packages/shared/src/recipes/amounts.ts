@@ -65,6 +65,8 @@ const UNIT_NAMES: Record<string, string> = {
   florets: 'floret',
   sprigs: 'sprig',
   stalks: 'stalk',
+  slice: 'piece',
+  slices: 'piece',
   '': 'piece',
 };
 

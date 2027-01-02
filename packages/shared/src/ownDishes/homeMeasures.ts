@@ -69,6 +69,20 @@ export const HOME_MEASURES: Readonly<Record<string, Partial<Record<HomeUnit, num
   Curd: { cup: 245 },
   Cream: { cup: 240, tbsp: 15 },
   Egg: { piece: 50, small: 38, medium: 44, large: 50 },
+  Oats: { cup: 80 },
+  Banana: { small: 101, medium: 118, large: 136, cup: 150 },
+  Avocado: { piece: 201, cup: 150 },
+  Quinoa: { cup: 170 },
+  'Peanut Butter': { tbsp: 16, cup: 258 },
+  Almonds: { piece: 1.2, cup: 143 },
+  Walnuts: { cup: 100 },
+  Pistachios: { piece: 0.7, cup: 123 },
+  'Flax Seed Powder': { tbsp: 7, tsp: 2.5 },
+  Dates: { piece: 7.1, cup: 147 },
+  'Whole Wheat Bread': { piece: 32 },
+  'Olive Oil': { tsp: 4.5, tbsp: 13.5, cup: 216 },
+  'Orange Juice': { cup: 248 },
+  'Apple Juice': { cup: 248 },
 };
 
 export interface HomeMeasure {

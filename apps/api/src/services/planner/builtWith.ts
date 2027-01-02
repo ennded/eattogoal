@@ -29,6 +29,12 @@ export function openBuiltWith(plan: PlanKeys & { builtWith?: StoredBuiltWith }):
   return { calories, protein, fat, carbs, weeklyBudgetInr };
 }
 
+const notesContextOf = ({ _id, userId }: PlanKeys) => `plan|${userId.toString()}|${_id.toString()}|wantedNotes`;
+/** The lines about "Foods I want" can show an allergy, so they are encrypted too. */
+export const sealWantedNotes = (plan: PlanKeys, lines: readonly string[]): string => seal([...lines], notesContextOf(plan), 1024);
+export const openWantedNotes = (plan: PlanKeys & { wantedNotes?: string }): string[] =>
+  plan.wantedNotes === undefined ? [] : (open(plan.wantedNotes, notesContextOf(plan)) as string[]);
+
 /** For encrypt-profiles. The same steps as `encryptOldProfiles`. */
 export async function encryptOldPlans(save: boolean) {
   const counts = { old: 0, encrypted: 0, unreadable: 0, changedMeanwhile: 0 };

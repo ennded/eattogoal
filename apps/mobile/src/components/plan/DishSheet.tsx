@@ -37,6 +37,10 @@ function blockedText({ reason, allergens = [] }: NonNullable<PlanDish['blocked']
       return 'Already in this meal';
     case 'meal_full':
       return 'You already added 2 dishes to this meal';
+    case 'drink_slot':
+      return 'Drinks go with breakfast or a snack only';
+    case 'juice_limit':
+      return 'At most one glass of fruit juice a day';
     case 'same_dish':
       return 'Another version of this dish is already in this week';
   }
@@ -119,6 +123,18 @@ function GoalWarning({ lines }: { lines: string[] }) {
         ))}
         <Text style={[text.small, { color: colors.ink }]}>You can still choose it.</Text>
       </View>
+    </View>
+  );
+}
+
+/** Juice: the whole fruit is the better choice. The user may still take the juice. */
+function WholeFruit({ fruit, onPick, disabled }: { fruit: PlanDish['wholeFruit']; onPick: (recipeId: string) => void; disabled: boolean }) {
+  if (!fruit) return null;
+  return (
+    <View style={styles.fruit} testID="whole-fruit">
+      <Text style={text.label}>{`Try ${fruit.name} instead`}</Text>
+      <Text style={text.small}>The whole fruit has more fibre than its juice.</Text>
+      <Button title="Use the whole fruit" variant="secondary" onPress={() => onPick(fruit.recipeId)} disabled={disabled} testID="use-whole-fruit" />
     </View>
   );
 }
@@ -222,6 +238,7 @@ export function DishSheet({ plan, userId, state }: { plan: PlanResponse; userId:
             <View style={[styles.detailsContent, waiting && styles.faded]}>
               {shown.blocked ? <Text style={styles.red} accessibilityRole="alert" testID="own-dish-blocked">{blockedText(shown.blocked)}</Text> : null}
               <AllergyNote leaveOut={shown.leaveOut} testID="dish-leave-out" />
+              {shown.blocked ? null : <WholeFruit fruit={shown.wholeFruit} onPick={(id) => choose(id)} disabled={pending} />}
               <DayChange before={own.data.before} after={shown.after} />
               <GoalWarning lines={warnings} />
             </View>
@@ -250,6 +267,7 @@ export function DishSheet({ plan, userId, state }: { plan: PlanResponse; userId:
       <Sheet title={picked.name} subtitle={`${picked.homeMeasure} · ${numbers(picked)}`} onClose={close} onBack={back} testID="dish-sheet">
         <ScrollView style={styles.details} contentContainerStyle={styles.detailsContent} showsVerticalScrollIndicator={false}>
         <AllergyNote leaveOut={picked.leaveOut} testID="dish-leave-out" />
+        <WholeFruit fruit={picked.wholeFruit} onPick={(id) => choose(id)} disabled={pending} />
         <DayChange before={dishes.data.before} after={picked.after} />
         <GoalWarning lines={warnings} />
         {problem ? <PlanNotice problem={problem} /> : null}
@@ -319,5 +337,6 @@ const styles = StyleSheet.create({
   cell: { width: 92, textAlign: 'right', fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.inkSoft },
   after: { fontFamily: fontFamily.extrabold, color: colors.ink },
   warning: { flexDirection: 'row', gap: 10, backgroundColor: colors.dangerTint, borderRadius: radius.card, padding: 14 },
+  fruit: { gap: 6, backgroundColor: colors.primaryTint, borderRadius: radius.card, padding: 14 },
   warningText: { fontFamily: fontFamily.bold, fontSize: fontSize.label, color: colors.danger },
 });

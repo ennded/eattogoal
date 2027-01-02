@@ -18,7 +18,7 @@ export interface FilterOptions {
   portion?: number;
   /** Skip ONLY the budget rule. Used as a fallback when nothing fits the budget. All other rules stay on. */
   ignoreBudget?: boolean;
-  /** Accept the user's own dish. Only to check a plan that already has it. */
+  /** Accept the user's own dish, and a dish that only the user may choose. Only to check a plan that already has it. */
   allowOwn?: boolean;
   /** Accept a hidden dish. Only to check a plan that already has it. */
   allowHidden?: boolean;
@@ -40,6 +40,7 @@ export type RejectReason =
   | 'not_approved'
   | 'hidden'
   | 'own_dish'
+  | 'by_hand'
   | 'wrong_slot'
   | 'diet'
   | 'allergen'
@@ -97,6 +98,7 @@ export function rejectReason(
   if (recipe.status !== 'approved') return 'not_approved';
   if (recipe.hidden && !options.allowHidden) return 'hidden';
   if (recipe.isOwn && !options.allowOwn) return 'own_dish';
+  if (recipe.byHandOnly && !options.allowOwn) return 'by_hand';
   if (!recipe.mealTypes.includes(slot)) return 'wrong_slot';
   if (!dietFits(recipe, profile)) return 'diet';
   if (recipe.allergens.some((a) => profile.allergens.includes(a))) return 'allergen';

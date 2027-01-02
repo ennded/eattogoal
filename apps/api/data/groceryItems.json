@@ -861,5 +861,109 @@
     "shelfLifeDays": 3,
     "pricePer100g": 3,
     "priceSource": "mock"
+  },
+  {
+    "name": "Avocado 250g Pack",
+    "foodIds": ["Avocado"],
+    "packSizes": [{ "label": "250g", "grams": 250 }],
+    "shelfLifeDays": 5,
+    "pricePer100g": 60,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Quinoa 500g Pack",
+    "foodIds": ["Quinoa"],
+    "packSizes": [{ "label": "500g", "grams": 500 }],
+    "shelfLifeDays": 365,
+    "pricePer100g": 40,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Peanut Butter 350g Jar",
+    "foodIds": ["Peanut Butter"],
+    "packSizes": [{ "label": "350g", "grams": 350 }],
+    "shelfLifeDays": 180,
+    "pricePer100g": 45,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Almonds 200g Pack",
+    "foodIds": ["Almonds"],
+    "packSizes": [{ "label": "200g", "grams": 200 }],
+    "shelfLifeDays": 180,
+    "pricePer100g": 100,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Walnuts 200g Pack",
+    "foodIds": ["Walnuts"],
+    "packSizes": [{ "label": "200g", "grams": 200 }],
+    "shelfLifeDays": 120,
+    "pricePer100g": 130,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Pistachios 200g Pack",
+    "foodIds": ["Pistachios"],
+    "packSizes": [{ "label": "200g", "grams": 200 }],
+    "shelfLifeDays": 180,
+    "pricePer100g": 140,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Flax Seed Powder 200g Pack",
+    "foodIds": ["Flax Seed Powder"],
+    "packSizes": [{ "label": "200g", "grams": 200 }],
+    "shelfLifeDays": 90,
+    "pricePer100g": 35,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Chia Seeds 200g Pack",
+    "foodIds": ["Chia Seeds"],
+    "packSizes": [{ "label": "200g", "grams": 200 }],
+    "shelfLifeDays": 365,
+    "pricePer100g": 60,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Dates 500g Pack",
+    "foodIds": ["Dates"],
+    "packSizes": [{ "label": "500g", "grams": 500 }],
+    "shelfLifeDays": 180,
+    "pricePer100g": 30,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Whole Wheat Bread 400g Loaf",
+    "foodIds": ["Whole Wheat Bread"],
+    "packSizes": [{ "label": "400g", "grams": 400 }],
+    "shelfLifeDays": 5,
+    "pricePer100g": 13,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Olive Oil 500g Bottle",
+    "foodIds": ["Olive Oil"],
+    "packSizes": [{ "label": "500g", "grams": 500 }],
+    "shelfLifeDays": 365,
+    "pricePer100g": 90,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Orange Juice 1 litre",
+    "foodIds": ["Orange Juice"],
+    "packSizes": [{ "label": "1 litre", "grams": 1048 }],
+    "shelfLifeDays": 5,
+    "pricePer100g": 12,
+    "priceSource": "mock"
+  },
+  {
+    "name": "Apple Juice 1 litre",
+    "foodIds": ["Apple Juice"],
+    "packSizes": [{ "label": "1 litre", "grams": 1048 }],
+    "shelfLifeDays": 5,
+    "pricePer100g": 12,
+    "priceSource": "mock"
   }
 ]

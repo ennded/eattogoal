@@ -306,6 +306,7 @@ export default function PlanScreen() {
             <Button title="Open My dishes" variant="secondary" onPress={() => router.push('/own-dish')} disabled={busy} testID="own-left-out-open" />
           </InfoCard>
         ) : null}
+        {plan.wantedNotes?.length ? <InfoCard title="Foods you want" lines={plan.wantedNotes} testID="wanted-notes" /> : null}
         {isDraft && estimate?.unchecked ? <UncheckedHomeCard disabled={busy} onCheck={() => setHomeOpen(true)} /> : null}
         {lowWeight}
         {changed && !lowWeight ? (

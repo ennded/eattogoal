@@ -13,11 +13,11 @@ export const SIDE_FOR_DISH: Record<string, MainSideId> = {
 };
 
 /** Also a breakfast, with its roti or poli. `pairMeal` never gives these dal or curd. */
-export const BREAD_BREAKFASTS = ['Anda Bhurji', 'Akuri', 'Paneer Bhurji', 'Moong or Matki Usal'];
+export const BREAD_BREAKFASTS = ['Anda Bhurji', 'Akuri', 'Paneer Bhurji', 'Moong or Matki Usal', 'Tofu Bhurji'];
 
 /** Full meals, bread and rice dishes. They are never given a side. */
 export const FULL_MEALS = [
-  'Varan Bhaat', 'Masale Bhat', 'Thayir Sadam', 'Bisi Bele Bath', 'Chitranna', 'Ven Pongal', 'Bajre ki Khichdi', 'Tehri', 'Besan ki Masala Roti', 'Dal Peethi',
+  'Varan Bhaat', 'Masale Bhat', 'Thayir Sadam', 'Bisi Bele Bath', 'Chitranna', 'Ven Pongal', 'Bajre ki Khichdi', 'Tehri', 'Besan ki Masala Roti', 'Dal Peethi', 'Masala Oats', 'Quinoa Upma', 'Avocado Paratha',
 ];
 /** Salads: a snack here, because a snack is one small dish. */
 export const SALADS = ['Khamang Kakdi', 'Kosambari', 'Moong Sprouts Salad'];

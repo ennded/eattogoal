@@ -1,7 +1,7 @@
 import { Types, type HydratedDocument } from 'mongoose';
 import { dayMisses, type PlanBuiltWith, type PlanDayResponse, type PlanResponse, type WeekDay } from '@eat2goal/shared';
 import type { MealPlanDocument, PlanDayDocument, PlanDayTotals, PlanMealDocument } from '../../models/MealPlan.js';
-import { openBuiltWith } from '../../services/planner/builtWith.js';
+import { openBuiltWith, openWantedNotes } from '../../services/planner/builtWith.js';
 import { noteKey, type AllergyNote } from '../../services/planner/allergyNotes.js';
 import { dayText, parseDay } from '../../services/planner/planDates.js';
 
@@ -82,6 +82,7 @@ export function toPlanDto(plan: HydratedDocument<MealPlanDocument>, notes: Reado
   const ownNames = new Set(plan.days.flatMap((day) => day.meals.filter((m) => m.isOwn).map((m) => m.name)));
   const leftOut = plan.status === 'draft' ? (plan.ownDishesLeftOut ?? []).filter((name) => !ownNames.has(name)) : [];
   const builtWith = openBuiltWith(plan);
+  const wantedNotes = plan.status === 'draft' ? openWantedNotes(plan) : [];
   return {
     id: plan._id.toString(),
     weekStart: dayText(plan.weekStart),
@@ -99,5 +100,6 @@ export function toPlanDto(plan: HydratedDocument<MealPlanDocument>, notes: Reado
     ...(plan.groceryAtBuild ? { groceryAtBuild: { totalInr: plan.groceryAtBuild.totalInr, budgetInr: plan.groceryAtBuild.budgetInr } } : {}),
     ...(plan.status === 'approved' && plan.grocery?.byMeal?.length ? { canChange: true } : {}),
     ...(leftOut.length > 0 ? { ownDishesLeftOut: leftOut } : {}),
+    ...(wantedNotes.length > 0 ? { wantedNotes } : {}),
   };
 }

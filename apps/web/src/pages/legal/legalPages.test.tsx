@@ -72,7 +72,7 @@ describe('/privacy', () => {
     const claims = screen.getAllByRole('listitem').map((row) => row.textContent ?? '').filter((row) => /encrypt/i.test(row));
     expect(claims).toHaveLength(3);
     expect(claims[0]).toMatch(/^Your saved Swiggy login is encrypted/);
-    for (const field of ['name', 'age', 'gender', 'height', 'weight log', 'goal', 'activity', 'workout days', 'daily targets', 'diet', 'allergies', 'dislike or avoid', 'health check']) {
+    for (const field of ['name', 'age', 'gender', 'height', 'weight log', 'goal', 'activity', 'workout days', 'daily targets', 'diet', 'allergies', 'dislike, avoid or want', 'health check']) {
       expect(claims[1]).toContain(field);
     }
     expect(claims[2]).toMatch(/^Not encrypted this way: .*region.*budget.*pinned meals.*daily totals.*dish ratings.*grocery lists.*could read these.*hint about your calories, diet or allergies/);

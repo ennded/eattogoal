@@ -319,8 +319,11 @@ export {
   foodSearchQuerySchema,
   foodChoiceSchema,
   foodChoicesResponseSchema,
+  wantedFoodsRequestSchema,
+  wantedFoodSchema,
+  wantedFoodsResponseSchema,
 } from './profile/edit.js';
-export type { SaveBodyRequest, SaveFoodHabitsRequest, WeightEntry, WeightLogResponse, CalorieChange, FoodChoice } from './profile/edit.js';
+export type { SaveBodyRequest, SaveFoodHabitsRequest, WeightEntry, WeightLogResponse, CalorieChange, FoodChoice, WantedFood, WantedFoodsRequest } from './profile/edit.js';
 
 export { healthCheckSchema, healthConditionsFor, isEligible } from './profile/healthCheck.js';
 export type { HealthCheck, HealthCondition } from './profile/healthCheck.js';
@@ -344,6 +347,7 @@ export {
   planMealKindSchema,
   pinnedMealSchema,
   avoidFoodIdsSchema,
+  wantFoodIdsSchema,
   pinnedMealsSchema,
   savePinnedMealsRequestSchema,
   saveAvoidFoodsRequestSchema,

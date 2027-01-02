@@ -5,6 +5,7 @@ import {
   changeDish,
   dishOptions,
   findOutdatedMeals,
+  isPlainFruit,
   isUsable,
   mealName,
   mealTypeSchema,
@@ -16,6 +17,7 @@ import {
   swapMeal,
   swapMealRequestSchema,
   undoPlanRequestSchema,
+  wholeFruitFor,
   worseMisses,
   type ChangeResult,
   type ChangedPlanResponse,
@@ -101,12 +103,22 @@ const refusals: Record<string, () => ApiError> = {
   never: () => new ApiError(409, 'DISH_BLOCKED', 'You asked us never to show this dish.'),
   in_meal: () => new ApiError(409, 'DISH_IN_MEAL', 'This dish is already in this meal.'),
   same_dish: () => new ApiError(409, 'DISH_IN_WEEK', 'Another version of this dish is already in this week.'),
+  drink_slot: () => new ApiError(409, 'DISH_BLOCKED', 'Drinks go with breakfast or a snack only.'),
+  juice_limit: () => new ApiError(409, 'DISH_BLOCKED', 'At most one glass of fruit juice a day.'),
   meal_full: () => new ApiError(409, 'MEAL_FULL', 'You cannot add more dishes to this meal.'),
 };
 const refusal = (reason: string) =>
   refusals[reason]?.() ?? new ApiError(409, 'DISH_BLOCKED', 'This dish cannot be chosen here.');
 
-function toDish({ recipe, fitted, blocked, day, belowFloor, tooMuchSoya }: DishOption, before: WeekDay, { profile, targets }: PlanContext): PlanDish {
+/** The plain fruit to suggest in place of a juice, when this user may have it in this meal. */
+function wholeFruitOf({ recipe }: DishOption, days: WeekDay[], context: PlanContext, ref: MealRef, change: 'swap' | 'add'): PlanDish['wholeFruit'] {
+  const name = wholeFruitFor(recipe, context.foods);
+  const fruit = name && context.recipes.find((r) => isPlainFruit(r, context.foods) && context.foods[r.ingredients[0]!.foodId]!.name === name);
+  const option = fruit ? dishOptions(days, context, ref, change, [fruit])[0] : undefined;
+  return option && !option.blocked ? { recipeId: option.recipe.id, name: option.recipe.name } : undefined;
+}
+
+function toDish({ recipe, fitted, blocked, day, belowFloor, tooMuchSoya }: DishOption, before: WeekDay, { profile, targets }: PlanContext, wholeFruit?: PlanDish['wholeFruit']): PlanDish {
   const { homeMeasure, kcal, protein, carbs, fat, costInr } = fitted;
   return {
     recipeId: recipe.id,
@@ -121,6 +133,7 @@ function toDish({ recipe, fitted, blocked, day, belowFloor, tooMuchSoya }: DishO
     misses: worseMisses(before, day, targets),
     belowFloor,
     tooMuchSoya,
+    ...(wholeFruit ? { wholeFruit } : {}),
   };
 }
 
@@ -305,7 +318,7 @@ export function addChangeRoutes(router: Router, now: () => Date): void {
       const found = context.recipes.filter((r) => (!recipeId || r.id === recipeId.toLowerCase()) && words.every((word) => r.name.toLowerCase().includes(word)));
       // Without a search only dishes that can be chosen. A search also finds the others, and says why they are blocked.
       const options = dishOptions(days, context, { date, slot }, change, found, portion).filter((o) => words.length > 0 || recipeId || !o.blocked);
-      const body: PlanDishesResponse = { before: before.totals, dishes: options.slice(0, MAX_DISHES).map((o) => toDish(o, before, context)) };
+      const body: PlanDishesResponse = { before: before.totals, dishes: options.slice(0, MAX_DISHES).map((o) => toDish(o, before, context, wholeFruitOf(o, days, context, { date, slot }, change))) };
       res.json(body);
     } catch (err) {
       next(err);

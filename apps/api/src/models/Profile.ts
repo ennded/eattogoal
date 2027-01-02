@@ -63,6 +63,8 @@ export interface IProfile {
   // Meal planner: pinned meals and the "I avoid" list (Food ids)
   pinnedMeals: IPinnedMeal[];
   avoidFoodIds: Types.ObjectId[];
+  /** "Foods I want" (Food ids), first wish first. Only encrypted, see profileStore.ts. */
+  wantFoodIds: Types.ObjectId[];
   // About-you completion flag
   aboutYouComplete?: boolean;
   // Computed targets

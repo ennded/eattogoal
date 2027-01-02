@@ -3,6 +3,7 @@ import { mealSplit } from '../nutrition/mealSplit.js';
 import type { MealType } from '../schemas/enums.js';
 import { BUDGET_WARNING, SLOTS, isDayNumberWarning, portionsFor, reviewItems, scoreContextFor, type DayContext, type PlannedMealItem } from './buildDay.js';
 import { eatenRecipeSet, summarizeWeek, type WeekDay, type WeekMeal, type WeekSummary } from './buildWeek.js';
+import { DRINK_SLOTS, JUICE_GLASS_GRAMS, isDrink, juiceGrams } from './drinks.js';
 import { dietFits, rejectReason, slotCalorieShare } from './filter.js';
 import { isOtherVersion, mealName, recipeOfMeal } from './pairMeal.js';
 import { isPlainFruit } from './plainFruit.js';
@@ -22,7 +23,7 @@ export const MAX_ADDED_PER_MEAL = 2;
 export type DishChange = 'swap' | 'add';
 
 /** Why a dish can never be chosen here. Missing a target is not in this list: that is a warning. */
-export type DishBlock = 'allergen' | 'diet' | 'avoided_ingredient' | 'never' | 'in_meal' | 'meal_full' | 'same_dish';
+export type DishBlock = 'allergen' | 'diet' | 'avoided_ingredient' | 'never' | 'in_meal' | 'meal_full' | 'same_dish' | 'drink_slot' | 'juice_limit';
 
 export interface DishOption {
   recipe: PlannerRecipe;
@@ -114,6 +115,14 @@ export function hasOtherVersion(days: WeekDay[], context: PlanContext, recipe: P
   return recipe.sameDish !== undefined && context.recipes.some((r) => planned.has(r.id) && isOtherVersion(r, recipe));
 }
 
+/** Grams of fruit juice in these meals, also from the user's own dishes. */
+function juiceOfMeals(meals: WeekMeal[], context: PlanContext): number {
+  return meals.reduce((sum, m) => {
+    const recipe = m.kind === 'recipe' ? recipeOfMeal(m, context) : undefined;
+    return recipe ? sum + juiceGrams(recipe, context.foods) * m.portion : sum;
+  }, 0);
+}
+
 function blockOf(recipe: PlannerRecipe, ref: MealRef, change: DishChange, days: WeekDay[], day: WeekDay, newMeals: WeekMeal[], context: PlanContext): DishBlock | null {
   const { profile } = context;
   if (recipe.allergens.some((a) => profile.allergens.includes(a))) return 'allergen';
@@ -122,6 +131,8 @@ function blockOf(recipe: PlannerRecipe, ref: MealRef, change: DishChange, days: 
   if (profile.neverRecipeIds.includes(recipe.id)) return 'never';
   const now = day.meals.filter((m) => m.slot === ref.slot);
   if (now.some((m) => m.recipeId === recipe.id)) return 'in_meal';
+  if (isDrink(recipe, context.foods) && !DRINK_SLOTS.includes(ref.slot)) return 'drink_slot';
+  if (juiceGrams(recipe, context.foods) > 0 && juiceOfMeals(newMeals, context) > JUICE_GLASS_GRAMS + 0.5) return 'juice_limit';
   if (change === 'add' && now.filter((m) => m.isAdded).length >= MAX_ADDED_PER_MEAL) return 'meal_full';
   if (mealClashes(newMeals.filter((m) => m.slot === ref.slot), context)) return 'diet';
   return hasOtherVersion(days, context, recipe) ? 'same_dish' : null;
@@ -154,7 +165,7 @@ export function dishOptions(days: WeekDay[], context: PlanContext, ref: MealRef,
   return candidates
     .map((recipe): DishOption => {
       const small = portionsFor(forDay, ref.slot, recipe);
-      const portions = recipe.isOwn ? [portionAt(recipe, ownPortion, context.foods)] : change === 'add' ? [portionAt(recipe, 1, context.foods)] : small.length > 0 ? small : portionOptions(recipe, context.foods).slice(0, 1);
+      const portions = recipe.isOwn ? [portionAt(recipe, ownPortion, context.foods)] : change === 'add' || juiceGrams(recipe, context.foods) > 0 ? [portionAt(recipe, 1, context.foods)] : small.length > 0 ? small : portionOptions(recipe, context.foods).slice(0, 1);
       const isNew = !recipe.isOwn && eaten.size > 0 && !eaten.has(recipe.id);
       const best = portions
         .map((fitted) => {

@@ -20,8 +20,10 @@ describe('home measures', () => {
   });
 
   it('never guesses: our own estimates, close matches and unknown foods are in grams only', () => {
-    for (const name of ['Banana', 'Toor Dal', 'Soya Chunks', 'Paneer', 'constructor']) expect(homeMeasuresOf(name), name).toEqual([]);
-    expect(amountToGrams(1, 'piece', 'Banana')).toBeNull();
+    for (const name of ['Toor Dal', 'Soya Chunks', 'Paneer', 'constructor']) expect(homeMeasuresOf(name), name).toEqual([]);
+    // USDA has a medium banana, but not "1 piece": a piece is a medium one. Chia seeds have no spoon weight there.
+    expect(amountToGrams(1, 'medium', 'Banana')).toBe(118);
+    expect(homeMeasuresOf('Chia Seeds')).toEqual([]);
     expect(amountToGrams(1, 'large', 'Potato')).toBeNull();
     expect(amountToGrams(0, 'g', 'Onion')).toBeNull();
   });

@@ -1324,6 +1324,7 @@
   },
   {
     "name": "Tofu Bhurji with Roti (Scrambled Tofu, Flatbread)",
+    "sameDish": "tofu-bhurji",
     "ingredients": [
       { "foodName": "Tofu", "rawGrams": 120 },
       { "foodName": "Tomato", "rawGrams": 40 },
@@ -2607,6 +2608,30 @@
     "styles": ["home"],
     "tags": ["fruit"],
     "servingMeasure": { "portionMeasureName": "1 bowl", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Santra Juice (Orange Juice)",
+    "ingredients": [
+      { "foodName": "Orange Juice", "rawGrams": 248 }
+    ],
+    "mealTypes": ["breakfast", "snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["drink"],
+    "servingMeasure": { "portionMeasureName": "1 glass", "quantity": 1 },
+    "seasonings": []
+  },
+  {
+    "name": "Seb Juice (Apple Juice)",
+    "ingredients": [
+      { "foodName": "Apple Juice", "rawGrams": 248 }
+    ],
+    "mealTypes": ["breakfast", "snack"],
+    "regions": ["pan_indian"],
+    "styles": ["home"],
+    "tags": ["drink"],
+    "servingMeasure": { "portionMeasureName": "1 glass", "quantity": 1 },
     "seasonings": []
   }
 ]

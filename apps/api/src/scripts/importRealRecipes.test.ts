@@ -98,7 +98,7 @@ describe('regionsFor', () => {
   it('the saved file has both new regions, and the older ones stay', async () => {
     const saved = await readDataFile<RealRecipeRow[]>('realRecipes');
     const count = (region: string) => saved.filter((r) => r.regions.includes(region)).length;
-    expect([count('west_indian'), count('east_indian'), count('gujarati'), count('bengali'), count('pan_indian')]).toEqual([14, 7, 5, 3, 14]);
+    expect([count('west_indian'), count('east_indian'), count('gujarati'), count('bengali'), count('pan_indian')]).toEqual([14, 7, 5, 3, 20]);
   });
 });
 
@@ -131,8 +131,9 @@ describe('sideFor', () => {
     expect(both.map((r) => [r.name.split(' (')[0], r.mainSide, r.mealTypes])).toEqual(expect.arrayContaining([
       ['Moong or Matki Usal', 'poli', ['breakfast', 'lunch', 'dinner']], ['Paneer Bhurji', 'roti', ['breakfast', 'dinner']],
       ['Anda Bhurji', 'roti', ['breakfast', 'dinner']], ['Akuri', 'roti', ['breakfast', 'dinner']],
+      ['Tofu Bhurji', 'roti', ['breakfast', 'lunch', 'dinner']],
     ]));
-    expect(both).toHaveLength(4);
+    expect(both).toHaveLength(5);
   });
   it('any other dish with a side is for lunch and dinner only', () => {
     expect(mealTypesFor({ localName: 'Kadala Curry', state: 'Kerala', region: 'South', meals: ['breakfast', 'lunch'] })).toEqual(['lunch']);
@@ -175,9 +176,20 @@ describe('realRecipes.json', () => {
       expect([computed.dietType, computed.jainSafe], row.name).toEqual([safety.dietType, safety.notJain.length === 0]);
     });
 
+    // "Only if the user picks it": six dishes, each with its food and source. Three wait for an amount that has no source.
+    const special = saved.filter((r) => r.onlyIfPicked);
+    expect(Object.fromEntries(special.map((r) => [r.name.split(' (')[0], r.onlyIfPicked]))).toEqual({
+      'Masala Oats': 'Oats', 'Overnight Oats': 'Oats', 'Tofu Bhurji': 'Tofu', 'Avocado Toast': 'Avocado', 'Quinoa Upma': 'Quinoa', 'Peanut Butter Banana Smoothie': 'Peanut Butter',
+    });
+    for (const row of special) {
+      expect(row.source, row.name).toBeTruthy();
+      expect(row.ingredients.find((i) => i.foodName === row.onlyIfPicked)?.rawGrams, row.name).toBeGreaterThan(0);
+    }
+    expect(all.filter((r) => r.useTag === 'Only if the user picks it' && !special.some((s) => s.name.startsWith(`${r.localName} (`))).map((r) => r.localName).sort()).toEqual(['Avocado Paratha', 'Homemade Muesli', 'Oats Chilla']);
+
     // Each link has a home recipe and at least one of ours.
     const keys = (rows: { sameDish?: string }[]) => [...new Set(rows.flatMap((r) => r.sameDish ?? []))].sort();
-    expect(keys(saved)).toHaveLength(18);
+    expect(keys(saved)).toHaveLength(19);
     expect(keys(ours)).toEqual(keys(saved));
   });
 

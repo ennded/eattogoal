@@ -8,7 +8,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { readFile, writeFile } from 'node:fs/promises';
 import pino from 'pino';
-import { calculateTargets, type ActivityLevel, type MainGoal, type Sex } from '@eat2goal/shared';
+import { calculateTargets, dishesWith, type ActivityLevel, type MainGoal, type PlannerRecipe, type Sex } from '@eat2goal/shared';
 import { createApp } from '../app.js';
 import { FoodModel } from '../models/Food.js';
 import { GroceryItemModel } from '../models/GroceryItem.js';
@@ -19,7 +19,7 @@ import { UserModel } from '../models/User.js';
 import { signAccessToken } from '../routes/auth/jwtUtils.js';
 import { importSampleData } from '../seed.js';
 import { MockGoalParser } from '../services/goal/GoalParser.js';
-import { openBuiltWith } from '../services/planner/builtWith.js';
+import { openBuiltWith, openWantedNotes } from '../services/planner/builtWith.js';
 import { updateProfile } from '../services/profile/profileStore.js';
 import { ConsoleSmsProvider } from '../services/sms/SmsProvider.js';
 import { startMongoMemory, stopMongoMemory } from '../test/mongoMemory.js';
@@ -33,6 +33,7 @@ import { readAllRecipes, readDataFile } from './checkRecipes.js';
  *   npm run measure-plans --workspace=@eat2goal/api                    all 7 made-up bodies, each with 2 random seeds (some minutes)
  *   npm run measure-plans --workspace=@eat2goal/api -- --bodies 1      a quick look, 1 seed
  * More options: --leave-out-doubles (without the 18 versions in LEFT_OUT), --only after, --processes 1 (low on memory), --save file.json,
+ * --want "Oats,Tofu" (only this: how often foods from "Foods I want" are in the week, each alone and all together),
  * --against file.json (with --only after: compares with weeks that an earlier version of the code saved)
  */
 interface Row { group: string; label: string; goal?: MainGoal; diet?: string; allergens?: string[]; region?: string }
@@ -80,7 +81,7 @@ const isLeftOut = (r: { name: string; sameDish?: string; source?: unknown }) =>
   r.sameDish !== undefined && (r.source ? LEFT_OUT.home : LEFT_OUT.ours).includes(r.name.split(' (')[0]!);
 type Pool = 'before' | 'after';
 
-interface Job { row: number; body: number; seed: number; budget: number; basics: boolean; pool: Pool; leaveOut: boolean }
+interface Job { row: number; body: number; seed: number; budget: number; basics: boolean; pool: Pool; leaveOut: boolean; /** Names for "Foods I want". */ want?: string[] }
 interface Result extends Job {
   plan: boolean;
   daysPass: boolean;
@@ -89,6 +90,8 @@ interface Result extends Job {
   listInr: number;
   ms: number;
   dishes: string[];
+  /** Every meal with its portion and numbers, to compare two versions of the code exactly. */
+  week: string;
   /** Share of the planned dishes that are home recipes. Fruit next to a meal is not a planned dish. */
   homeShare: number;
   /** Vegetables and fruit, raw grams per day. Fruit without peel, as it is eaten. */
@@ -98,6 +101,9 @@ interface Result extends Job {
   fruitGrams: number;
   /** Food name -> what the week uses, and the full packs to buy. */
   foods: Record<string, { usedInr: number; packsInr: number }>;
+  /** Each food of `want` -> meals with it in the week. */
+  wanted?: Record<string, number>;
+  wantedNotes?: string[];
 }
 
 const JWT_SECRET = 'mock-jwt-secret-32-characters-long!!';
@@ -156,6 +162,7 @@ async function run(job: Job): Promise<Result> {
     mainGoal, addOns: [], ...body, activityLevel: activity, workoutDaysPerWeek: 2, dietType: row.diet ?? 'veg', allergens: row.allergens ?? [], dislikes: [],
     foodStyle: 'home', region: row.region ?? 'north_indian', weeklyBudgetInr: job.budget, householdSize: 1, treatMealsPerWeek: 0, healthEligible: true, dataProcessingConsent: true,
     aboutYouComplete: true, targets: calculateTargets({ ...BODIES[job.body]!, mainGoal, addOns: [], indianAdjustment: false }),
+    ...(job.want ? { wantFoodIds: (await FoodModel.find({ name: { $in: job.want } }).select('_id').lean()).map((f) => f._id) } : {}),
   };
   await updateProfile(user._id.toString(), (profile) => void Object.assign(profile, answers), { create: true });
   const token = signAccessToken(user._id.toString(), 'user', JWT_SECRET);
@@ -172,7 +179,7 @@ async function run(job: Job): Promise<Result> {
   const from = performance.now();
   const made = await call('POST', '/plans');
   const ms = performance.now() - from;
-  const none: Result = { ...job, plan: false, daysPass: false, kcalClose: false, fitsBudget: false, listInr: 0, ms, dishes: [], homeShare: 0, vegGrams: 0, potatoGrams: 0, fruitGrams: 0, foods: {} };
+  const none: Result = { ...job, plan: false, daysPass: false, kcalClose: false, fitsBudget: false, listInr: 0, ms, dishes: [], week: '', homeShare: 0, vegGrams: 0, potatoGrams: 0, fruitGrams: 0, foods: {} };
   if (made.status === 409 && made.body.error.code === 'NO_SAFE_PLAN') return none;
   if (made.status !== 201) throw new Error(`${row.label}: ${JSON.stringify(made.body)}`);
   const plan = (await MealPlanModel.findOne({ userId: user._id }).lean())!;
@@ -190,6 +197,15 @@ async function run(job: Job): Promise<Result> {
     foods[name] = { usedInr: (item.neededGrams * (prices.get(name) ?? 0)) / 100, packsInr: item.costInr ?? 0 };
   }
   const dishes = plan.days.flatMap((d) => d.meals.filter((m) => m.kind === 'recipe' && !m.isAdded).map((m) => m.recipeId!.toString()));
+  const wanted: Record<string, number> = {};
+  if (job.want) {
+    const recipes = (await RecipeModel.find({ status: 'approved' }).lean()).map((r) => ({ id: r._id.toString(), ingredients: r.ingredients.map((i) => ({ foodId: i.foodId.toString(), rawGrams: i.rawGrams })) })) as PlannerRecipe[];
+    const planned = plan.days.flatMap((d) => d.meals.filter((m) => m.kind === 'recipe').map((m) => m.recipeId!.toString()));
+    for (const [id, { name }] of names) {
+      const ids = new Set(dishesWith(id, job.want.includes(name) ? recipes : []).map((r) => r.id));
+      if (job.want.includes(name)) wanted[name] = planned.filter((p) => ids.has(p)).length;
+    }
+  }
   const home = new Set((await RecipeModel.find({ source: { $exists: true } }).select('_id').lean()).map((r) => r._id.toString()));
   return {
     ...none,
@@ -199,11 +215,13 @@ async function run(job: Job): Promise<Result> {
     fitsBudget: plan.groceryAtBuild!.totalInr <= job.budget,
     listInr: plan.groceryAtBuild!.totalInr,
     dishes,
+    week: JSON.stringify(plan.days.map((d) => d.meals.map((m) => [m.slot, m.kind, m.name, m.portion, m.kcal, m.protein, m.costInr, m.sides ?? []]))),
     homeShare: dishes.filter((id) => home.has(id)).length / dishes.length,
     vegGrams: grams.vegetable,
     potatoGrams: grams.potato,
     fruitGrams: grams.fruit,
     foods,
+    ...(job.want ? { wanted, wantedNotes: openWantedNotes(plan) } : {}),
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
@@ -258,6 +276,30 @@ export function tableOf(results: Result[]): string[] {
   return lines;
 }
 
+/** How often picked foods are in the week, for lose, gain and muscle. */
+async function measureWanted(foods: string[], processes: number): Promise<void> {
+  const sets = [...foods.map((f) => [f]), ...(foods.length > 1 ? [foods] : [])];
+  const goals = ROWS.flatMap((r, i) => (r.group === 'Goal' ? [i] : []));
+  const jobs = goals.flatMap((row) => BODIES.flatMap((_b, body) => [1500, 2500].flatMap((budget) => sets.map((want): Job => ({ row, body, seed: 0, budget, basics: false, pool: 'after', leaveOut: true, want })))));
+  const results = (await Promise.all(Array.from({ length: processes }, (_, i) => inProcess(jobs.filter((_j, n) => n % processes === i))))).flat();
+  const same = (a: string[], b: string[]) => a.join() === b.join();
+  for (const row of goals) {
+    for (const want of sets) {
+      const list = results.filter((r) => r.row === row && same(r.want!, want));
+      const made = list.filter((r) => r.plan);
+      const times = want.map((f) => `${f} ${[0, 1, 2, 3, 4, 5].map((n) => made.filter((r) => Math.min(r.wanted![f]!, 5) === n).length).join('/')}`);
+      console.log(`${ROWS[row]!.label} | weeks with 0/1/2/3/4/5+ meals: ${times.join(', ')} | ${made.length} weeks, all days pass ${percent(made, (r) => r.daysPass)}%, calories close ${percent(made, (r) => r.kcalClose)}%, in budget ${percent(made, (r) => r.fitsBudget)}%`);
+    }
+  }
+  const notes = new Map<string, number>();
+  for (const note of results.flatMap((r) => r.wantedNotes ?? [])) notes.set(note, (notes.get(note) ?? 0) + 1);
+  console.log([...notes].sort((a, b) => b[1] - a[1]).map(([note, n]) => `${n} x ${note}`).join('\n'));
+  // The slowest ones again, alone.
+  const alone = await runAll([...results].sort((a, b) => b.ms - a.ms).slice(0, 6));
+  const top = alone.sort((a, b) => b.ms - a.ms)[0]!;
+  console.log(`Slowest plan: ${(top.ms / 1000).toFixed(1)} s (${ROWS[top.row]!.label}, Rs ${top.budget}, ${top.want!.join(', ')})`);
+}
+
 async function main(): Promise<void> {
   const at = process.argv.indexOf('--bodies');
   const bodies = at < 0 ? BODIES : BODIES.slice(0, Number(process.argv[at + 1]));
@@ -265,6 +307,8 @@ async function main(): Promise<void> {
   const option = (name: string) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined);
   const leaveOut = process.argv.includes('--leave-out-doubles');
   const only = option('--only');
+  const want = option('--want');
+  if (want) return measureWanted(want.split(',').map((f) => f.trim()), Number(option('--processes') ?? 1));
   const against = option('--against');
   const made = (['before', 'after'] as const).filter((p) => only === undefined || only === p);
   if (against && made.join() !== 'after') throw new Error('--against needs --only after');

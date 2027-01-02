@@ -25,7 +25,7 @@ const TARGETS = { calcVersion: '1.0.0', calories: 1800, protein: 70, fat: 50, ca
 const ANSWERS = {
   name: 'Zorawar', age: 37, sex: 'female', heightCm: 161, weightKg: 63.5, weightsHistory: [{ date: new Date('2026-12-01T06:00:00Z'), weightKg: 63.5 }],
   targetWeightKg: 58, targetDate: new Date('2027-03-01T00:00:00Z'), mainGoal: 'eat_healthy', addOns: ['home_style'], activityLevel: 'light', workoutDaysPerWeek: 2,
-  targets: TARGETS, dietType: 'veg', allergens: ['peanut', 'milk'], dislikes: ['karela'], avoidFoodIds: [new Types.ObjectId()], healthEligible: true,
+  targets: TARGETS, dietType: 'veg', allergens: ['peanut', 'milk'], dislikes: ['karela'], avoidFoodIds: [new Types.ObjectId()], wantFoodIds: [new Types.ObjectId()], healthEligible: true,
 };
 const PLAIN = { foodStyle: 'home', region: 'pan_indian', weeklyBudgetInr: 3000, householdSize: 2, treatMealsPerWeek: 1, aboutYouComplete: true, dataProcessingConsent: true, pinnedMeals: [] };
 
@@ -83,9 +83,11 @@ describe('the row in the database', () => {
   it('shows none of the answers, and the API gives all of them back', async () => {
     const user = await newUser();
     await expectNothingReadable(user.id);
-    expect(await readProfile(user.id)).toMatchObject({ ...PLAIN, ...ANSWERS, avoidFoodIds: [expect.anything()] });
+    expect(await readProfile(user.id)).toMatchObject({ ...PLAIN, ...ANSWERS, avoidFoodIds: [expect.anything()], wantFoodIds: [expect.anything()] });
+    // "Foods I want" can show an allergy or a diet, so the food is nowhere in the row.
+    expect(JSON.stringify(await raw(user.id))).not.toContain(String(ANSWERS.wantFoodIds[0]));
     const { body } = await user.call('get', '/profile');
-    expect(body).toMatchObject({ name: 'Zorawar', weightKg: 63.5, allergens: ['peanut', 'milk'], targetDate: '2027-03-01T00:00:00.000Z', avoidFoodIds: ANSWERS.avoidFoodIds.map(String), targets: TARGETS });
+    expect(body).toMatchObject({ name: 'Zorawar', weightKg: 63.5, allergens: ['peanut', 'milk'], targetDate: '2027-03-01T00:00:00.000Z', avoidFoodIds: ANSWERS.avoidFoodIds.map(String), wantFoodIds: ANSWERS.wantFoodIds.map(String), targets: TARGETS });
   });
 
   it('is encrypted from the first answer, and every step of About you keeps it so', async () => {
@@ -128,6 +130,18 @@ describe('an old row that was never encrypted', () => {
     expect((await user.call('put', '/profile/region', { region: 'south_indian' })).status).toBe(200);
     await expectNothingReadable(user.id);
     expect((await user.call('get', '/profile')).body).toEqual({ ...before, region: 'south_indian' });
+  });
+});
+
+describe('a row that was encrypted before "Foods I want" existed', () => {
+  it('can be read, and the next save adds the new field', async () => {
+    const user = await newUser();
+    const before = (await user.call('get', '/profile')).body;
+    await setRaw(user.id, { $unset: { 'sealed.wantFoodIds': 1 } });
+    const { status, body } = await user.call('get', '/profile');
+    expect([status, body]).toEqual([200, { ...before, wantFoodIds: [] }]);
+    expect((await user.call('put', '/profile/region', { region: 'south_indian' })).status).toBe(200);
+    await expectNothingReadable(user.id);
   });
 });
 

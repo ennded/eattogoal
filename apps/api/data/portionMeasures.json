@@ -5,5 +5,6 @@
   { "name": "1 cup", "ml": 240, "measured": true },
   { "name": "1 tbsp", "ml": 15, "measured": true },
   { "name": "1 plate", "grams": 300, "measured": false },
-  { "name": "1 piece", "grams": 150, "measured": false }
+  { "name": "1 piece", "grams": 150, "measured": false },
+  { "name": "1 glass", "ml": 240, "measured": true }
 ]

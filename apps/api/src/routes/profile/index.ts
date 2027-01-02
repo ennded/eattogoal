@@ -31,6 +31,7 @@ import { requireAuth } from '../../middleware/requireAuth.js';
 import type { GoalParser } from '../../services/goal/GoalParser.js';
 import { assertEligible, isWeightLossPaused, loadEligibleProfile } from '../../services/planner/plannerContext.js';
 import { readProfile, updateProfile } from '../../services/profile/profileStore.js';
+import { assertWantedFoodsFit } from '../../services/profile/wantedFoods.js';
 import { addWeighIn, toWeightEntries } from '../../services/profile/weightLog.js';
 import { recalculateTargets, toTargetsDto, withCalories } from '../../services/profile/targets.js';
 import { parseBody } from '../admin/validateBody.js';
@@ -174,6 +175,11 @@ export function createProfileRouter({ jwtSecret, goalParser, now = () => new Dat
       const userId = req.user!.sub;
       const data = parseBody(saveFoodHabitsRequestSchema, req.body);
       if (data.avoidFoodIds) await assertFoodsExist(data.avoidFoodIds);
+      if (data.wantFoodIds?.length) {
+        // The avoid list that will be saved: the new one, else the one that stays.
+        const avoidFoodIds = data.avoidFoodIds ?? ((await readProfile(userId, ['avoidFoodIds']))?.avoidFoodIds ?? []).map(String);
+        await assertWantedFoodsFit(data.wantFoodIds, { ...data, avoidFoodIds });
+      }
 
       const profile = await updateProfile(
         userId,
@@ -183,6 +189,7 @@ export function createProfileRouter({ jwtSecret, goalParser, now = () => new Dat
           p.dislikes = data.dislikes;
           p.foodStyle = data.foodStyle;
           p.region = data.region;
+          if (data.wantFoodIds) p.wantFoodIds = data.wantFoodIds.map((id) => new Types.ObjectId(id));
           if (data.avoidFoodIds) p.avoidFoodIds = data.avoidFoodIds.map((id) => new Types.ObjectId(id));
         },
         { create: true },
@@ -433,6 +440,7 @@ function toProfileDto(p: {
   aboutYouComplete?: boolean;
   pinnedMeals?: { recipeId: { toString(): string }; weekday: number; slot: string }[];
   avoidFoodIds?: { toString(): string }[];
+  wantFoodIds?: { toString(): string }[];
   targets?: {
     calcVersion: string;
     calories: number;
@@ -469,6 +477,7 @@ function toProfileDto(p: {
     aboutYouComplete: p.aboutYouComplete,
     pinnedMeals: (p.pinnedMeals ?? []).map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
     avoidFoodIds: (p.avoidFoodIds ?? []).map((id) => id.toString()),
+    wantFoodIds: (p.wantFoodIds ?? []).map((id) => id.toString()),
     targets: p.targets,
     /** The goal is "lose weight" and the weight is already low: no new weight-loss plans. */
     weightLossPaused: isWeightLossPaused(p),

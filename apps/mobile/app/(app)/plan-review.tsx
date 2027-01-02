@@ -237,6 +237,7 @@ export default function PlanReviewScreen() {
             <Button title="Open My dishes" variant="secondary" onPress={() => router.push('/own-dish')} disabled={busy} testID="own-left-out-open" />
           </InfoCard>
         ) : null}
+        {plan.wantedNotes?.length ? <InfoCard title="Foods you want" lines={plan.wantedNotes} testID="wanted-notes" /> : null}
         {estimate?.unchecked ? <UncheckedHomeCard disabled={busy} onCheck={() => setHomeOpen(true)} /> : null}
         <WeekSummary plan={plan} grocery={grocery.data} failed={grocery.isError} budget={profile.data?.weeklyBudgetInr} disabled={busy} onRaise={() => setBudgetOpen(true)} onHome={() => setHomeOpen(true)} />
         {plan.days.map((day) => {

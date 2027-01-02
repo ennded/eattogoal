@@ -36,6 +36,10 @@ export interface PlannerRecipe {
   sameDish?: string;
   /** A home recipe from a named source. */
   fromSource?: boolean;
+  /** Food id: the planner uses this dish only for a user who picked this food ("Foods I want"). */
+  onlyIfPicked?: string;
+  /** The planner never picks or swaps in this dish, but the user may: fruit juice, or an `onlyIfPicked` dish of a food the user did not pick. */
+  byHandOnly?: boolean;
   /** Set when this is a dish WITH its sides: which ones, what they are made of, and the dish alone. */
   sides?: MealSideId[];
   sideParts?: MealSide[];

@@ -46,6 +46,7 @@ function toRecipeDto(doc: HydratedDocument<RecipeDocument>): Recipe {
     ...(doc.source ? { source: { name: doc.source.name, url: doc.source.url } } : {}),
     ...(doc.optionalItems?.length ? { optionalItems: [...doc.optionalItems] } : {}),
     ...(doc.plainOil ? { plainOil: true } : {}),
+    ...(doc.onlyIfPicked ? { onlyIfPicked: doc.onlyIfPicked } : {}),
     computed: doc.computed,
   };
 }

@@ -358,6 +358,14 @@ describe('Add to my plan', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/own-dish/plan', params: { id: DISH, date: '2026-12-07', slot: 'lunch' } });
   });
 
+  it('a new plan says which picked food did not fit, and why', async () => {
+    const line = 'Oats did not fit this week: the groceries would go over your budget.';
+    answers['GET /plans/current'] = ok({ ...planBody(), wantedNotes: [line] });
+    answers['GET /plans/'] = ok(previewBody(planBody().id));
+    await open(PlanScreen);
+    expect(await screen.findByTestId('wanted-notes')).toHaveTextContent(new RegExp(line));
+  });
+
   it('a new plan says which own dishes it leaves out, with a link to My dishes', async () => {
     const plan: CurrentPlanResponse = { ...planBody(), ownDishesLeftOut: ['Palak paratha'] };
     answers['GET /plans/current'] = ok(plan);

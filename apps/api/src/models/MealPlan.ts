@@ -141,6 +141,8 @@ export interface MealPlanDocument {
   replaces?: Types.ObjectId;
   /** Names of the own dishes in the plan before this one, which a new plan never takes over. */
   ownDishesLeftOut?: string[];
+  /** Encrypted, see services/planner/builtWith.ts: the lines about "Foods I want" that did not fit. */
+  wantedNotes?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -293,6 +295,7 @@ const mealPlanSchema = new Schema<MealPlanDocument>(
     groceryAtBuild: { type: new Schema({ totalInr: num, budgetInr: num }, { _id: false }) },
     replaces: { type: Schema.Types.ObjectId, ref: 'MealPlan' },
     ownDishesLeftOut: { type: [String], default: undefined },
+    wantedNotes: { type: String },
   },
   // optimisticConcurrency: a save fails if the plan changed since it was read, so two swaps cannot overwrite each other.
   { timestamps: true, optimisticConcurrency: true },

@@ -129,11 +129,15 @@ describe('approve-recipes', () => {
 
   it('the list of the owner has every home dish, and the 16 near-duplicates only as comments', async () => {
     const text = await readFile(new URL('../../data/approve-home-dishes.txt', import.meta.url), 'utf-8');
-    const dishes = (await readDataFile<{ name: string }[]>('realRecipes')).map((r) => r.name);
+    const rows = await readDataFile<{ name: string; onlyIfPicked?: string }[]>('realRecipes');
+    // The special dishes are new: they stay draft until the owner approves them, so they are comments too.
+    const special = rows.filter((r) => r.onlyIfPicked).map((r) => r.name);
+    expect(special).toHaveLength(6);
+    const dishes = rows.filter((r) => !r.onlyIfPicked).map((r) => r.name);
     const duplicates = dishes.filter((name) => LEFT_OUT.home.includes(name.split(' (')[0]!));
     expect(duplicates).toHaveLength(16);
     expect(readList(text).sort()).toEqual(dishes.filter((name) => !duplicates.includes(name)).sort());
-    expect(text.split(/\r?\n/)).toEqual(expect.arrayContaining(duplicates.map((name) => `# ${name}`)));
+    expect(text.split(/\r?\n/)).toEqual(expect.arrayContaining([...duplicates, ...special].map((name) => `# ${name}`)));
   });
 
   it('approves only the dishes on the list, after "yes" and a backup', async () => {

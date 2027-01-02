@@ -14,7 +14,7 @@ export const DATA_WE_SAVE: readonly DataFact[] = [
     why: 'To know it is you. Google also sends your name and email when you log in. We do not save them.',
   },
   { data: 'Your age, gender, height, weight, weight log, goal and activity, and your name if you add it', why: 'To calculate your daily targets.' },
-  { data: 'Your diet, allergies, foods you avoid, region, budget and number of people', why: 'To choose dishes and amounts for you.' },
+  { data: 'Your diet, allergies, foods you avoid or want, region, budget and number of people', why: 'To choose dishes and amounts for you.' },
   {
     data: 'Your health check: only one yes or no',
     why: 'To show a doctor message instead of a plan when a plan is not right for you. We never ask or save which condition it is.',
@@ -53,7 +53,7 @@ export const NOT_SHARED = 'We do not use advertising, analytics or AI services.'
 /** The encrypted fields are SEALED_FIELDS in apps/api/src/services/profile/profileStore.ts, and `builtWith` of a plan. */
 export const PROTECTION: readonly string[] = [
   'Your saved Swiggy login is encrypted before it goes into our database.',
-  'These answers are encrypted in our database too: your name, age, gender, height, weight, weight log, goal, activity, workout days, daily targets, diet, allergies, the foods you dislike or avoid, and the health check. The target numbers we save with a plan are also encrypted.',
+  'These answers are encrypted in our database too: your name, age, gender, height, weight, weight log, goal, activity, workout days, daily targets, diet, allergies, the foods you dislike, avoid or want, and the health check. The target numbers we save with a plan, and its notes about foods you want, are also encrypted.',
   'The key is not in the database. Our server has it, because it needs your answers to make your plan.',
   'Not encrypted this way: your login number, region, food style, budget, number of people, treat meals, pinned meals, consent, meal plans with their dishes and daily totals, the dishes you make yourself, meal history, dish ratings, grocery lists, food at home, and your Swiggy cart and order details. People who run our database could read these. They can give a hint about your calories, diet or allergies.',
 ];

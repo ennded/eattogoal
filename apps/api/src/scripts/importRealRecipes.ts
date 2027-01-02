@@ -2,13 +2,13 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { jainExclusionFor, parseIngredient, parseServings, type AmountProblem, type FoodNutritionSource, type FoodWeight, type MainSideId, type RecipeSeasoning } from '@eat2goal/shared';
+import { DRINK_TAG, jainExclusionFor, parseIngredient, parseServings, type AmountProblem, type FoodNutritionSource, type FoodWeight, type MainSideId, type RecipeSeasoning } from '@eat2goal/shared';
 import { readDataFile } from './checkRecipes.js';
 import { dishSafety, fileAllergens, readSeasonings, type DishSafety } from './realRecipeSafety.js';
 import { SIDE_BREADS, mealTypesFor, regionsFor, sideFor } from './realRecipeSides.js';
 
 /**
- * Preview of the home recipes in data/real-recipes.json (only the ones marked "Ready to use"): which are ready, which
+ * Preview of the home recipes in data/real-recipes.json (only the ones marked "Ready to use" or "Only if the user picks it"): which are ready, which
  * wait for data or an answer, which foods we do not have, and which we may have already. It uses files only: no database, no
  * internet. It saves nothing, unless `--write` is added.
  *
@@ -18,8 +18,14 @@ import { SIDE_BREADS, mealTypesFor, regionsFor, sideFor } from './realRecipeSide
  *                                                                     links our versions of the same dish in data/recipes.json
  */
 const USE_TAG = 'Ready to use';
+/** These dishes are planned only for a user who picked this food in "Foods I want". */
+const PICK_TAG = 'Only if the user picks it';
+export const PICKED_FOOD: Record<string, string> = {
+  'Masala Oats': 'Oats', 'Oats Chilla': 'Oats', 'Overnight Oats': 'Oats', 'Homemade Muesli': 'Oats',
+  'Avocado Toast': 'Avocado', 'Avocado Paratha': 'Avocado', 'Quinoa Upma': 'Quinoa', 'Tofu Bhurji': 'Tofu', 'Peanut Butter Banana Smoothie': 'Peanut Butter',
+};
 /** A starting amount. The planner may change the portion. */
-export const PIECES_PER_PERSON = { bhakri: 2, roti: 2, ball: 1, pesarattu: 3 };
+export const PIECES_PER_PERSON = { bhakri: 2, roti: 2, ball: 1, pesarattu: 3, toast: 2 };
 /** Decided by the owner: too many unclear or hard-to-buy items. */
 export const LEFT_OUT = ['Avial', 'Labra', 'Machha Mahura', 'Sarson ka Saag', 'Poita Bhat with Aloo Pitika'];
 
@@ -106,7 +112,7 @@ export function convertDish(recipe: RealRecipe, weights: readonly FoodWeight[]):
 const PLAIN_WORDS = new Set('with and the or ki ka ke er for roti poli chawal bhat rice dahi bhakri curry masala sabzi bhaji gravy jain mini moongphali style ghar chunks'.split(' '));
 const SAME_WORD: Record<string, string> = { bhaat: 'bhat', bath: 'bhath', kakadi: 'kakdi', pohe: 'poha', chole: 'chana' };
 /** The same dish, but one of the names has an extra word. */
-const SAME_NAME: Record<string, string> = { kosambari: 'moong kosambari' };
+const SAME_NAME: Record<string, string> = { kosambari: 'moong kosambari', 'masala oats': 'savoury oats' };
 
 /** "Palak Paneer with Roti (Spinach...)" is palak, paneer. */
 function keyWords(name: string): Set<string> {
@@ -136,7 +142,7 @@ export interface Preview {
 }
 
 export function preview(recipes: RealRecipe[], weights: readonly (FoodWeight & { fdcId?: number })[], ourFoods: readonly string[], ourDishes: readonly string[]): Preview {
-  const dishes = recipes.filter((r) => r.useTag === USE_TAG && !LEFT_OUT.includes(r.localName)).map((r) => convertDish(r, weights));
+  const dishes = recipes.filter((r) => [USE_TAG, PICK_TAG].includes(r.useTag) && !LEFT_OUT.includes(r.localName)).map((r) => convertDish(r, weights));
   const missing = new Map<string, string[]>();
   for (const { recipe, ingredients, problems } of dishes) {
     for (const food of new Set([...ingredients.map((i) => i.food), ...problems.flatMap((p) => p.food ?? [])])) {
@@ -175,6 +181,7 @@ export interface RealRecipeRow {
   source: { name: string; url: string };
   optionalItems?: string[];
   plainOil?: boolean;
+  onlyIfPicked?: string;
 }
 
 /** "cream 2-3 tbsp (optional)" is "Cream": the amount in the source is for the whole pot. */
@@ -184,10 +191,17 @@ const optionalName = (text: string) => {
 };
 const wordKey = (name: string) => name.toLowerCase().replace(/\([^)]*\)/g, ' ').trim().replace(/[^a-z]+/g, '-');
 
+function pickedFood({ localName }: RealRecipe): string {
+  const food = PICKED_FOOD[localName];
+  if (!food) throw new Error(`${localName}: say in PICKED_FOOD which food the user has to pick`);
+  return food;
+}
+
 /** A ready dish as a row for the database, with its side, its source and what is optional. `ourFoods`: names of the Food table. */
 export function toRow(dish: ConvertedDish, ourVersions: readonly string[], ourFoods: ReadonlySet<string>): RealRecipeRow {
   const { recipe, ingredients, optional } = dish;
   const mainSide = sideFor(recipe);
+  const isDrinkName = /\bsmoothie\b/i.test(recipe.localName);
   const used = new Set(ingredients.map((i) => i.food));
   const maybe = [...new Set(optional.flatMap((o) => (o.food && ourFoods.has(o.food) && !used.has(o.food) ? [o.food] : [])))];
   const known = readSeasonings(recipe.spices);
@@ -199,14 +213,15 @@ export function toRow(dish: ConvertedDish, ourVersions: readonly string[], ourFo
     mealTypes: mealTypesFor(recipe),
     regions: regionsFor(recipe),
     styles: ['home'],
-    tags: ['home recipe'],
-    servingMeasure: /\broti$/i.test(recipe.localName) ? { portionMeasureName: '1 roti', quantity: PIECES_PER_PERSON.roti } : { portionMeasureName: mainSide ? '1 bowl' : '1 plate', quantity: 1 },
+    tags: ['home recipe', ...(isDrinkName ? [DRINK_TAG] : [])],
+    servingMeasure: /\broti$/i.test(recipe.localName) ? { portionMeasureName: '1 roti', quantity: PIECES_PER_PERSON.roti } : { portionMeasureName: isDrinkName ? '1 glass' : mainSide ? '1 bowl' : '1 plate', quantity: 1 },
     seasonings: [...known, ...extra],
     ...(mainSide ? { mainSide } : {}),
     ...(ourVersions.length > 0 ? { sameDish: wordKey(recipe.localName) } : {}),
     source: { name: recipe.sourceName, url: recipe.sourceUrl },
     ...(optional.length > 0 ? { optionalItems: optional.map((o) => optionalName(o.text)) } : {}),
     ...(recipe.mainIngredients.some((text) => /mustard oil preferred/i.test(text)) && !used.has('Mustard Oil') ? { plainOil: true } : {}),
+    ...(recipe.useTag === PICK_TAG ? { onlyIfPicked: pickedFood(recipe) } : {}),
   };
 }
 

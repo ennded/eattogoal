@@ -17,7 +17,7 @@ const check = (name: string) => checks.find((c) => shortName(c.name) === name)!;
 
 /** Written by hand, dish by dish. g gluten, k milk (curd), m mustard, p peanut, s soy, t sesame. Includes masala that is only "not sure". */
 const EXPECTED: Record<string, string> = {
-  'Chicken Curry': 'gm',
+  'Chicken Curry': 'gm', 'Santra Juice': '', 'Seb Juice': '',
   // Breakfast
   'Besan Chilla with Dahi': 'gkm', 'Tofu Bhurji with Roti': 'gms', 'Soya Besan Chilla': 'gms', 'Soya Upma': 'gms', 'Soya Pesarattu': 'gms',
   'Oats Idli with Sambar': 'gm', 'Idli Sambar': 'gm', 'Dosa with Peanut Chutney': 'gmp', 'Soya Thalipeeth with Dahi': 'gkmst', 'Moong Soya Dhirde': 'gms',
@@ -50,7 +50,7 @@ describe('allergens of the sample recipes', () => {
   });
 
   it('every recipe, old and new, says what its masala is', () => {
-    expect(recipes).toHaveLength(144);
+    expect(recipes).toHaveLength(146);
     for (const recipe of recipes) expect(Array.isArray(recipe.seasonings), recipe.name).toBe(true);
   });
 

@@ -6,6 +6,7 @@ import {
   WEEK_SEEDS,
   approvePlanRequestSchema,
   createPlanRequestSchema,
+  wantedLine,
   type CreatePlanRequest,
   type CurrentPlanResponse,
   type MakeWeekResult,
@@ -19,13 +20,14 @@ import { UserModel } from '../../models/User.js';
 import { ApiError } from '../../middleware/errorHandler.js';
 import { requireAuth } from '../../middleware/requireAuth.js';
 import { validateObjectIdParam } from '../../middleware/validateObjectIdParam.js';
+import { loadFoodNames } from '../../services/profile/wantedFoods.js';
 import { isAccountBlocked } from '../../services/account/blocked.js';
 import { loadShop } from '../../services/grocery/groceryList.js';
 import { loadAllergyNotes } from '../../services/planner/allergyNotes.js';
 import { approvedOn, assertNotReplaced, groceryOrderOf, replacedPlanIds, sharesDaysWith } from '../../services/planner/activePlans.js';
 import { addDays, dayText, daysBetween, indiaToday, parseDay } from '../../services/planner/planDates.js';
 import { readProfile } from '../../services/profile/profileStore.js';
-import { sealBuiltWith } from '../../services/planner/builtWith.js';
+import { sealBuiltWith, sealWantedNotes } from '../../services/planner/builtWith.js';
 import { assertWeightLossIsSafe, loadEligibleProfile, loadPlannerContext } from '../../services/planner/plannerContext.js';
 import type { PlanRunner } from '../../services/planner/planRunner.js';
 import { parseBody } from '../admin/validateBody.js';
@@ -170,8 +172,8 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
     const context = await loadPlannerContext(profile, moment, weekStart);
     const weekContext: WeekContext = {
       ...context,
-      // Own dishes are never picked by the planner. Here they are not even sent to it.
-      recipes: context.recipes.filter((r) => !r.isOwn),
+      // Own dishes, and dishes only the user may choose, are never picked by the planner. Here they are not even sent to it.
+      recipes: context.recipes.filter((r) => !r.isOwn && !r.byHandOnly),
       weekStart: dayText(weekStart),
       pins: profile.pinnedMeals.map((pin) => ({ recipeId: pin.recipeId.toString(), weekday: pin.weekday, slot: pin.slot })),
       treatMealsPerWeek: profile.treatMealsPerWeek ?? 0,
@@ -209,6 +211,9 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
       ),
     ];
 
+    const names = await loadFoodNames((made.wanted ?? []).map((w) => w.foodId));
+    const wantedNotes = (made.wanted ?? []).flatMap((w) => wantedLine(names.get(w.foodId) ?? 'One food', w) ?? []);
+
     const _id = new Types.ObjectId();
     const plan = await MealPlanModel.create({
       _id,
@@ -228,6 +233,7 @@ export function createPlansRouter({ jwtSecret, planner, now = () => new Date() }
       groceryAtBuild: { totalInr: listInr, budgetInr: weeklyBudgetInr },
       ...(replaces ? { replaces } : {}),
       ...(ownDishesLeftOut.length > 0 ? { ownDishesLeftOut } : {}),
+      ...(wantedNotes.length > 0 ? { wantedNotes: sealWantedNotes({ _id, userId: profile.userId }, wantedNotes) } : {}),
     });
     // Only one draft for the same days: older ones go once the new one is saved. `$lt`: of two at once, the last stays.
     await MealPlanModel.deleteMany({ userId, status: 'draft', _id: { $lt: plan._id }, weekStart: sharesDaysWith(weekStart) });

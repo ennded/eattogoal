@@ -130,15 +130,15 @@ describe('importSampleData: the shipped sample data', () => {
   it('imports every food, portion measure, grocery item and recipe with nothing skipped', async () => {
     const summary = await importSampleData(sampleData());
     expect(summary.skipped).toEqual([]);
-    expect(summary.inserted).toEqual({ foods: 86, portionMeasures: 7, groceryItems: 86, recipes: 144 });
+    expect(summary.inserted).toEqual({ foods: 99, portionMeasures: 8, groceryItems: 99, recipes: 146 });
   });
 
   it('every grocery item is a mock price, and every food has one', async () => {
     await importSampleData(sampleData());
     const items = await GroceryItemModel.find();
-    expect(items).toHaveLength(86);
+    expect(items).toHaveLength(99);
     expect(items.every((item) => item.priceSource === 'mock')).toBe(true);
-    expect(await GroceryItemModel.countDocuments({ priceSource: 'mock' })).toBe(86);
+    expect(await GroceryItemModel.countDocuments({ priceSource: 'mock' })).toBe(99);
     const foods = await FoodModel.find();
     const priced = new Set(items.flatMap((item) => item.foodIds.map((id) => id.toString())));
     for (const food of foods) expect(priced.has(food._id.toString()), food.name).toBe(true);
@@ -225,7 +225,7 @@ describe('importSampleData: the shipped sample data', () => {
   it('keeps every recipe in a sensible calorie range, so a day can be built', async () => {
     await importSampleData(sampleData());
     // Plain fruit is small: it goes next to a meal.
-    for (const recipe of await RecipeModel.find({ tags: { $ne: 'fruit' } })) {
+    for (const recipe of await RecipeModel.find({ tags: { $nin: ['fruit', 'drink'] } })) {
       const { kcal } = recipe.computed.nutrition;
       expect(kcal, recipe.name).toBeGreaterThanOrEqual(130);
       expect(kcal, recipe.name).toBeLessThanOrEqual(720);
@@ -273,13 +273,13 @@ describe('importSampleData: the shipped sample data', () => {
     const saved = (await RecipeModel.findOneAndUpdate({ name: 'Dal Tadka (Tempered Lentils)' }, { name: 'Dal Tadka' }).lean())!;
     await importSampleData(sampleData());
     expect((await RecipeModel.findById(saved._id).lean())?.name).toBe('Dal Tadka (Tempered Lentils)');
-    expect(await RecipeModel.countDocuments()).toBe(144);
+    expect(await RecipeModel.countDocuments()).toBe(146);
   });
 
   it('imports recipes as draft by default', async () => {
     await importSampleData(sampleData());
     expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(0);
-    expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(144);
+    expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(146);
   });
 });
 
@@ -287,7 +287,7 @@ describe('importSampleData: the dev-only approveRecipes option', () => {
   it('imports recipes as approved when asked', async () => {
     const summary = await importSampleData(sampleData(), { approveRecipes: true });
     expect(summary.skipped).toEqual([]);
-    expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(144);
+    expect(await RecipeModel.countDocuments({ status: 'approved' })).toBe(146);
     expect(await RecipeModel.countDocuments({ status: 'draft' })).toBe(0);
   });
 
@@ -306,7 +306,7 @@ describe('importSampleData: the dev-only approveRecipes option', () => {
     vi.stubEnv('NODE_ENV', 'production');
     try {
       const summary = await importSampleData(sampleData());
-      expect(summary.inserted.recipes).toBe(144);
+      expect(summary.inserted.recipes).toBe(146);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -329,8 +329,8 @@ describe('seedDatabase', () => {
     await expect(seed()).rejects.toThrow('grocery items saved by hand: 1)');
     expect(await everything()).toBe(before);
     expect((await itemFor('Toor Dal'))._id).toEqual(_id); // still linked to the food
-    expect(await GroceryItemModel.countDocuments()).toBe(86);
-    expect(await FoodModel.countDocuments()).toBe(86);
+    expect(await GroceryItemModel.countDocuments()).toBe(99);
+    expect(await FoodModel.countDocuments()).toBe(99);
   });
 
   it('refuses when an item was added by hand, also with a sample price or a food of its own, and changes nothing', async () => {
@@ -344,7 +344,7 @@ describe('seedDatabase', () => {
     expect(await mine()).toHaveLength(2);
     expect(await everything()).toBe(before);
     expect(await FoodModel.exists({ _id: ragi._id })).not.toBeNull();
-    expect(await GroceryItemModel.countDocuments()).toBe(88);
+    expect(await GroceryItemModel.countDocuments()).toBe(101);
   });
 
   it.each([
@@ -365,7 +365,7 @@ describe('seedDatabase', () => {
     await GroceryItemModel.updateOne({ _id }, { pricePer100g: 99 });
     await seed();
     expect(await itemFor('Rice')).toMatchObject({ pricePer100g, priceSource: 'mock' });
-    expect(await GroceryItemModel.countDocuments()).toBe(86);
+    expect(await GroceryItemModel.countDocuments()).toBe(99);
   });
 
   it('says the database name before it writes', async () => {

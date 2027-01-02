@@ -34,6 +34,9 @@ export type { MakeWeekInput, MakeWeekResult } from './makeWeek.js';
 export { addFruit, balanceWeekWithFruit, fruitGramsOfDay, usableFruits, ENOUGH_FRUIT_GRAMS } from './addFruit.js';
 export type { FruitOptions } from './addFruit.js';
 export { isPlainFruit } from './plainFruit.js';
+export { DRINK_SLOTS, DRINK_TAG, JUICE_GLASS_GRAMS, WHOLE_FRUIT_OF_JUICE, isDrink, juiceGrams, wholeFruitFor } from './drinks.js';
+export { MAX_WANTED_FOODS, WANTED_TIMES, dishesWith, noDishReason, timesInWeek, wantedLine } from './wantedFoods.js';
+export type { WantedMiss, WantedResult } from './wantedFoods.js';
 export { balanceWeek, weekCalorieGap, WEEK_CALORIE_TOLERANCE, MAX_BALANCE_TRIES } from './balanceWeek.js';
 export type { BalancedWeek, BalanceOptions, BalanceStop } from './balanceWeek.js';
 export type {

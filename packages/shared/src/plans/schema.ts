@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { mealTypeSchema } from '../schemas/enums.js';
 import { objectIdString } from '../schemas/ids.js';
 import { ownDishPortionSchema } from '../ownDishes/schema.js';
+import { MAX_WANTED_FOODS } from '../planner/wantedFoods.js';
 
 /** Most meals a user can pin (7 days x 4 slots). */
 export const MAX_PINNED_MEALS = 28;
@@ -45,6 +46,12 @@ export const avoidFoodIdsSchema = z
   .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, {
     message: 'The avoid list has a food twice',
   });
+
+/** The "Foods I want" list: Food ids with no repeats, first wish first. */
+export const wantFoodIdsSchema = z
+  .array(objectIdString)
+  .max(MAX_WANTED_FOODS, `Choose at most ${MAX_WANTED_FOODS} foods`)
+  .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, { message: 'The list has a food twice' });
 
 // ---- Requests. Strict: a client can never send calories, grams or prices. ----
 

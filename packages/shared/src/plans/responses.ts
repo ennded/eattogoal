@@ -101,6 +101,8 @@ export const planResponseSchema = z.object({
   canChange: z.boolean().optional(),
   /** Own dishes of the plan before this draft. A new plan never has them: the user adds them again. */
   ownDishesLeftOut: z.array(z.string()).optional(),
+  /** One line for each food of "Foods I want" that did not fit when the plan was made. */
+  wantedNotes: z.array(z.string()).optional(),
 });
 export type PlanResponse = z.infer<typeof planResponseSchema>;
 
@@ -134,7 +136,7 @@ export const planDishSchema = z.object({
   /** Set when the dish can never be chosen here. */
   blocked: z
     .object({
-      reason: z.enum(['allergen', 'diet', 'avoided_ingredient', 'never', 'in_meal', 'meal_full', 'same_dish']),
+      reason: z.enum(['allergen', 'diet', 'avoided_ingredient', 'never', 'in_meal', 'meal_full', 'same_dish', 'drink_slot', 'juice_limit']),
       /** The user's allergens in the dish, for reason "allergen". */
       allergens: z.array(allergenSchema).optional(),
     })
@@ -146,6 +148,8 @@ export const planDishSchema = z.object({
   /** The day would be below the lowest safe calories. */
   belowFloor: z.boolean(),
   tooMuchSoya: z.boolean(),
+  /** For a fruit juice: the whole fruit, which can be chosen in place of it. */
+  wholeFruit: z.object({ recipeId: objectIdString, name: z.string() }).optional(),
 });
 export type PlanDish = z.infer<typeof planDishSchema>;
 

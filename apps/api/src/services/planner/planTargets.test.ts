@@ -162,7 +162,7 @@ describe.each(POOLS)('weeks meet calories, protein and fat: %s', (pool) => {
 describe('home recipes with sides', () => {
   const names = (context: PlanContext) => new Map(context.recipes.map((r) => [r.id, r]));
 
-  const breakfasts = /^(Anda Bhurji|Akuri|Paneer Bhurji|Moong or Matki Usal) with/;
+  const breakfasts = /^(Anda Bhurji|Akuri|Paneer Bhurji|Tofu Bhurji|Moong or Matki Usal) with/;
 
   it('are really planned, as one meal, at lunch and dinner, and four of them at breakfast', async () => {
     const weeks = (await Promise.all((['veg', 'nonveg'] as const).map((diet) => weeksOf('with home recipes', 'eat_healthy', diet, ALL_BODIES)))).flat();
@@ -192,11 +192,11 @@ describe('home recipes with sides', () => {
     for (const name of ['Masale Bhat', 'Tehri', 'Kanda Pohe', 'Kosambari', 'Khamang Kakdi', 'Rajma Sundal', 'Bisi Bele Bath']) expect(byName(name).sides, name).toBeUndefined();
   });
 
-  it('anda bhurji, akuri, paneer bhurji and usal are a breakfast with bread only, and with bhakri for a gluten allergy', async () => {
+  it('anda bhurji, akuri, paneer and tofu bhurji and usal are a breakfast with bread only, and with bhakri for a gluten allergy', async () => {
     for (const [allergens, breads] of [[[], ['roti', 'poli']], [['gluten'], ['bhakri']]] as const) {
       const context = await contextFor('eat_healthy', 'nonveg', BODIES[1]!, { allergens: [...allergens] });
       const dishes = context.recipes.filter((r) => r.fromSource && breakfasts.test(r.name));
-      expect(dishes).toHaveLength(4);
+      expect(dishes).toHaveLength(5);
       for (const r of dishes) {
         expect(r.mealTypes, r.name).toEqual(expect.arrayContaining(['breakfast', 'dinner']));
         expect(r.sides, r.name).toHaveLength(1);

@@ -38,6 +38,8 @@ export type WeekContext = Omit<DayContext, 'forced' | 'fixedPortions' | 'treatSl
   pins?: WeekPin[];
   /** How many meal slots to leave as a treat (no recipe). */
   treatMealsPerWeek?: number;
+  /** "Foods I want": Food ids, first wish first. */
+  wantFoodIds?: string[];
 };
 
 export interface WeekMeal {

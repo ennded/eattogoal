@@ -27,6 +27,9 @@ import {
   type FoodHabits,
   type HealthCheck,
   type RegionChoice,
+  wantedFoodsResponseSchema,
+  type WantedFood,
+  type WantedFoodsRequest,
 } from '@eat2goal/shared';
 import { ApiError, apiRequest } from './api';
 import { syncPendingGoals } from './goalsService';
@@ -49,6 +52,7 @@ export const profileSchema = z.object({
   allergens: z.array(z.string()).nullish(),
   dislikes: z.array(z.string()).nullish(),
   avoidFoodIds: z.array(z.string()).nullish(),
+  wantFoodIds: z.array(z.string()).nullish(),
   foodStyle: foodHabitsSchema.shape.foodStyle.nullish(),
   region: foodHabitsSchema.shape.region.nullish(),
   weeklyBudgetInr: z.number().nullish(),
@@ -75,7 +79,7 @@ export function saveActivity(activity: Activity): Promise<Profile> {
   return apiRequest('/profile/activity', profileSchema, { method: 'PUT', body: activitySchema.parse(activity) });
 }
 
-/** PUT /profile/food-habits. Without avoidFoodIds the saved "I avoid" list stays. */
+/** PUT /profile/food-habits. Without avoidFoodIds or wantFoodIds the saved list stays. */
 export function saveFoodHabits(values: SaveFoodHabitsRequest): Promise<Profile> {
   return apiRequest('/profile/food-habits', profileSchema, { method: 'PUT', body: saveFoodHabitsRequestSchema.parse(values) });
 }
@@ -106,6 +110,11 @@ export async function searchFoods(search: string): Promise<FoodChoice[]> {
 /** GET /foods?ids=: the names of the foods on the list. */
 export async function fetchFoodNames(ids: string[]): Promise<FoodChoice[]> {
   return ids.length === 0 ? [] : (await apiRequest(`/foods?ids=${ids.join(',')}`, foodChoicesResponseSchema)).foods;
+}
+
+/** POST /foods/wanted: foods for "Foods I want", with why one cannot be picked with these answers. */
+export async function findWantedFoods(body: WantedFoodsRequest): Promise<WantedFood[]> {
+  return (await apiRequest('/foods/wanted', wantedFoodsResponseSchema, { method: 'POST', body })).foods;
 }
 
 /** PUT /profile/region: only the region. The other food answers stay. */

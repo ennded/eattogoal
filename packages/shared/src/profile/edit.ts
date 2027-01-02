@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { avoidFoodIdsSchema } from '../plans/schema.js';
+import { avoidFoodIdsSchema, wantFoodIdsSchema } from '../plans/schema.js';
 import { objectIdString } from '../schemas/ids.js';
+import { allergenSchema, userDietTypeSchema } from '../schemas/enums.js';
 import { bodySchema, foodHabitsSchema } from './schema.js';
 
 // Editing the profile after About you, and the weight log.
@@ -13,8 +14,8 @@ export const profileNameSchema = z.string().trim().max(MAX_NAME_LENGTH, `Use at 
 export const saveBodyRequestSchema = bodySchema.extend({ name: profileNameSchema.optional() });
 export type SaveBodyRequest = z.infer<typeof saveBodyRequestSchema>;
 
-/** PUT /profile/food-habits. Without `avoidFoodIds` the saved list stays. */
-export const saveFoodHabitsRequestSchema = foodHabitsSchema.extend({ avoidFoodIds: avoidFoodIdsSchema.optional() });
+/** PUT /profile/food-habits. Without `avoidFoodIds` or `wantFoodIds` the saved list stays. */
+export const saveFoodHabitsRequestSchema = foodHabitsSchema.extend({ avoidFoodIds: avoidFoodIdsSchema.optional(), wantFoodIds: wantFoodIdsSchema.optional() });
 export type SaveFoodHabitsRequest = z.infer<typeof saveFoodHabitsRequestSchema>;
 
 /** POST /profile/weights: today's weight. The server sets the day. The same limits as in About you. */
@@ -50,3 +51,23 @@ export const foodSearchQuerySchema = z.union([
 export const foodChoiceSchema = z.object({ id: objectIdString, name: z.string() });
 export type FoodChoice = z.infer<typeof foodChoiceSchema>;
 export const foodChoicesResponseSchema = z.object({ foods: z.array(foodChoiceSchema) });
+
+/**
+ * POST /foods/wanted: foods for "Foods I want", with why one cannot be picked. The answers on the screen go along, because they
+ * may not be saved yet. POST, so that allergies are never in an address or a log.
+ */
+export const wantedFoodsRequestSchema = z
+  .strictObject({
+    search: z.string().trim().min(MIN_FOOD_SEARCH).max(60).optional(),
+    ids: wantFoodIdsSchema.optional(),
+    dietType: userDietTypeSchema,
+    allergens: z.array(allergenSchema).max(20),
+    avoidFoodIds: avoidFoodIdsSchema,
+  })
+  .refine((body) => (body.search === undefined) !== (body.ids === undefined), { message: 'Send search or ids' });
+export type WantedFoodsRequest = z.infer<typeof wantedFoodsRequestSchema>;
+
+/** allergen, diet, avoided: against the user's answers. no_dish: we have no dish with it that the user may eat. */
+export const wantedFoodSchema = foodChoiceSchema.extend({ blocked: z.enum(['allergen', 'diet', 'avoided', 'no_dish']).nullable() });
+export type WantedFood = z.infer<typeof wantedFoodSchema>;
+export const wantedFoodsResponseSchema = z.object({ foods: z.array(wantedFoodSchema) });

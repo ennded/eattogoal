@@ -20,6 +20,9 @@ export const USDA_CUP_GRAMS: Readonly<Record<string, number>> = {
   'Coconut Oil': 218,
   'Peanut Oil': 216,
   'Sesame Oil': 218,
+  'Olive Oil': 216,
+  'Orange Juice': 248,
+  'Apple Juice': 248,
 };
 
 export interface PackFood {

@@ -263,6 +263,18 @@ describe('Add a dish', () => {
     expect(within(screen.getByTestId('day-totals')).getByText(/1,900/)).toBeTruthy();
   });
 
+  it('juice: says when it cannot go here, and offers the whole fruit first', async () => {
+    dishes = [dishBody(A, 'Santra Juice (Orange Juice)', { wholeFruit: { recipeId: C, name: 'Santra (Orange)' } }), dishBody(B, 'Seb Juice (Apple Juice)', { blocked: { reason: 'juice_limit' } })];
+    onChange = () => jsonResponse(200, changedBody(withAdded()));
+    await open();
+    await fireEvent.press(await screen.findByTestId('add-lunch'));
+    expect(within(await screen.findByTestId(`dish-${B}`)).getByText('At most one glass of fruit juice a day')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`dish-${A}`));
+    expect(await screen.findByText('Try Santra (Orange) instead')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('use-whole-fruit'));
+    await waitFor(() => expect(sent).toEqual([{ path: 'dishes', body: { date: DAY, slot: 'lunch', recipeId: C } }]));
+  });
+
   it('a full meal says so in the sheet', async () => {
     onChange = () => error(409, 'MEAL_FULL');
     await open();

@@ -10,6 +10,7 @@ import { mealName, recipeOfMeal } from './pairMeal.js';
 import { FRUIT_GRAMS, isPlainFruit } from './plainFruit.js';
 import { portionAt } from './portion.js';
 import type { PlannerRecipe } from './types.js';
+import { WANTED_TIMES } from './wantedFoods.js';
 
 /** A day with this much fruit in its dishes gets no more. One serving is about 120 to 150 g, so the days come near 100 g. */
 export const ENOUGH_FRUIT_GRAMS = 80;
@@ -103,10 +104,12 @@ export function addFruit(first: BuiltWeek, context: WeekContext, { price, limitI
 
     const near = new Set([...fruitsOn(days[index - 1]), ...fruitsOn(days[index + 1])]);
     const uses = (id: string) => days.flatMap(fruitsOn).filter((used) => used === id).length;
+    /** A fruit from "Foods I want" goes first until it is there often enough. */
+    const isWanted = (fruit: PlannerRecipe) => Boolean(context.wantFoodIds?.includes(fruit.ingredients[0]!.foodId)) && uses(fruit.id) < WANTED_TIMES.max;
     const best = fruits
       .flatMap((fruit) => {
         const found = firstThatFits(fruit);
-        return found ? [{ found, order: [near.has(fruit.id) ? 1 : 0, uses(fruit.id), found.list.totalCostInr], id: fruit.id }] : [];
+        return found ? [{ found, order: [near.has(fruit.id) ? 1 : 0, isWanted(fruit) ? 0 : 1, uses(fruit.id), found.list.totalCostInr], id: fruit.id }] : [];
       })
       .sort((a, b) => a.order.map((n, i) => n - b.order[i]!).find((n) => n !== 0) ?? a.id.localeCompare(b.id))[0];
     if (best) ({ days, list, misses } = best.found);

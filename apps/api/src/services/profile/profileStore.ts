@@ -10,7 +10,7 @@ import { open, seal, unreadable } from '../healthVault.js';
 /** Encrypted field -> the size its text is filled up to, so the length does not show the answer. */
 const PAD = {
   name: 256, age: 64, sex: 64, heightCm: 64, weightKg: 64, weightsHistory: 1024, targetWeightKg: 64, targetDate: 64, mainGoal: 64, addOns: 256,
-  activityLevel: 64, workoutDaysPerWeek: 64, targets: 256, dietType: 64, allergens: 256, dislikes: 256, avoidFoodIds: 256, healthEligible: 64,
+  activityLevel: 64, workoutDaysPerWeek: 64, targets: 256, dietType: 64, allergens: 256, dislikes: 256, avoidFoodIds: 256, wantFoodIds: 256, healthEligible: 64,
 } as const satisfies Partial<Record<keyof IProfile, number>>;
 export type SealedField = keyof typeof PAD;
 export const SEALED_FIELDS = Object.keys(PAD) as SealedField[];
@@ -20,8 +20,11 @@ const PLAIN_FIELDS = [
 ] as const satisfies (keyof IProfile)[];
 type PlainField = (typeof PLAIN_FIELDS)[number];
 
+/** Added after the first encrypted rows were saved. An encrypted row without it has no answer yet; the next save adds it. */
+const ADDED_LATER: readonly SealedField[] = ['wantFoodIds'];
+
 /** An answer that is not there yet is an empty list in these. */
-const LISTS: readonly string[] = ['addOns', 'allergens', 'dislikes', 'avoidFoodIds', 'weightsHistory', 'pinnedMeals'];
+const LISTS: readonly string[] = ['addOns', 'allergens', 'dislikes', 'avoidFoodIds', 'wantFoodIds', 'weightsHistory', 'pinnedMeals'];
 
 /** A save that loses to another one this many times gives up. */
 export const MAX_TRIES = 10;
@@ -37,14 +40,20 @@ function openRow<K extends SealedField>(row: ProfileRow, fields: readonly K[]): 
   if (marked) {
     const { sealed, rev } = row;
     if (typeof sealed !== 'object' || sealed === null || typeof rev !== 'number') throw unreadable();
-    for (const field of SEALED_FIELDS) if (typeof sealed[field] !== 'string' || row[field] !== undefined) throw unreadable();
+    for (const field of SEALED_FIELDS) {
+      const notThereYet = ADDED_LATER.includes(field) && sealed[field] === undefined;
+      if ((typeof sealed[field] !== 'string' && !notThereYet) || row[field] !== undefined) throw unreadable();
+    }
   }
   const profile: Record<string, unknown> = { userId: row.userId };
   const put = (field: string, value: unknown) => {
     if (value != null) profile[field] = value;
     else if (LISTS.includes(field)) profile[field] = [];
   };
-  for (const field of fields) put(field, marked ? open(row.sealed![field], contextOf(row.userId, field)) : row[field]);
+  for (const field of fields) {
+    const sealed = row.sealed?.[field];
+    put(field, !marked ? row[field] : sealed === undefined ? undefined : open(sealed, contextOf(row.userId, field)));
+  }
   for (const field of PLAIN_FIELDS) put(field, row[field]);
   return profile as unknown as Pick<IProfile, K | PlainField | 'userId'>;
 }

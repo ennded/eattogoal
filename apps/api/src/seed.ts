@@ -62,6 +62,7 @@ interface RawRecipe {
   source?: unknown;
   optionalItems?: string[];
   plainOil?: boolean;
+  onlyIfPicked?: string;
   ingredients?: { foodName: string; rawGrams: number }[];
   mealTypes?: string[];
   regions?: string[];
@@ -288,6 +289,7 @@ export async function importSampleData(
       source: row.source,
       optionalItems: row.optionalItems,
       plainOil: row.plainOil,
+      onlyIfPicked: row.onlyIfPicked,
     };
 
     const result = recipeInputSchema.safeParse(candidate);

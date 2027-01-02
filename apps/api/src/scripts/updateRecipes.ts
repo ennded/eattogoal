@@ -46,7 +46,7 @@ import { applyWithBackup, runOnDevDatabase, type ApplyOptions } from './safeAppl
  */
 type RawFood = { name: string } & Record<string, unknown>;
 type RawGroceryItem = { name: string; foodIds: string[] } & Record<string, unknown>;
-type RawRecipe = FileRecipe & { sameDish?: string; mainSide?: MainSideId; mealTypes: MealType[] } & { servingMeasure: { portionMeasureName: string; quantity: number } } & Record<string, unknown>;
+type RawRecipe = FileRecipe & { sameDish?: string; onlyIfPicked?: string; mainSide?: MainSideId; mealTypes: MealType[] } & { servingMeasure: { portionMeasureName: string; quantity: number } } & Record<string, unknown>;
 export interface UpdateData {
   foods: RawFood[];
   groceryItems: RawGroceryItem[];
@@ -145,6 +145,10 @@ export async function updateRecipes(data: UpdateData, apply: boolean): Promise<U
       if (row.sameDish && !saved.sameDish) {
         changes.push(`linked as the same dish: ${row.sameDish}`);
         saved.sameDish = row.sameDish;
+      }
+      if (row.onlyIfPicked && !saved.onlyIfPicked) {
+        changes.push(`planned only for users who picked ${row.onlyIfPicked}`);
+        saved.onlyIfPicked = row.onlyIfPicked;
       }
       if (saved.source && row.mainSide && saved.mainSide !== row.mainSide) {
         changes.push(`eaten with ${row.mainSide}`);

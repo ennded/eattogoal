@@ -16,6 +16,15 @@
 # Soya Chunks Curry (Meal maker curry)
 # Chicken Curry (Simple home chicken curry)
 # Anda Masala (Egg curry)
+#
+# These 6 are planned only for users who picked their food in "Foods I want". They stay draft until they are checked.
+# To approve one, take away the "# " in front of it:
+# Masala Oats (Oats with vegetables)
+# Overnight Oats (Soaked oats with fruit)
+# Avocado Toast (Avocado on garlic bread)
+# Quinoa Upma (Quinoa with vegetables)
+# Tofu Bhurji (Scrambled tofu)
+# Peanut Butter Banana Smoothie (Milk, peanut butter, oats and banana)
 
 Kanda Pohe (Onion flattened rice)
 Batatyachi Bhaji (Dry potato sabzi)

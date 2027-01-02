@@ -213,6 +213,52 @@ describe('Food, allergies and foods to avoid', () => {
     expect(sent('PUT /profile/food-habits')[0]).not.toHaveProperty('avoidFoodIds');
   });
 
+  describe('Foods I want', () => {
+    const OATS = { id: '65a1f0c2e4b0a1b2c3d4e503', name: 'Oats' };
+    /** The server: oats are not for a gluten allergy, and we have no walnut dish. */
+    const wanted: Answer = (body) => {
+      const foods = [OATS, { ...BHINDI, blocked: 'no_dish' }].map((f) => ({ blocked: f.id === OATS.id && (body.allergens as string[]).includes('gluten') ? 'allergen' : null, ...f }));
+      return jsonResponse(200, { foods: body.ids ? foods.filter((f) => (body.ids as string[]).includes(f.id)) : foods });
+    };
+    beforeEach(() => void (answers['POST /foods/wanted'] = wanted));
+
+    it('adds a food, and shows why another one cannot be picked', async () => {
+      await open(EditFoodScreen);
+      await type('want-search', 'oat');
+      await screen.findByTestId(`add-want-${BHINDI.id}`);
+      expect(screen.getByText('We have no dish with this for you yet')).toBeTruthy();
+      await press(`add-want-${BHINDI.id}`);
+      expect(screen.queryByTestId(`want-${BHINDI.id}`)).toBeNull();
+      await press(`add-want-${OATS.id}`);
+      await screen.findByTestId(`want-${OATS.id}`);
+      await press('edit-save');
+      await screen.findByTestId('saved-new-plan');
+      expect(sent('PUT /profile/food-habits')[0]).toMatchObject({ wantFoodIds: [OATS.id] });
+    });
+
+    it('a new allergy takes a picked food off the list when the user saves, and says so first', async () => {
+      profile.wantFoodIds = [OATS.id];
+      await open(EditFoodScreen);
+      await screen.findByTestId(`want-${OATS.id}`);
+      await press('allergen-gluten');
+      expect((await screen.findByTestId(`want-blocked-${OATS.id}`)).props.children).toBe('Oats: not safe for your allergies. Saving takes it off this list.');
+      await press('edit-save');
+      await screen.findByTestId('saved-sheet');
+      expect(sent('PUT /profile/food-habits')[0]).toMatchObject({ allergens: ['gluten'], wantFoodIds: [] });
+    });
+
+    it('a list that did not load is left alone', async () => {
+      profile.wantFoodIds = [OATS.id];
+      answers['POST /foods/wanted'] = () => jsonResponse(500, errorBody('SERVER_ERROR', 'No'));
+      await open(EditFoodScreen);
+      await screen.findByTestId('want-retry', {}, { timeout: 5000 });
+      await press('diet-vegan');
+      await press('edit-save');
+      await screen.findByTestId('saved-sheet');
+      expect(sent('PUT /profile/food-habits')[0]).not.toHaveProperty('wantFoodIds');
+    });
+  });
+
   it('a new allergy names the unsafe dishes at once', async () => {
     const marked = planBody({ status: 'approved', builtWith: BUILT_WITH });
     marked.days.forEach((day, i) => (day.date = `2099-01-0${i + 1}`));

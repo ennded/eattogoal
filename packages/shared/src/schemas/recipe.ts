@@ -79,6 +79,8 @@ export const recipeInputSchema = z.object({
   optionalItems: z.array(z.string().min(1).max(100)).max(10).optional(),
   /** Made with plain oil, although the source prefers another one. */
   plainOil: z.boolean().optional(),
+  /** The name of a food. Planned only for a user who picked this food in "Foods I want". */
+  onlyIfPicked: z.string().min(1).max(100).optional(),
 });
 export type RecipeInput = z.infer<typeof recipeInputSchema>;
 
