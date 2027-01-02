@@ -1,6 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { bodySchema } from '@eat2goal/shared';
+import { BODY_DATA_NOTE, bodySchema } from '@eat2goal/shared';
 import type { Body } from '@eat2goal/shared';
 import { Check, Lock } from 'lucide-react';
 import { Button } from '../../components/Button';
@@ -164,7 +164,7 @@ export function Step1Body({ part, onPartChange, onNext }: Props) {
 
           <div className="flex items-center gap-2 text-[13px] text-ink-soft">
             <Lock size={18} aria-hidden="true" />
-            Used only to calculate your plan. Never shared.
+            {BODY_DATA_NOTE}
           </div>
         </div>
       ) : (
@@ -201,7 +201,7 @@ export function Step1Body({ part, onPartChange, onNext }: Props) {
 
           <div className="flex items-center gap-2 text-[13px] text-ink-soft">
             <Lock size={18} aria-hidden="true" />
-            Used only to calculate your plan. Never shared.
+            {BODY_DATA_NOTE}
           </div>
         </div>
       )}

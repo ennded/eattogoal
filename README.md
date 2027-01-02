@@ -1,6 +1,6 @@
 # Eat2Goal
 
-Eat2Goal turns a health goal into an exact 7-day Indian meal plan and a grocery list, then
+Eat2Goal turns a health goal into a 7-day Indian meal plan and a grocery list, then
 fills the user's grocery app cart after approval. It is a mobile-first PWA for Indian users.
 
 This repository currently contains **project setup only** (Feature 1): the monorepo, the API

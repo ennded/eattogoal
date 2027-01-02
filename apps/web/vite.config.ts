@@ -3,9 +3,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { ownerNameCheck } from './ownerNameCheck';
 
 export default defineConfig({
   plugins: [
+    ownerNameCheck(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -13,7 +15,7 @@ export default defineConfig({
       manifest: {
         name: 'Eat2Goal',
         short_name: 'Eat2Goal',
-        description: 'Turn a health goal into an exact 7-day Indian meal plan and grocery list.',
+        description: 'Turn a health goal into a 7-day Indian meal plan and grocery list.',
         theme_color: '#17734B',
         background_color: '#F4F7F3',
         display: 'standalone',

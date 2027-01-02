@@ -1,6 +1,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { consentsSchema } from '@eat2goal/shared';
+import { Link } from 'react-router-dom';
+import { CONSENT_TEXT, LEGAL_PATHS, NEVER_SOLD_TEXT, consentsSchema } from '@eat2goal/shared';
 import type { Consents } from '@eat2goal/shared';
 import { Lock } from 'lucide-react';
 import { Button } from '../../components/Button';
@@ -40,8 +41,7 @@ export function Step6Consents({ onNext }: Props) {
               className="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-primary"
             />
             <span className="text-sm leading-normal text-ink">
-              I agree that Eat2Goal may store and process my health and nutrition data to generate a
-              personalised meal plan. I can delete my data at any time from Profile settings.
+              {CONSENT_TEXT}
             </span>
           </label>
           {errors.dataProcessing && (
@@ -52,8 +52,11 @@ export function Step6Consents({ onNext }: Props) {
         <div className="flex items-start gap-2 text-[13px] leading-normal text-ink-soft">
           <Lock size={18} className="shrink-0" aria-hidden="true" />
           <span>
-            Your data is stored securely and never sold to third parties. Health answers are
-            encrypted and not readable by our team.
+            {NEVER_SOLD_TEXT} Read our{' '}
+            <Link to={LEGAL_PATHS.privacy} className="font-bold text-primary underline">
+              Privacy policy
+            </Link>
+            .
           </span>
         </div>
       </div>

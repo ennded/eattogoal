@@ -50,6 +50,19 @@ export {
 } from './account/schema.js';
 export type { DeletionChallenge, DeletionInfo, DeletionResult } from './account/schema.js';
 
+export {
+  OWNER_NAME,
+  CONTACT_EMAIL,
+  LEGAL_UPDATED,
+  LEGAL_PATHS,
+  CONSENT_TEXT,
+  NEVER_SOLD_TEXT,
+  BODY_DATA_NOTE,
+  PHONE_NUMBER_NOTE,
+  isOwnerNameMissing,
+} from './legal/legal.js';
+export type { LegalPage } from './legal/legal.js';
+
 export { objectIdString } from './schemas/ids.js';
 
 export {

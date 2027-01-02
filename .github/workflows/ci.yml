@@ -52,7 +52,10 @@ jobs:
       - name: Coverage – packages/shared/src/nutrition at 100%
         run: npm run test:coverage
 
+      # Only here: this build is a test and is never published. A host must not set it.
       - name: Build apps
+        env:
+          ALLOW_OWNER_PLACEHOLDER: 'true'
         run: npm run build --workspace=@eat2goal/api --workspace=@eat2goal/web
 
       - name: Audit (high severity, production deps only)

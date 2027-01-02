@@ -288,6 +288,7 @@ describe('Health check (one list, one yes/no)', () => {
     await renderWithQuery(<HealthCheckScreen />);
 
     expect(await screen.findByText('Pregnant or breastfeeding')).toBeTruthy();
+    expect(screen.getByText(/This helps us know if a plan is right for you\./)).toBeTruthy();
     expect(shown()).toEqual(FULL);
   });
 
@@ -334,7 +335,10 @@ describe('Doctor screen (mockup 12b)', () => {
     await renderWithQuery(<DoctorScreen />);
 
     expect(screen.getByText("Let's check with your doctor first")).toBeTruthy();
+    expect(screen.getByText(/It helps us know if a plan is right for you\./)).toBeTruthy();
     expect(screen.getByText('What you can do now')).toBeTruthy();
+    // The web doctor screen sends people to this button.
+    expect(screen.getByText('Change my answers')).toBeTruthy();
     expect(screen.getByTestId('icon-Stethoscope')).toBeTruthy();
     expect(screen.queryByText(/Save summary/)).toBeNull();
     expect(screen.queryByText('Browse Indian recipes, without targets')).toBeNull();

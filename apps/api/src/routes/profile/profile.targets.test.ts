@@ -97,7 +97,7 @@ describe('PUT /profile/calories', () => {
     expect((await user.targets()).calorieRange).toMatchObject({ base: 1200, min: 1200, floor: 1200 });
     const refused = await user.call('put', '/calories', { calories: 1190 });
     expectError(refused, 400, 'CALORIES_BELOW_FLOOR');
-    expect(refused.body.error.message).toMatch(/1200 kcal is the lowest safe amount/);
+    expect(refused.body.error.message).toMatch(/1200 kcal is the lowest amount we plan for you/);
     expect((await user.call('put', '/calories', { calories: 1200 })).status).toBe(200);
   });
 

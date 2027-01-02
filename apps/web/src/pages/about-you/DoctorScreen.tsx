@@ -32,7 +32,7 @@ export function DoctorScreen() {
             set by a doctor or a registered dietitian who knows you.
           </p>
           <p className="text-[15px] leading-[1.55] text-ink-soft">
-            This is not about anything being wrong. It&apos;s how we keep every plan safe.
+            This is not about anything being wrong. It helps us know if a plan is right for you.
           </p>
         </div>
 
@@ -41,8 +41,8 @@ export function DoctorScreen() {
           <div className="flex items-start gap-3">
             <RefreshCw size={22} className="shrink-0 text-primary" aria-hidden="true" />
             <span className="text-sm leading-[1.45] text-ink">
-              We saved only your yes or no, not which condition. If your situation changes, you can
-              re-take the health check from your Profile page.
+              We saved only your yes or no, not which condition. If your situation changes, open the
+              Eat2Goal app and tap Change my answers.
             </span>
           </div>
         </div>

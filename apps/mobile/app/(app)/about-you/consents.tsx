@@ -4,9 +4,10 @@ import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { Controller, useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, Lock } from 'lucide-react-native';
-import { consentsSchema, type Consents } from '@eat2goal/shared';
+import { CONSENT_TEXT, NEVER_SOLD_TEXT, consentsSchema, type Consents } from '@eat2goal/shared';
 import { Button } from '../../../src/components/Button';
 import { FlowHeader } from '../../../src/components/FlowHeader';
+import { LegalLink, useLegalPages } from '../../../src/components/LegalLink';
 import { Screen } from '../../../src/components/Screen';
 import { saveConsents } from '../../../src/lib/profileService';
 import { useProfileDraftStore } from '../../../src/stores/profileDraftStore';
@@ -17,6 +18,7 @@ type Form = { dataProcessing: boolean };
 export default function ConsentsScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const legal = useLegalPages();
   const {
     control,
     handleSubmit,
@@ -74,10 +76,7 @@ export default function ConsentsScreen() {
             style={styles.card}
           >
             <View style={[styles.box, value ? styles.boxOn : styles.boxOff]}>{value ? <Check size={16} color={colors.white} strokeWidth={3} /> : null}</View>
-            <Text style={styles.consentText}>
-              I agree that Eat2Goal may store and process my health and nutrition data to generate a personalised meal plan. I can delete my
-              data at any time from Profile settings.
-            </Text>
+            <Text style={styles.consentText}>{CONSENT_TEXT}</Text>
           </Pressable>
         )}
       />
@@ -90,9 +89,10 @@ export default function ConsentsScreen() {
       <View style={styles.note}>
         <Lock size={18} color={colors.inkSoft} strokeWidth={2} />
         <Text style={[text.small, { flex: 1 }]}>
-          Your data is stored securely and never sold to third parties. Health answers are encrypted and not readable by our team.
+          {NEVER_SOLD_TEXT} Read our <LegalLink page="privacy" onOpen={legal.open} />.
         </Text>
       </View>
+      {legal.problem}
     </Screen>
   );
 }

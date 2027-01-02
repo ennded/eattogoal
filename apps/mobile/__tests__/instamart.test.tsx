@@ -417,6 +417,7 @@ describe('Swiggy cart: address and preview', () => {
     expect(screen.queryByTestId('instamart-fill')).toBeNull();
     await fireEvent.press(screen.getByTestId('instamart-recheck'));
     expect(await screen.findByTestId('instamart-fill')).toBeTruthy();
+    expect(screen.getByText(/^Price check valid until .+\. Swiggy can change prices\./)).toBeTruthy();
     expect(api.fills).toHaveLength(0);
   });
 

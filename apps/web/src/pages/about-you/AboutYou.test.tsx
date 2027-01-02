@@ -147,6 +147,10 @@ describe('DoctorScreen', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText("Let's check with your doctor first")).toBeTruthy();
+    expect(screen.getByText(/It helps us know if a plan is right for you\./)).toBeTruthy();
+    expect(screen.getByText('We saved only your yes or no, not which condition. If your situation changes, open the Eat2Goal app and tap Change my answers.')).toBeTruthy();
+    // The web Profile page is empty, so nothing may send people there.
+    expect(screen.queryByText(/profile/i)).toBeNull();
   });
 
   it('renders the go back to login button', () => {
@@ -211,15 +215,14 @@ describe('TargetsScreen', () => {
     expect(screen.getByText('How we worked it out')).toBeTruthy();
   });
 
-  it('renders the Dietitian-checked rules badge', async () => {
+  it('does not say that a dietitian checked the rules', async () => {
     render(
       <MemoryRouter>
         <TargetsScreen />
       </MemoryRouter>,
     );
-    await waitFor(() => {
-      expect(screen.getByText('Dietitian-checked rules')).toBeTruthy();
-    });
+    await screen.findByText('2,820');
+    expect(screen.queryByText(/dietitian-checked/i)).toBeNull();
   });
 });
 
@@ -248,6 +251,7 @@ describe('Step5HealthCheck', () => {
     useProfileStore.getState().setBody({ sex: 'male' });
     renderCheck();
     expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getByText(/This helps us know if a plan is right for you\./)).toBeTruthy();
     expect(screen.queryByText(/pregnant/i)).toBeNull();
     expect(screen.queryByText('PCOS')).toBeNull();
   });

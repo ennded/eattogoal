@@ -148,7 +148,7 @@ export default function TargetsScreen() {
           >
             <Text style={text.small} testID="calories-help">
               {calories <= range.min && range.min === range.floor
-                ? `You can't go lower: ${formatNumber(range.floor)} kcal a day is the lowest safe amount for you.`
+                ? `You can't go lower: ${formatNumber(range.floor)} kcal a day is the lowest amount we plan for you.`
                 : `We calculated ${formatNumber(range.base)} kcal. You can change it by up to 10%.`}
             </Text>
           </SliderField>

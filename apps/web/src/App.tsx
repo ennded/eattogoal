@@ -12,6 +12,8 @@ import { GoalsPage } from './pages/GoalsPage';
 import { DeleteAccountPage } from './pages/DeleteAccountPage';
 import { LoginPage } from './pages/LoginPage';
 import { OtpVerifyPage } from './pages/OtpVerifyPage';
+import { PrivacyPage } from './pages/legal/PrivacyPage';
+import { TermsPage } from './pages/legal/TermsPage';
 import { AdminLayout } from './admin/AdminLayout';
 import { AdminFoodsPage } from './admin/pages/AdminFoodsPage';
 import { AdminRecipesPage } from './admin/pages/AdminRecipesPage';
@@ -43,7 +45,9 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/login/otp" element={<OtpVerifyPage />} />
 
-      {/* Public, without login: the link for Google Play */}
+      {/* Public, without login: the links for Google Play */}
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route path="/delete-account" element={<DeleteAccountPage />} />
 
       {/* About You flow — no bottom tab bar */}

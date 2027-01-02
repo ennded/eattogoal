@@ -515,7 +515,7 @@ export default function InstamartScreen() {
                 <Text style={text.small}>
                   {`${count} to add · ${preview.counts.check} to check · ${preview.counts.notAvailable} not found · ${preview.counts.couldNotCheck} not checked`}
                 </Text>
-                {!expired ? <Text style={text.small}>{`Prices held until ${formatTime(preview.expiresAt)}. Fees are shown by Swiggy.`}</Text> : null}
+                {!expired ? <Text style={text.small}>{`Price check valid until ${formatTime(preview.expiresAt)}. Swiggy can change prices. Fees are shown by Swiggy.`}</Text> : null}
                 {preview.belowMinimum ? (
                   <Text style={styles.warn} testID="preview-minimum">
                     {`Below Swiggy's minimum order of ${formatInr(preview.minimumOrderInr)}. Swiggy may add a small-order fee.`}

@@ -6,6 +6,7 @@ import { ChevronRight, Dumbbell, HeartPulse, Scale, Target, TrendingUp, User, Us
 import { Button } from '../../../src/components/Button';
 import { PressableScale } from '../../../src/components/PressableScale';
 import { Screen } from '../../../src/components/Screen';
+import { LegalLink, useLegalPages } from '../../../src/components/LegalLink';
 import { RegionCard } from '../../../src/components/RegionCard';
 import { SwiggyProfileRow } from '../../../src/components/instamart/SwiggyProfileRow';
 import { TabTitle } from '../../../src/components/TabTitle';
@@ -52,6 +53,7 @@ const ROWS: Row[] = [
 export default function ProfileScreen() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
+  const legal = useLegalPages();
   const signOut = useMutation({ mutationFn: logout });
   // Only for the short texts: every row works without it.
   const profile = useQuery({ queryKey: ['profile', user?.id], queryFn: fetchProfile, retry: shouldRetry });
@@ -93,6 +95,11 @@ export default function ProfileScreen() {
       ))}
       <RegionCard afterSave={profile.data?.weightLossPaused ? null : <RegionPlanOffer />} />
       <SwiggyProfileRow />
+      <View style={styles.legal}>
+        <LegalLink page="privacy" onOpen={legal.open} row />
+        <LegalLink page="terms" onOpen={legal.open} row />
+      </View>
+      {legal.problem}
       <Pressable
         accessibilityRole="link"
         accessibilityLabel="Delete my account"
@@ -127,6 +134,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 12,
   },
+  legal: { flexDirection: 'row', justifyContent: 'center', gap: spacing.lg },
   deleteLink: { minHeight: sizes.touch, alignItems: 'center', justifyContent: 'center' },
   deleteText: { fontFamily: fontFamily.semibold, fontSize: fontSize.label, color: colors.danger, textDecorationLine: 'underline' },
   name: { fontFamily: fontFamily.extrabold, fontSize: 20, color: colors.ink },
