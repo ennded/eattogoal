@@ -48,7 +48,7 @@ export function Step5HealthCheck({ onEligible, onIneligible }: Props) {
             Do any of these apply to you?
           </h1>
           <p className="text-sm leading-normal text-ink-soft">
-            With these, a doctor should set your calories. This keeps your plan safe.
+            With these, a doctor should set your calories. This helps us know if a plan is right for you.
           </p>
         </div>
 

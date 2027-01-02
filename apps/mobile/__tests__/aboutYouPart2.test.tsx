@@ -288,6 +288,7 @@ describe('Health check (one list, one yes/no)', () => {
     await renderWithQuery(<HealthCheckScreen />);
 
     expect(await screen.findByText('Pregnant or breastfeeding')).toBeTruthy();
+    expect(screen.getByText(/This helps us know if a plan is right for you\./)).toBeTruthy();
     expect(shown()).toEqual(FULL);
   });
 

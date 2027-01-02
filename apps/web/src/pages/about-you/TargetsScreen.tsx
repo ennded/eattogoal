@@ -131,10 +131,6 @@ export function TargetsScreen() {
         <div className="flex flex-col gap-4 rounded-[20px] bg-ink p-5 text-white">
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold text-[#c9d3cd]">Every day</span>
-            <span className="flex items-center gap-1.5 rounded-full bg-primary-tint px-2.5 py-1 text-xs font-bold text-primary">
-              <ShieldCheck size={15} aria-hidden="true" />
-              Dietitian-checked rules
-            </span>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

@@ -168,7 +168,7 @@ describe('Calories', () => {
     await open(TargetsScreen);
     await screen.findByTestId('Calories-value');
     expect(disabled('Calories-minus')).toBe(true);
-    expect(screen.getByTestId('calories-help')).toHaveTextContent("You can't go lower: 1,200 kcal a day is the lowest safe amount for you.");
+    expect(screen.getByTestId('calories-help')).toHaveTextContent("You can't go lower: 1,200 kcal a day is the lowest amount we plan for you.");
   });
 
   it('protein stays the same while the slider moves', async () => {

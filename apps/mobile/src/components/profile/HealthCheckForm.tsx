@@ -81,7 +81,7 @@ export function HealthCheckForm({ header, onEligible }: { header: ReactNode; onE
         <Text style={text.title} accessibilityRole="header">
           Do any of these apply to you?
         </Text>
-        <Text style={styles.intro}>With these, a doctor should set your calories. This keeps your plan safe.</Text>
+        <Text style={styles.intro}>With these, a doctor should set your calories. This helps us know if a plan is right for you.</Text>
       </View>
 
       <View style={styles.card}>

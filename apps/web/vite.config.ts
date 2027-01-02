@@ -15,7 +15,7 @@ export default defineConfig({
       manifest: {
         name: 'Eat2Goal',
         short_name: 'Eat2Goal',
-        description: 'Turn a health goal into an exact 7-day Indian meal plan and grocery list.',
+        description: 'Turn a health goal into a 7-day Indian meal plan and grocery list.',
         theme_color: '#17734B',
         background_color: '#F4F7F3',
         display: 'standalone',
