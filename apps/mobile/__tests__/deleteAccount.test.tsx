@@ -72,6 +72,14 @@ async function typeCode(code = '123456') {
 }
 
 describe('Delete account', () => {
+  it('a phone login while phone login is off: says so, and has no button that cannot work', async () => {
+    answers[INFO] = () => jsonResponse(200, { available: false, method: 'phone', waitMessage: null, note: null });
+    await open(DeleteAccountScreen);
+    expect(await screen.findByTestId('delete-not-available')).toHaveTextContent(/your phone number, and codes by SMS are off/);
+    expect(screen.queryByTestId('delete-send')).toBeNull();
+    expect(screen.queryByTestId('delete-google')).toBeNull();
+  });
+
   it('says that it is permanent and what is deleted before any code is sent', async () => {
     await open(DeleteAccountScreen);
     expect(await screen.findByTestId('delete-permanent')).toHaveTextContent(/This is permanent/);

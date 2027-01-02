@@ -20,6 +20,12 @@ interface Options {
   devOtpInResponse?: boolean;
 }
 
+/** Missing service: PHONE_LOGIN_ENABLED is not true, so no SMS can be sent. */
+export function otpOrRefuse(otp: OtpService | undefined): OtpService {
+  if (!otp) throw new ApiError(403, 'PHONE_LOGIN_OFF', 'Phone login is not available. Please use Google.');
+  return otp;
+}
+
 const isDuplicate = (err: unknown) => (err as { code?: number }).code === 11000;
 
 /** One-time codes by SMS, for login and for delete account. The limits count both together. */

@@ -191,6 +191,7 @@ describe('ordering is off by default', () => {
       JWT_REFRESH_SECRET: 'y'.repeat(32),
       OTP_SECRET: 'z'.repeat(16),
       HEALTH_ENCRYPTION_KEY: 'a'.repeat(64),
+      GOOGLE_CLIENT_ID: 'mock-web-id',
     };
     expect(loadEnv(base).INSTAMART_CHECKOUT_ENABLED).toBe(false);
     expect(loadEnv({ ...base, INSTAMART_CHECKOUT_ENABLED: 'true' }).INSTAMART_CHECKOUT_ENABLED).toBe(true);

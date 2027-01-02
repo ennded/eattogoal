@@ -21,6 +21,9 @@ jest.mock('react-native-nitro-google-signin', () => ({ GoogleOneTapSignIn: mockG
 const originalFetch = globalThis.fetch;
 let calls: { path: string; body: unknown }[];
 let answers: Record<string, () => unknown>;
+/** GET /config: what the server has on. Not in `calls`. */
+let config: () => unknown;
+const methods = (phone: boolean, google: boolean) => () => jsonResponse(200, { login: { phone, google } });
 const logs = ['log', 'info', 'warn', 'error', 'debug'] as const;
 
 beforeEach(() => {
@@ -32,6 +35,7 @@ beforeEach(() => {
   mockGoogle.signOut.mockResolvedValue(undefined);
   mockGoogle.presentExplicitSignIn.mockResolvedValue({ type: 'success', data: { idToken: 'google-token' } });
   calls = [];
+  config = methods(true, true);
   answers = {
     '/auth/google': () => jsonResponse(200, authBody()),
     '/auth/otp/send': () => jsonResponse(200, { message: 'OTP sent' }),
@@ -39,6 +43,7 @@ beforeEach(() => {
   };
   globalThis.fetch = jest.fn(async (url: string, init: RequestInit) => {
     const path = url.split('/api/v1')[1]!;
+    if (path === '/config') return config();
     calls.push({ path, body: init.body ? JSON.parse(String(init.body)) : undefined });
     return answers[path]?.() ?? jsonResponse(404, errorBody('NOT_FOUND', 'No'));
   }) as unknown as typeof fetch;
@@ -129,10 +134,55 @@ describe('Continue with Google', () => {
   it('without a client ID the button is hidden, and phone login works', async () => {
     delete process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
     await open();
+    await fireEvent.changeText(await screen.findByLabelText('Phone number'), '9876543210');
     expect(screen.queryByTestId('google-login')).toBeNull();
-    await fireEvent.changeText(screen.getByLabelText('Phone number'), '9876543210');
     await fireEvent.press(screen.getByTestId('send-code'));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith({ pathname: '/otp', params: { phone: '+919876543210' } }));
     expect(mockGoogle.configure).not.toHaveBeenCalled();
+  });
+});
+
+describe('only the login methods that work', () => {
+  it('Google only: no phone form, and no message names the phone number', async () => {
+    config = methods(false, true);
+    failWith('ONE_TAP_START_FAILED');
+    await open();
+    await tap();
+    expect(await screen.findByTestId('google-error')).toHaveTextContent('Google sign-in did not work. Please try again.');
+    expect(screen.queryByTestId('send-code')).toBeNull();
+    expect(screen.queryByLabelText('Phone number')).toBeNull();
+    expect(screen.queryByText(/code|number/i)).toBeNull();
+  });
+
+  it('phone only: no Google button, also when this build could use it', async () => {
+    config = methods(true, false);
+    await open();
+    expect(await screen.findByTestId('send-code')).toBeTruthy();
+    expect(screen.queryByTestId('google-login')).toBeNull();
+  });
+
+  it.each([
+    ['the server has none', methods(false, false), 'web-id'], ['only Google is on, but this build has no client ID', methods(false, true), ''],
+  ])('%s: says so, without a dead button', async (_name, answer, clientId) => {
+    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID = clientId;
+    config = answer;
+    await open();
+    expect(await screen.findByText('Login is not available right now')).toBeTruthy();
+    expect(screen.queryByTestId('send-code')).toBeNull();
+    expect(screen.queryByTestId('google-login')).toBeNull();
+  });
+
+  it.each([
+    ['offline', offline, "Can't reach Eat2Goal"], ['an error', () => jsonResponse(500, errorBody('X', 'x')), 'Something went wrong'],
+    ['a strange answer', () => jsonResponse(200, { login: {} }), 'Something went wrong'],
+  ])('%s: no guess, only Try again, which then works', async (_name, answer, title) => {
+    config = answer;
+    await open();
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(screen.queryByTestId('send-code')).toBeNull();
+    expect(screen.queryByTestId('google-login')).toBeNull();
+    config = methods(false, true);
+    await fireEvent.press(screen.getByTestId('login-reload'));
+    expect(await screen.findByTestId('google-login')).toBeTruthy();
   });
 });

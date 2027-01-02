@@ -10,6 +10,8 @@ import { useAuthStore } from '../stores/authStore';
 const answer = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
 let answers: Record<string, () => unknown>;
 let requests: { path: string; body: unknown }[];
+/** What the server has on. */
+let login: { phone: boolean; google: boolean };
 let signIn: ((answer: { credential?: string }) => void) | undefined;
 const initialize = vi.fn((options: { callback: NonNullable<typeof signIn> }) => void (signIn = options.callback));
 const renderButton = vi.fn();
@@ -20,11 +22,13 @@ beforeEach(() => {
   signIn = undefined;
   window.google = { accounts: { id: { initialize, renderButton } as never } };
   requests = [];
+  login = { phone: true, google: true };
   answers = {
     '/web/google/start': () => answer(200, { nonce: `nonce-${requests.length}` }),
     '/web/google/confirm': () => answer(200, { status: 'deleted', note: null }),
   };
   global.fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (String(url) === '/api/v1/config') return answer(200, { login });
     const path = String(url).replace('/api/v1/account/deletion', '');
     requests.push({ path, body: JSON.parse(String(init.body)) });
     return answers[path]!();
@@ -47,6 +51,7 @@ const open = () =>
   );
 const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 async function chooseAccount() {
+  await screen.findByRole('button', { name: /continue with google/i });
   click(/continue with google/i);
   await waitFor(() => expect(signIn).toBeDefined());
   act(() => signIn!({ credential: 'google-token' }));
@@ -89,6 +94,7 @@ describe('/delete-account with Google', () => {
   it('Google cannot be loaded: a kind message, and the phone form is back', async () => {
     delete window.google;
     open();
+    await screen.findByRole('button', { name: /continue with google/i });
     click(/continue with google/i);
     const script = await waitFor(() => {
       const found = document.querySelector('script[src*="accounts.google.com"]');
@@ -100,11 +106,30 @@ describe('/delete-account with Google', () => {
     expect(screen.getByLabelText(/Phone number/)).toBeInTheDocument();
   });
 
-  it('without a client ID the button is hidden, and the page points to the app', () => {
+  it('without a client ID the button is hidden, and the page points to the app', async () => {
     vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '');
     open();
+    expect(await screen.findByText(/log in with Google.*Open the Eat2Goal app/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /google/i })).toBeNull();
-    expect(screen.getByText(/log in with Google.*Open the Eat2Goal app/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /send code to delete/i })).toBeInTheDocument();
+  });
+
+  it('phone login off: only Google, and no word about a code', async () => {
+    login = { phone: false, google: true };
+    open();
+    await chooseAccount();
+    click(/delete my account for ever/i);
+    expect(await screen.findByText(/Your Eat2Goal account is now deleted/)).toBeInTheDocument();
+  });
+
+  it('phone login off: shows no phone form, also after an error', async () => {
+    login = { phone: false, google: true };
+    answers['/web/google/start'] = () => answer(503, { error: { code: 'X', message: 'Not now' } });
+    open();
+    expect(await screen.findByText(/You confirm with Google, so/)).toBeInTheDocument();
+    click(/continue with google/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not now');
+    expect(screen.queryByLabelText(/Phone number/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /send code/i })).toBeNull();
   });
 });

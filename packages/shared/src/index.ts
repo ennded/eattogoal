@@ -1,6 +1,9 @@
 export { healthResponseSchema } from './health/schema.js';
 export type { HealthResponse } from './health/schema.js';
 
+export { publicConfigSchema } from './config/schema.js';
+export type { PublicConfig } from './config/schema.js';
+
 export {
   mainGoalCardSchema,
   addOnCardSchema,

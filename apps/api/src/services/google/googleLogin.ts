@@ -3,7 +3,7 @@ import { GoogleUnavailableError, type GooglePayload, type GoogleVerifier } from 
 
 /** Missing verifier: no Google client ID is set, so Google login is off. */
 export function googleOrRefuse(verifier: GoogleVerifier | undefined): GoogleVerifier {
-  if (!verifier) throw new ApiError(503, 'GOOGLE_LOGIN_OFF', 'Google login is not available right now. Please use your phone number.');
+  if (!verifier) throw new ApiError(503, 'GOOGLE_LOGIN_OFF', 'Google login is not available right now. Please try again later.');
   return verifier;
 }
 

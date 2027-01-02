@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CircleAlert, CircleCheck, Trash2 } from 'lucide-react';
 import { DELETED_DATA, DELETION_IS_PERMANENT, KEPT_DATA, deletionChallengeSchema, deletionResultSchema, type DeletionResult } from '@eat2goal/shared';
 import { Button } from '../components/Button';
+import { GoogleSignIn } from '../components/GoogleSignIn';
+import { LoginMethodsProblem } from '../components/LoginMethodsProblem';
 import { PhoneShell } from '../components/PhoneShell';
-import { getGoogleClientId, showGoogleButton } from '../lib/googleIdentity';
+import { getGoogleClientId } from '../lib/googleIdentity';
+import { useLoginMethods } from '../lib/loginMethods';
 import { useAuthStore } from '../stores/authStore';
 
 // Public: works without the app and without a login. It never says if a number has an account. A Google account is another
@@ -66,25 +69,6 @@ function Message({ icon, title, children }: { icon: ReactNode; title: string; ch
   );
 }
 
-/** Google's button. Its look and its window come from Google. */
-function GoogleSignIn({ nonce, onToken, onError }: { nonce: string; onToken: (idToken: string) => void; onError: (err: unknown) => void }) {
-  const place = useRef<HTMLDivElement>(null);
-  const latest = useRef({ onToken, onError });
-  useEffect(() => {
-    latest.current = { onToken, onError };
-  });
-  useEffect(() => {
-    let open = true;
-    showGoogleButton(place.current!, nonce, (idToken) => open && latest.current.onToken(idToken)).catch((err: unknown) => {
-      if (open) latest.current.onError(err);
-    });
-    return () => {
-      open = false;
-    };
-  }, [nonce]);
-  return <div ref={place} className="flex min-h-11 justify-center" data-testid="google-button" />;
-}
-
 const fieldClasses =
   'h-14 w-full rounded-xl border-2 border-line bg-card px-3.5 text-[17px] font-semibold text-ink placeholder:font-normal placeholder:text-muted focus:border-primary focus:outline-none';
 const dangerClasses = 'w-full !bg-danger hover:!bg-danger/90';
@@ -101,6 +85,9 @@ export function DeleteAccountPage() {
   const [nonce, setNonce] = useState<string | null>(null);
   const [idToken, setIdToken] = useState<string | null>(null);
   const [withGoogle, setWithGoogle] = useState(false);
+  const methods = useLoginMethods();
+  const phoneOn = methods.data?.phone === true;
+  const googleOn = methods.data?.google === true;
   const phone = `+91${digits}`;
   const validPhone = /^[6-9]\d{9}$/.test(digits);
 
@@ -228,7 +215,8 @@ export function DeleteAccountPage() {
           <p className="text-sm font-bold text-primary">Eat2Goal</p>
           <h1 className="text-[28px] font-extrabold leading-[1.2] text-ink">Delete your account</h1>
           <p className="text-[15px] leading-normal text-ink-soft">
-            You don&apos;t need the app for this. You confirm with a code to your phone number or with Google, so nobody else can delete your account.
+            You don&apos;t need the app for this. You confirm{' '}
+            {phoneOn && googleOn ? 'with a code to your phone number or with Google' : phoneOn ? 'with a code to your phone number' : googleOn ? 'with Google' : 'that it is you'}, so nobody else can delete your account.
           </p>
         </div>
 
@@ -240,7 +228,13 @@ export function DeleteAccountPage() {
         <List title="What we delete" rows={DELETED_DATA} />
         <List title="What stays" rows={KEPT_DATA} />
 
-        {nonce ? (
+        {methods.isPending ? (
+          <p role="status" className="text-[15px] text-ink-soft">
+            Loading…
+          </p>
+        ) : !phoneOn && !googleOn ? (
+          <LoginMethodsProblem failed={methods.isError} busy={methods.isFetching} onRetry={() => void methods.refetch()} />
+        ) : nonce ? (
           <section className="flex flex-col gap-3" aria-label="Delete with Google">
             {idToken ? (
               <>
@@ -266,7 +260,7 @@ export function DeleteAccountPage() {
               Cancel
             </Button>
           </section>
-        ) : (
+        ) : phoneOn ? (
           <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
             {codeSent ? (
               <>
@@ -329,9 +323,11 @@ export function DeleteAccountPage() {
               </Button>
             )}
           </form>
+        ) : (
+          errorText
         )}
 
-        {!nonce && !codeSent && (
+        {googleOn && !nonce && !codeSent && (
           <div className="flex flex-col gap-2">
             <p className="text-sm leading-normal text-ink-soft">
               Do you log in with Google?{!getGoogleClientId() && ' Open the Eat2Goal app, then Profile, then Delete account.'}

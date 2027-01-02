@@ -36,7 +36,8 @@ import { z } from 'zod';
 
 export interface ProfileRouterOptions {
   jwtSecret: string;
-  goalParser: GoalParser;
+  /** Missing: a typed goal is off, as in production. */
+  goalParser?: GoalParser;
   /** The clock. Tests pass a fixed one. */
   now?: () => Date;
 }
@@ -72,6 +73,7 @@ export function createProfileRouter({ jwtSecret, goalParser, now = () => new Dat
   // POST /profile/custom-goal
   router.post('/custom-goal', auth, (req: Request, res: Response, next) => {
     try {
+      if (!goalParser) throw new ApiError(403, 'CUSTOM_GOAL_OFF', 'Typed goals are not available. Please pick one of the goals.');
       const { text, currentWeightKg } = parseBody(customGoalRequestSchema, req.body);
       const result = goalParser.parse(text, currentWeightKg);
       res.json(result);

@@ -27,7 +27,7 @@ export const deletionRetrySchema = z.object({ retryToken: z.string().min(1).max(
 
 /** GET /account/deletion: can this user delete now? */
 export const deletionInfoSchema = z.object({
-  /** False when it cannot be confirmed now: a Google-only account while Google login is off. */
+  /** False when it cannot be confirmed now: a Google-only account while Google login is off, or a phone account while phone login is off. */
   available: z.boolean(),
   /** How the user confirms: a code by SMS, or Google again. */
   method: z.enum(['phone', 'google']).default('phone'),

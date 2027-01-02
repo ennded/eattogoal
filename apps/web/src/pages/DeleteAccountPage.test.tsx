@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../App';
@@ -10,19 +10,27 @@ import { useAuthStore } from '../stores/authStore';
 const answer = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
 let answers: Record<string, () => unknown>;
 let requests: { path: string; init: RequestInit }[];
+/** GET /config. */
+let config: () => unknown;
 
-beforeEach(() => {
+beforeEach(async () => {
   requests = [];
+  config = () => answer(200, { login: { phone: true, google: false } });
   answers = {
     '/web/otp': () => answer(200, { message: 'OTP sent', resendInSeconds: 60 }),
     '/web/confirm': () => answer(200, { status: 'deleted', note: null }),
   };
   global.fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (String(url) === '/api/v1/config') return config();
     const path = String(url).replace('/api/v1/account/deletion', '');
     requests.push({ path, init });
     return answers[path]!();
   }) as unknown as typeof fetch;
   useAuthStore.getState().clearAuth();
+  open();
+  await screen.findByLabelText(/Phone number/);
+});
+const open = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/delete-account']}>
@@ -30,7 +38,6 @@ beforeEach(() => {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-});
 const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 async function askCode() {
   fireEvent.change(screen.getByLabelText(/Phone number/), { target: { value: '9876543210' } });
@@ -48,7 +55,8 @@ describe('/delete-account', () => {
     expect(screen.getByText(/This is permanent/)).toBeInTheDocument();
     expect(screen.getByText('What we delete')).toBeInTheDocument();
     expect(screen.getByText('What stays')).toBeInTheDocument();
-    expect(screen.getByText(/log in with Google/)).toBeInTheDocument();
+    // Google login is off here.
+    expect(screen.queryByText(/log in with Google/)).toBeNull();
     expect(screen.getByRole('button', { name: /send code to delete/i })).toBeDisabled();
     expect(document.title).toBe('Delete your Eat2Goal account');
     expect(requests).toEqual([]);
@@ -99,5 +107,27 @@ describe('/delete-account', () => {
     await askCode();
     await confirm();
     await waitFor(() => expect(useAuthStore.getState().user).toBeNull());
+  });
+});
+
+describe('/delete-account when the login methods are not known', () => {
+  beforeEach(cleanup);
+
+  it('the server does not answer: no form and no guess, only "Try again", which then shows the form', async () => {
+    config = () => answer(500, null);
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not load/);
+    expect(screen.queryByLabelText(/Phone number/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /send code|google/i })).toBeNull();
+    config = () => answer(200, { login: { phone: true, google: false } });
+    click(/try again/i);
+    expect(await screen.findByLabelText(/Phone number/)).toBeInTheDocument();
+  });
+
+  it('no method is on: says so, without a dead button', async () => {
+    config = () => answer(200, { login: { phone: false, google: false } });
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not available right now/);
+    expect(screen.queryByRole('button', { name: /send code|google/i })).toBeNull();
   });
 });

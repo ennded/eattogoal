@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { NotAdminPage } from '../pages/NotAdminPage';
 import { useAuthStore } from '../stores/authStore';
 
 interface ProtectedRouteProps {
@@ -36,11 +37,11 @@ export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRout
   }
 
   if (!accessToken) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={requireAdmin ? { toAdmin: true } : undefined} />;
   }
 
   if (requireAdmin && user?.role !== 'admin') {
-    return <Navigate to="/" replace />;
+    return user ? <NotAdminPage accountId={user.id} /> : <Navigate to="/" replace />;
   }
 
   return <>{children}</>;

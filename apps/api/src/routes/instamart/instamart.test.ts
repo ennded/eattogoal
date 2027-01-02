@@ -270,6 +270,7 @@ describe('feature flag and login', () => {
       JWT_REFRESH_SECRET: 'y'.repeat(32),
       OTP_SECRET: 'z'.repeat(16),
       HEALTH_ENCRYPTION_KEY: 'a'.repeat(64),
+      GOOGLE_CLIENT_ID: 'mock-web-id',
       INSTAMART_ENABLED: 'true',
       INSTAMART_TOKEN_KEY: TOKEN_KEY,
       SWIGGY_REDIRECT_URI: REDIRECT_URI,

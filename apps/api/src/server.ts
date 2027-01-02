@@ -3,14 +3,12 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import pino from 'pino';
 import { loadEnv } from './config/env.js';
+import { createProviders } from './config/providers.js';
 import { createApp } from './app.js';
 import mongoose from 'mongoose';
 import { connectWithRetry, disconnect } from './db/connect.js';
 import { keepDeletionsGoing, type AccountDeletion } from './services/account/deleteAccount.js';
 import type { PlanRunner } from './services/planner/planRunner.js';
-import { ConsoleSmsProvider } from './services/sms/SmsProvider.js';
-import { MockGoalParser } from './services/goal/GoalParser.js';
-import { RealGoogleVerifier } from './services/google/GoogleVerifier.js';
 import { MockInstamartClient } from './services/instamart/mockClient.js';
 import { SwiggyInstamartClient } from './services/instamart/swiggyClient.js';
 
@@ -19,23 +17,7 @@ dotenv.config({ path: path.join(repoRoot, '.env') });
 
 const env = loadEnv();
 
-const smsProvider = new ConsoleSmsProvider();
-const goalParser = new MockGoalParser();
-// Accept Google tokens for the web client ID and/or the Android client ID.
-const googleAudiences = [env.GOOGLE_CLIENT_ID, env.GOOGLE_ANDROID_CLIENT_ID].filter(
-  (id): id is string => Boolean(id),
-);
-// Without a client ID Google login is off. Never a mock here: it would accept any text as a Google login.
-const googleVerifier = googleAudiences.length > 0 ? new RealGoogleVerifier(googleAudiences) : undefined;
-
-if (env.NODE_ENV === 'production') {
-  if (smsProvider instanceof ConsoleSmsProvider) {
-    throw new Error('ConsoleSmsProvider cannot be used in production. Set a real SMS provider.');
-  }
-  if (goalParser instanceof MockGoalParser) {
-    throw new Error('MockGoalParser cannot be used in production. Set a real GoalParser.');
-  }
-}
+const providers = createProviders(env);
 
 // Instamart is off unless INSTAMART_ENABLED=true. loadEnv() already refuses the mock client in production.
 const instamart =
@@ -49,7 +31,8 @@ const instamart =
     : undefined;
 
 const logger = pino({ level: env.LOG_LEVEL });
-if (!googleVerifier) logger.warn('GOOGLE_CLIENT_ID is not set: Google login is off. Phone login works.');
+if (!providers.googleVerifier) logger.warn('GOOGLE_CLIENT_ID is not set: Google login is off.');
+if (!providers.smsProvider) logger.warn('PHONE_LOGIN_ENABLED is not true: phone login is off.');
 
 const app = createApp({
   webOrigin: env.WEB_ORIGIN,
@@ -58,9 +41,7 @@ const app = createApp({
   jwtSecret: env.JWT_SECRET,
   jwtRefreshSecret: env.JWT_REFRESH_SECRET,
   otpSecret: env.OTP_SECRET,
-  smsProvider,
-  goalParser,
-  googleVerifier,
+  ...providers,
   healthEncryptionKey: env.HEALTH_ENCRYPTION_KEY,
   nodeEnv: env.NODE_ENV,
   devOtpInResponse: env.DEV_OTP_IN_RESPONSE,

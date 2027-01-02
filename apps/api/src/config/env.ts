@@ -26,6 +26,8 @@ const envSchema = z.object({
   // How many proxies (load balancers) stand in front of the API. 0: none, and X-Forwarded-For is ignored.
   // Too high a number lets anyone make up an IP address and pass the rate limits.
   TRUST_PROXY_HOPS: z.coerce.number('TRUST_PROXY_HOPS must be a whole number').int().min(0).default(0),
+  // Login with a code by SMS. Off unless set to "true". In production it needs a real SMS provider, and off it needs Google login.
+  PHONE_LOGIN_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // Shows the login code in the answer and in the app. Works only with NODE_ENV=development. Production refuses it.
   DEV_OTP_IN_RESPONSE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -65,6 +67,9 @@ const envSchema = z.object({
       const same = SECRETS.slice(0, i).find((other) => env[other] === env[name]);
       if (same) refuse(name, `Must not be the same as ${same}`);
     });
+    if (!env.PHONE_LOGIN_ENABLED && !env.GOOGLE_CLIENT_ID?.trim()) {
+      refuse('GOOGLE_CLIENT_ID', 'Required when PHONE_LOGIN_ENABLED is not true: nobody could log in');
+    }
     if (env.DEV_OTP_IN_RESPONSE) refuse('DEV_OTP_IN_RESPONSE', 'Cannot be true in production');
   }
   if (!env.INSTAMART_ENABLED) return;

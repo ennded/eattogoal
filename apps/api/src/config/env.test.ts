@@ -5,6 +5,7 @@ import { loadEnv } from './env.js';
 const GOOD = {
   NODE_ENV: 'production', WEB_ORIGIN: 'https://app.example', MONGODB_URI: 'mongodb://mock-host/eat2goal',
   JWT_SECRET: 'x'.repeat(32), JWT_REFRESH_SECRET: 'y'.repeat(32), OTP_SECRET: 'z'.repeat(32), HEALTH_ENCRYPTION_KEY: 'a'.repeat(64),
+  GOOGLE_CLIENT_ID: 'mock-web-id',
 };
 const DEV = { ...GOOD, NODE_ENV: 'development', WEB_ORIGIN: 'http://localhost:5173' };
 
@@ -25,7 +26,7 @@ const placeholders = [...fs.readFileSync(new URL('../../../../.env.example', imp
 
 describe('loadEnv', () => {
   it('accepts good values, with safe defaults', () => {
-    expect(loadEnv(GOOD)).toMatchObject({ NODE_ENV: 'production', TRUST_PROXY_HOPS: 0, DEV_OTP_IN_RESPONSE: false });
+    expect(loadEnv(GOOD)).toMatchObject({ NODE_ENV: 'production', TRUST_PROXY_HOPS: 0, DEV_OTP_IN_RESPONSE: false, PHONE_LOGIN_ENABLED: false });
     expect(loadEnv({ ...GOOD, TRUST_PROXY_HOPS: '1' }).TRUST_PROXY_HOPS).toBe(1);
     expect(loadEnv(DEV).DEV_OTP_IN_RESPONSE).toBe(false);
     expect(loadEnv({ ...DEV, DEV_OTP_IN_RESPONSE: 'true' }).DEV_OTP_IN_RESPONSE).toBe(true);
@@ -70,6 +71,13 @@ describe('loadEnv', () => {
 
   it.each(['true', '-1', '1.5', 'one'])('refuses TRUST_PROXY_HOPS %s', (TRUST_PROXY_HOPS) => {
     expect(refusal({ ...GOOD, TRUST_PROXY_HOPS })).toContain('- TRUST_PROXY_HOPS: ');
+  });
+
+  it.each([undefined, '', ' '])('production with phone login off refuses GOOGLE_CLIENT_ID "%s"', (GOOGLE_CLIENT_ID) => {
+    expect(refusal({ ...GOOD, GOOGLE_CLIENT_ID })).toContain('- GOOGLE_CLIENT_ID: Required');
+    // The Android ID alone is not enough: both apps ask Google with the web client ID.
+    expect(refusal({ ...GOOD, GOOGLE_CLIENT_ID, GOOGLE_ANDROID_CLIENT_ID: 'mock-android-id' })).toContain('- GOOGLE_CLIENT_ID: Required');
+    expect(loadEnv({ ...DEV, GOOGLE_CLIENT_ID }).PHONE_LOGIN_ENABLED).toBe(false);
   });
 
   it('production refuses DEV_OTP_IN_RESPONSE=true', () => {

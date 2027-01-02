@@ -17,12 +17,13 @@ import type { AccountDeletion, DeletionOutcome } from '../../services/account/de
 import { spendChallenge, startChallenge } from '../../services/account/googleChallenge.js';
 import { googleOrRefuse, verifyGoogleToken } from '../../services/google/googleLogin.js';
 import type { GoogleVerifier } from '../../services/google/GoogleVerifier.js';
-import type { OtpService } from '../../services/otp/otpService.js';
+import { otpOrRefuse, type OtpService } from '../../services/otp/otpService.js';
 import { parseBody } from '../admin/validateBody.js';
 
 export interface AccountRouterOptions {
   jwtSecret: string;
-  otp: OtpService;
+  /** Missing: phone login is off, so no code can be sent. */
+  otp?: OtpService;
   deletion: AccountDeletion;
   /** Missing: Google login is off. */
   googleVerifier?: GoogleVerifier;
@@ -82,7 +83,7 @@ export function createAccountRouter({ jwtSecret, otp, deletion, googleVerifier }
       const userId = req.user!.sub;
       const [login, order] = await Promise.all([loginOf(userId), deletion.orderState(userId)]);
       const method = login?.phone ? 'phone' : 'google';
-      const body: DeletionInfo = { available: method === 'phone' || Boolean(googleVerifier), method, waitMessage: order.wait, note: order.note };
+      const body: DeletionInfo = { available: Boolean(method === 'phone' ? otp : googleVerifier), method, waitMessage: order.wait, note: order.note };
       res.json(body);
     }),
   );
@@ -93,9 +94,10 @@ export function createAccountRouter({ jwtSecret, otp, deletion, googleVerifier }
     auth,
     handle(async (req, res) => {
       const phone = await phoneOrRefuse(req.user!.sub);
+      const service = otpOrRefuse(otp);
       const { wait } = await deletion.orderState(req.user!.sub);
       if (wait) throw new ApiError(409, 'ORDER_IN_PROGRESS', wait);
-      res.json(await otp.send(phone, 'delete_account', smsText));
+      res.json(await service.send(phone, 'delete_account', smsText));
     }),
   );
 
@@ -106,7 +108,8 @@ export function createAccountRouter({ jwtSecret, otp, deletion, googleVerifier }
     handle(async (req, res) => {
       const userId = req.user!.sub;
       const { code } = parseBody(deletionCodeSchema, req.body);
-      await otp.verify(await phoneOrRefuse(userId), 'delete_account', code);
+      const phone = await phoneOrRefuse(userId);
+      await otpOrRefuse(otp).verify(phone, 'delete_account', code);
       sendOutcome(res, userId, await deletion.start(userId));
     }),
   );
@@ -160,8 +163,9 @@ export function createAccountRouter({ jwtSecret, otp, deletion, googleVerifier }
   router.post(
     '/deletion/web/otp',
     handle(async (req, res) => {
+      const service = otpOrRefuse(otp);
       const { phone } = parseBody(otpSendRequestSchema, req.body);
-      res.json(await otp.send(phone, 'delete_account', smsText));
+      res.json(await service.send(phone, 'delete_account', smsText));
     }),
   );
 
@@ -169,8 +173,9 @@ export function createAccountRouter({ jwtSecret, otp, deletion, googleVerifier }
   router.post(
     '/deletion/web/confirm',
     handle(async (req, res) => {
+      const service = otpOrRefuse(otp);
       const { phone, code } = parseBody(otpVerifyRequestSchema, req.body);
-      await otp.verify(phone, 'delete_account', code);
+      await service.verify(phone, 'delete_account', code);
       const user = await UserModel.findOne({ phone }, { _id: 1 }).lean();
       const userId = user?._id.toString() ?? '';
       sendOutcome(res, userId, user ? await deletion.start(userId) : { status: 'deleted', note: null });
