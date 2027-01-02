@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -234,7 +235,7 @@ describe('the key', () => {
   });
 
   it('the fingerprint is short, the same for the same key, and no part of the key', () => {
-    const key = '0123456789abcdef'.repeat(4);
+    const key = randomBytes(32).toString('hex');
     expect(keyFingerprint(key)).toMatch(/^[0-9a-f]{8}$/);
     expect(keyFingerprint(key.toUpperCase())).toBe(keyFingerprint(key));
     expect(key).not.toContain(keyFingerprint(key));
