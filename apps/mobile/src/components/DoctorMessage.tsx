@@ -28,7 +28,7 @@ export function DoctorMessage({ header, footer, why, next }: DoctorMessageProps)
           {why}
         </Text>
         <Text style={{ fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 23, color: colors.inkSoft }}>
-          This is not about anything being wrong. It's how we keep every plan safe.
+          This is not about anything being wrong. It helps us know if a plan is right for you.
         </Text>
       </View>
 

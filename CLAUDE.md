@@ -1,6 +1,6 @@
 # Eat2Goal: rules for Claude Code
 
-Eat2Goal turns a health goal into an exact 7-day Indian meal plan and a grocery list, then fills the user's grocery app cart after approval. Mobile-first PWA for Indian users.
+Eat2Goal turns a health goal into a 7-day Indian meal plan and a grocery list, then fills the user's grocery app cart after approval. Mobile-first PWA for Indian users.
 
 ## Working rules (always follow)
 

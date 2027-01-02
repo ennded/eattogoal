@@ -333,7 +333,7 @@ export function createProfileRouter({ jwtSecret, goalParser, now = () => new Dat
       const { targets: old, sex } = await loadEligibleProfile(userId);
       const range = calorieRange(old!.baseCalories ?? old!.calories, sex as Sex);
       if (calories < range.floor) {
-        throw new ApiError(400, 'CALORIES_BELOW_FLOOR', `${range.floor} kcal is the lowest safe amount for you.`);
+        throw new ApiError(400, 'CALORIES_BELOW_FLOOR', `${range.floor} kcal is the lowest amount we plan for you.`);
       }
       if (!isInCalorieRange(calories, range)) {
         throw new ApiError(400, 'CALORIES_OUT_OF_RANGE', `Choose between ${range.min} and ${range.max} kcal a day.`);
